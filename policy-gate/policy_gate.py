@@ -69,11 +69,26 @@ def is_allowlisted(policy: dict, file_path: str, algorithm: str) -> Optional[str
     return None
 
 
+
+
 def scan_file(repo: str, rel_path: str, policy: dict) -> List[Violation]:
+    # Skip detector definitions containing intentional algorithm signatures.
+    normalized_path = rel_path.replace('\\', '/')
+    excluded_files = {
+        'policy-gate/policy.yaml',
+        'binary-scanner/signatures.json',
+        'binary-scanner/src/main.rs',
+    }
+
+    if normalized_path in excluded_files:
+        return []
+
     abs_path = os.path.join(repo, rel_path)
+
     if not os.path.isfile(abs_path):
         return []
-    # skip binaries / large files
+
+    # Skip binaries and large files
     try:
         with open(abs_path, 'rb') as f:
             sample = f.read(4096)
@@ -91,13 +106,14 @@ def scan_file(repo: str, rel_path: str, policy: dict) -> List[Violation]:
         severity = rule.get('severity', 'high')
         replacement = rule.get('replacement', 'a secure alternative')
         message = rule.get('message', 'Deprecated algorithm detected.')
+
         for i, line in enumerate(lines, start=1):
             for pat in patterns:
                 if pat and pat in line:
                     justification = is_allowlisted(policy, rel_path, alg)
                     if justification:
-                        # allowed - skip
                         continue
+
                     violations.append(Violation(
                         file=rel_path,
                         line=i,
@@ -107,9 +123,9 @@ def scan_file(repo: str, rel_path: str, policy: dict) -> List[Violation]:
                         message=message,
                         evidence=line.strip()[:200],
                     ))
-                    break  # one violation per line per rule
-    return violations
+                    break
 
+    return violations
 
 def main() -> int:
     ap = argparse.ArgumentParser(description='CryptoBOM-Guard CI/CD policy gate')

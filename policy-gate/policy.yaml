@@ -29,9 +29,18 @@ banned_algorithms:
 
 # Approved exceptions (must include justification). Matches by file path + algorithm id.
 allowlist:
-  - file: "samples/mock-repo/python_service/legacy_auth.py"
+  - file: "samples/mock-repo/*"
     algorithm: "MD5"
-    justification: "Intentional vulnerable sample for scanner testing (not production code)."
-  - file: "samples/mock-repo/java_service/src/Main.java"
+    justification: "Intentional vulnerable test fixtures for scanner validation; not production code."
+
+  - file: "samples/mock-repo/*"
     algorithm: "SHA1"
-    justification: "Intentional vulnerable sample for scanner testing (not production code)."
+    justification: "Intentional vulnerable test fixtures for scanner validation; not production code."
+
+  - file: "samples/mock-repo/*"
+    algorithm: "DES"
+    justification: "Intentional vulnerable test fixtures for scanner validation; not production code."
+
+  - file: "samples/mock-repo/*"
+    algorithm: "RC4"
+    justification: "Intentional vulnerable test fixtures for scanner validation; not production code."

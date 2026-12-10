@@ -1,0 +1,32 @@
+﻿name: Crypto Policy Gate
+
+on:
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  policy-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyyaml
+
+      - name: Run Crypto Policy Gate (changed files only)
+        run: |
+          python policy-gate/policy_gate.py \
+            --policy policy-gate/policy.yaml \
+            --repo . \
+            --base "origin/${{ github.base_ref }}" \
+            --head "HEAD"

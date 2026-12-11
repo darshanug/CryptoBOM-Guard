@@ -57,3 +57,11 @@ Thumbs.db
 # Network packet captures
 *.pcap
 *.pcapng
+
+# Generated CBOM output
+cbom/cbom-output.json
+
+# Python cache
+__pycache__/
+*.pyc
+

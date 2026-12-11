@@ -1,3 +1,5 @@
+import argparse
+
 import json
 from pathlib import Path
 from validator import validate_finding
@@ -24,10 +26,37 @@ def load_findings(file_path):
 
     return data["findings"]
 
+def load_multiple_findings(file_paths):
+    combined_findings = []
+
+    for file_path in file_paths:
+        findings = load_findings(file_path)
+
+        print(f"Loaded {len(findings)} findings from {file_path}")
+
+        combined_findings.extend(findings)
+
+    return combined_findings
+
 
 def main():
+    parser = argparse.ArgumentParser(
+        description="CryptoBOM-Guard CBOM Engine"
+    )
+
+    parser.add_argument(
+        "inputs",
+        nargs="*",
+        type=Path,
+        help="Scanner JSON input files"
+    )
+
+    args = parser.parse_args()
+
+    input_files = args.inputs or [INPUT_FILE]
+
     try:
-        findings = load_findings(INPUT_FILE)
+        findings = load_multiple_findings(input_files)
 
         valid_findings = []
         invalid_count = 0

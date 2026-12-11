@@ -1,0 +1,14 @@
+{
+    "findings": [
+        {
+            "source": "tls",
+            "file": null,
+            "host": "example.com:443",
+            "line": null,
+            "algorithm": "AES",
+            "library": null,
+            "key_size": 256,
+            "severity": "unknown"
+        }
+    ]
+}

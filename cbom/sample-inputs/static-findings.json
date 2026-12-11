@@ -1,0 +1,14 @@
+{
+    "findings": [
+        {
+            "source": "static",
+            "file": "app.py",
+            "host": null,
+            "line": 15,
+            "algorithm": "RSA",
+            "library": "cryptography",
+            "key_size": 2048,
+            "severity": "unknown"
+        }
+    ]
+}

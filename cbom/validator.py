@@ -20,10 +20,10 @@ def validate_finding(finding):
         if field not in finding:
             return False, f"Missing field: {field}"
 
-    if finding["source"] not in VALID_SOURCES:
+    if not isinstance(finding["source"], str) or finding["source"] not in VALID_SOURCES:
         return False, "Invalid scanner source"
 
-    if finding["severity"] not in VALID_SEVERITIES:
+    if not isinstance(finding["severity"], str) or finding["severity"] not in VALID_SEVERITIES:
         return False, "Invalid severity"
 
     if not isinstance(finding["algorithm"], str):

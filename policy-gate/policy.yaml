@@ -44,3 +44,11 @@ allowlist:
   - file: "samples/mock-repo/*"
     algorithm: "RC4"
     justification: "Intentional vulnerable test fixtures for scanner validation; not production code."
+
+  - file: "policy-gate/test_policy_gate.py"
+    algorithm: "MD5"
+    justification: "Intentional MD5 references in automated unit tests for policy gate validation."
+
+  - file: "policy-gate/test_policy_gate.py"
+    algorithm: "SHA1"
+    justification: "Intentional SHA1 references in automated unit tests for policy gate validation."

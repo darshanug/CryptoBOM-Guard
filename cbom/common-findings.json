@@ -1,0 +1,34 @@
+{
+    "findings": [
+        {
+            "source": "static",
+            "file": "app.py",
+            "host": null,
+            "line": 15,
+            "algorithm": "RSA",
+            "library": "cryptography",
+            "key_size": 2048,
+            "severity": "unknown"
+        },
+        {
+            "source": "binary",
+            "file": "sample.exe",
+            "host": null,
+            "line": null,
+            "algorithm": "MD5",
+            "library": null,
+            "key_size": null,
+            "severity": "unknown"
+        },
+        {
+            "source": "tls",
+            "file": null,
+            "host": "example.com:443",
+            "line": null,
+            "algorithm": "AES",
+            "library": null,
+            "key_size": 256,
+            "severity": "unknown"
+        }
+    ]
+}

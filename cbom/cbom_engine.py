@@ -1,9 +1,10 @@
 import argparse
-
 import json
 from pathlib import Path
+
 from validator import validate_finding
 from generator import generate_cbom, save_cbom
+from processor import remove_duplicates, summarize_algorithms
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -25,6 +26,7 @@ def load_findings(file_path):
         raise ValueError("Findings must be a list.")
 
     return data["findings"]
+
 
 def load_multiple_findings(file_paths):
     combined_findings = []
@@ -52,7 +54,6 @@ def main():
     )
 
     args = parser.parse_args()
-
     input_files = args.inputs or [INPUT_FILE]
 
     try:
@@ -76,7 +77,7 @@ def main():
                 invalid_count += 1
                 print(f"Finding {index}: {message}")
 
-        print(f"Total Findings: {len(findings)}")
+        print(f"\nTotal Findings: {len(findings)}")
         print(f"Valid Findings: {len(valid_findings)}")
         print(f"Invalid Findings: {invalid_count}")
 
@@ -84,18 +85,36 @@ def main():
             print("ERROR: Invalid findings detected.")
             return 1
 
-        cbom = generate_cbom(valid_findings)
+        # Remove duplicate findings
+        unique_findings = remove_duplicates(valid_findings)
+
+        duplicate_count = len(valid_findings) - len(unique_findings)
+
+        print(f"Duplicate Findings Removed: {duplicate_count}")
+        print(f"Unique Findings: {len(unique_findings)}")
+
+        # Classify cryptographic algorithms
+        summary = summarize_algorithms(unique_findings)
+
+        print("\nAlgorithm Summary:")
+
+        for category, count in summary.items():
+            print(f"{category}: {count}")
+
+        # Generate and save CycloneDX CBOM
+        cbom = generate_cbom(unique_findings)
         save_cbom(cbom, OUTPUT_FILE)
 
-        print("CBOM generated successfully.")
+        print("\nCBOM generated successfully.")
         print(f"Output: {OUTPUT_FILE}")
+
         return 0
 
     except FileNotFoundError as error:
         print(f"ERROR: File not found: {error.filename}")
 
-    except json.JSONDecodeError:
-        print("ERROR: Invalid JSON format.")
+    except json.JSONDecodeError as error:
+        print(f"ERROR: Invalid JSON format: {error}")
 
     except ValueError as error:
         print(f"ERROR: {error}")

@@ -63,12 +63,14 @@ func main() {
 
 		tcpPackets++
 		tcp := tcpLayer.(*layers.TCP)
+
 		if isServerHello, legacy, cipher, negotiated := parseServerHello(tcp.LayerPayload()); isServerHello {
 			fmt.Println("\nServerHello Detected!")
 			fmt.Printf("Legacy TLS Version: 0x%04x\n", legacy)
 			fmt.Printf("Negotiated TLS Version: 0x%04x\n", negotiated)
 			fmt.Printf("Selected Cipher Suite: 0x%04x - %s\n", cipher, cipherSuiteName(cipher))
 		}
+
 		payload := tcp.LayerPayload()
 
 		if len(payload) > 0 {
@@ -94,21 +96,29 @@ func main() {
 			if contentType == 22 {
 				handshakeRecords++
 
-				isClientHello, version, cipherSuites, serverName, supportedVersions := parseClientHello(payload)
+				isClientHello, version, cipherSuites, serverName, supportedVersions, supportedGroups := parseClientHello(payload)
 
 				if isClientHello {
 					fmt.Println("\nClientHello Detected!")
 					fmt.Printf("Legacy TLS Version: 0x%04x\n", version)
+
 					fmt.Println("Server Name (SNI):", serverName)
+
 					fmt.Println("Supported TLS Versions:")
 					for _, v := range supportedVersions {
 						fmt.Printf("  0x%04x\n", v)
 					}
-					fmt.Println("Cipher Suites Offered:")
 
+					fmt.Println("Supported Groups:")
+					for _, group := range supportedGroups {
+						fmt.Printf("  0x%04x - %s\n", group, supportedGroupName(group))
+					}
+
+					fmt.Println("Cipher Suites Offered:")
 					for _, cipher := range cipherSuites {
 						fmt.Printf("  0x%04x - %s\n", cipher, cipherSuiteName(cipher))
 					}
+
 					inspectCertificate(serverName)
 				}
 			}
@@ -124,23 +134,23 @@ func main() {
 	fmt.Println("TLS handshake records:", handshakeRecords)
 }
 
-func parseClientHello(payload []byte) (bool, uint16, []uint16, string, []uint16) {
+func parseClientHello(payload []byte) (bool, uint16, []uint16, string, []uint16, []uint16) {
 	// Check that this is a TLS handshake record.
 	if len(payload) < 9 || payload[0] != 22 {
-		return false, 0, nil, "", nil
+		return false, 0, nil, "", nil, nil
 	}
 
 	recordLength := int(binary.BigEndian.Uint16(payload[3:5]))
 
 	if recordLength > len(payload)-5 {
-		return false, 0, nil, "", nil
+		return false, 0, nil, "", nil, nil
 	}
 
 	handshake := payload[5 : 5+recordLength]
 
 	// ClientHello message type is 1.
 	if len(handshake) < 4 || handshake[0] != 1 {
-		return false, 0, nil, "", nil
+		return false, 0, nil, "", nil, nil
 	}
 
 	// Read the handshake message length (3 bytes).
@@ -149,16 +159,16 @@ func parseClientHello(payload []byte) (bool, uint16, []uint16, string, []uint16)
 		int(handshake[3])
 
 	if handshakeLength > len(handshake)-4 {
-		return false, 0, nil, "", nil
+		return false, 0, nil, "", nil, nil
 	}
 
 	body := handshake[4 : 4+handshakeLength]
 
-	// Read legacy version.
 	if len(body) < 35 {
-		return false, 0, nil, "", nil
+		return false, 0, nil, "", nil, nil
 	}
 
+	// Read legacy version.
 	legacyVersion := binary.BigEndian.Uint16(body[0:2])
 
 	// Skip version, random, and session ID.
@@ -167,7 +177,7 @@ func parseClientHello(payload []byte) (bool, uint16, []uint16, string, []uint16)
 	offset++
 
 	if offset+sessionIDLength+2 > len(body) {
-		return false, 0, nil, "", nil
+		return false, 0, nil, "", nil, nil
 	}
 
 	offset += sessionIDLength
@@ -178,7 +188,7 @@ func parseClientHello(payload []byte) (bool, uint16, []uint16, string, []uint16)
 
 	if cipherLength == 0 || cipherLength%2 != 0 ||
 		offset+cipherLength > len(body) {
-		return false, 0, nil, "", nil
+		return false, 0, nil, "", nil, nil
 	}
 
 	var cipherSuites []uint16
@@ -188,9 +198,9 @@ func parseClientHello(payload []byte) (bool, uint16, []uint16, string, []uint16)
 		cipherSuites = append(cipherSuites, cipher)
 	}
 
-	serverName, supportedVersions := parseClientHelloExtensions(body, offset+cipherLength)
+	serverName, supportedVersions, supportedGroups := parseClientHelloExtensions(body, offset+cipherLength)
 
-	return true, legacyVersion, cipherSuites, serverName, supportedVersions
+	return true, legacyVersion, cipherSuites, serverName, supportedVersions, supportedGroups
 }
 
 func cipherSuiteName(id uint16) string {
@@ -234,20 +244,21 @@ func cipherSuiteName(id uint16) string {
 	return "Unknown cipher suite"
 }
 
-func parseClientHelloExtensions(body []byte, offset int) (string, []uint16) {
+func parseClientHelloExtensions(body []byte, offset int) (string, []uint16, []uint16) {
 	var serverName string
 	var supportedVersions []uint16
+	var supportedGroups []uint16
 
 	// Skip compression methods.
 	if offset >= len(body) {
-		return serverName, supportedVersions
+		return serverName, supportedVersions, supportedGroups
 	}
 
 	compressionLength := int(body[offset])
 	offset++
 
 	if offset+compressionLength+2 > len(body) {
-		return serverName, supportedVersions
+		return serverName, supportedVersions, supportedGroups
 	}
 
 	offset += compressionLength
@@ -256,8 +267,8 @@ func parseClientHelloExtensions(body []byte, offset int) (string, []uint16) {
 	extensionsLength := int(binary.BigEndian.Uint16(body[offset : offset+2]))
 	offset += 2
 
-	if offset+extensionsLength > len(body) {
-		return serverName, supportedVersions
+	if extensionsLength > len(body)-offset {
+		return serverName, supportedVersions, supportedGroups
 	}
 
 	extensions := body[offset : offset+extensionsLength]
@@ -274,28 +285,36 @@ func parseClientHelloExtensions(body []byte, offset int) (string, []uint16) {
 
 		switch extensionType {
 		case 0: // SNI
-			if len(extensionData) < 5 {
-				break
+			if len(extensionData) >= 5 {
+				nameType := extensionData[2]
+				nameLength := int(binary.BigEndian.Uint16(extensionData[3:5]))
+
+				if nameType == 0 && nameLength <= len(extensionData)-5 {
+					serverName = string(extensionData[5 : 5+nameLength])
+				}
 			}
 
-			nameType := extensionData[2]
-			nameLength := int(binary.BigEndian.Uint16(extensionData[3:5]))
+		case 10: // Supported Groups
+			if len(extensionData) >= 2 {
+				groupsLength := int(binary.BigEndian.Uint16(extensionData[0:2]))
 
-			if nameType == 0 && nameLength <= len(extensionData)-5 {
-				serverName = string(extensionData[5 : 5+nameLength])
+				if groupsLength <= len(extensionData)-2 && groupsLength%2 == 0 {
+					for i := 2; i < 2+groupsLength; i += 2 {
+						group := binary.BigEndian.Uint16(extensionData[i : i+2])
+						supportedGroups = append(supportedGroups, group)
+					}
+				}
 			}
 
 		case 43: // Supported Versions
-			if len(extensionData) < 1 {
-				break
-			}
+			if len(extensionData) >= 1 {
+				versionsLength := int(extensionData[0])
 
-			versionsLength := int(extensionData[0])
-
-			if versionsLength <= len(extensionData)-1 && versionsLength%2 == 0 {
-				for i := 1; i < 1+versionsLength; i += 2 {
-					version := binary.BigEndian.Uint16(extensionData[i : i+2])
-					supportedVersions = append(supportedVersions, version)
+				if versionsLength <= len(extensionData)-1 && versionsLength%2 == 0 {
+					for i := 1; i < 1+versionsLength; i += 2 {
+						version := binary.BigEndian.Uint16(extensionData[i : i+2])
+						supportedVersions = append(supportedVersions, version)
+					}
 				}
 			}
 		}
@@ -303,7 +322,31 @@ func parseClientHelloExtensions(body []byte, offset int) (string, []uint16) {
 		extensions = extensions[4+extensionLength:]
 	}
 
-	return serverName, supportedVersions
+	return serverName, supportedVersions, supportedGroups
+}
+
+func supportedGroupName(id uint16) string {
+	names := map[uint16]string{
+		0x0017: "secp256r1",
+		0x0018: "secp384r1",
+		0x0019: "secp521r1",
+		0x001D: "X25519",
+		0x001E: "X448",
+		0x0100: "ffdhe2048",
+		0x0101: "ffdhe3072",
+		0x0102: "ffdhe4096",
+		0x0103: "ffdhe6144",
+		0x0104: "ffdhe8192",
+		0x11EC: "X25519MLKEM768",
+		0x11EB: "SecP256r1MLKEM768",
+		0x11ED: "SecP384r1MLKEM1024",
+	}
+
+	if name, ok := names[id]; ok {
+		return name
+	}
+
+	return "Unknown supported group"
 }
 
 func parseServerHello(payload []byte) (bool, uint16, uint16, uint16) {
@@ -312,6 +355,7 @@ func parseServerHello(payload []byte) (bool, uint16, uint16, uint16) {
 	}
 
 	recordLength := int(binary.BigEndian.Uint16(payload[3:5]))
+
 	if recordLength > len(payload)-5 {
 		return false, 0, 0, 0
 	}
@@ -408,6 +452,7 @@ func inspectCertificate(host string) {
 		fmt.Println("DNS Names (SANs):", cert.DNSNames)
 		fmt.Println("Valid From:", cert.NotBefore)
 		fmt.Println("Valid Until:", cert.NotAfter)
+
 		now := time.Now()
 
 		if now.Before(cert.NotBefore) {
@@ -417,6 +462,7 @@ func inspectCertificate(host string) {
 		} else {
 			fmt.Println("Certificate Status: Valid")
 		}
+
 		fmt.Println("Signature Algorithm:", cert.SignatureAlgorithm)
 
 		switch key := cert.PublicKey.(type) {

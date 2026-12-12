@@ -14,16 +14,32 @@ import (
 
 	"github.com/google/gopacket"
 	"github.com/google/gopacket/layers"
+	"github.com/google/gopacket/pcap"
 	"github.com/google/gopacket/pcapgo"
 )
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Println("Usage: go run main.go <pcap-file>")
+		fmt.Println("Usage:")
+		fmt.Println("  Offline: go run main.go <pcap-file>")
+		fmt.Println("  Live:    go run main.go -live <interface>")
 		return
 	}
 
-	file, err := os.Open(os.Args[1])
+	if os.Args[1] == "-live" {
+		if len(os.Args) < 3 {
+			fmt.Println("Please specify a network interface.")
+			return
+		}
+		captureLive(os.Args[2])
+		return
+	}
+
+	analyzePCAP(os.Args[1])
+}
+
+func analyzePCAP(filename string) {
+	file, err := os.Open(filename)
 	if err != nil {
 		fmt.Println("Error opening file:", err)
 		return
@@ -36,11 +52,7 @@ func main() {
 		return
 	}
 
-	totalPackets := 0
-	tcpPackets := 0
-	tcpDataPackets := 0
-	tlsRecords := 0
-	handshakeRecords := 0
+	stats := packetStats{}
 
 	for {
 		data, _, err := reader.ReadPacketData()
@@ -52,86 +64,131 @@ func main() {
 			return
 		}
 
-		totalPackets++
+		processPacket(data, reader.LinkType(), &stats, true)
+	}
 
-		packet := gopacket.NewPacket(data, reader.LinkType(), gopacket.Default)
-		tcpLayer := packet.Layer(layers.LayerTypeTCP)
+	fmt.Println("\nPCAP Analysis Complete")
+	fmt.Println("File:", filename)
+	printStats(stats)
+}
 
-		if tcpLayer == nil {
-			continue
-		}
+func captureLive(device string) {
+	handle, err := pcap.OpenLive(
+		device,
+		65536,
+		true,
+		pcap.BlockForever,
+	)
+	if err != nil {
+		fmt.Println("Error opening interface:", err)
+		return
+	}
+	defer handle.Close()
 
-		tcpPackets++
-		tcp := tcpLayer.(*layers.TCP)
+	fmt.Println("Live packet capture started on:", device)
+	fmt.Println("Press Ctrl+C to stop.")
 
-		if isServerHello, legacy, cipher, negotiated := parseServerHello(tcp.LayerPayload()); isServerHello {
-			fmt.Println("\nServerHello Detected!")
-			fmt.Printf("Legacy TLS Version: 0x%04x\n", legacy)
-			fmt.Printf("Negotiated TLS Version: 0x%04x\n", negotiated)
-			fmt.Printf("Selected Cipher Suite: 0x%04x - %s\n", cipher, cipherSuiteName(cipher))
-		}
+	stats := packetStats{}
+	packetSource := gopacket.NewPacketSource(handle, handle.LinkType())
 
-		payload := tcp.LayerPayload()
+	for packet := range packetSource.Packets() {
+		processPacket(packet.Data(), handle.LinkType(), &stats, false)
+	}
+}
 
-		if len(payload) > 0 {
-			tcpDataPackets++
-		}
+type packetStats struct {
+	totalPackets     int
+	tcpPackets       int
+	tcpDataPackets   int
+	tlsRecords       int
+	handshakeRecords int
+}
 
-		// Check for a TLS record header.
-		if len(payload) < 5 {
-			continue
-		}
+func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, inspectCert bool) {
+	stats.totalPackets++
 
-		contentType := payload[0]
-		version := binary.BigEndian.Uint16(payload[1:3])
-		recordLength := binary.BigEndian.Uint16(payload[3:5])
+	packet := gopacket.NewPacket(data, linkType, gopacket.Default)
+	tcpLayer := packet.Layer(layers.LayerTypeTCP)
 
-		validType := contentType >= 20 && contentType <= 23
-		validVersion := version >= 0x0301 && version <= 0x0304
-		validLength := int(recordLength) <= len(payload)-5
+	if tcpLayer == nil {
+		return
+	}
 
-		if validType && validVersion && validLength {
-			tlsRecords++
+	stats.tcpPackets++
+	tcp := tcpLayer.(*layers.TCP)
+	payload := tcp.LayerPayload()
 
-			if contentType == 22 {
-				handshakeRecords++
+	if len(payload) > 0 {
+		stats.tcpDataPackets++
+	}
 
-				isClientHello, version, cipherSuites, serverName, supportedVersions, supportedGroups := parseClientHello(payload)
+	if isServerHello, legacy, cipher, negotiated := parseServerHello(payload); isServerHello {
+		fmt.Println("\nServerHello Detected!")
+		fmt.Printf("Legacy TLS Version: 0x%04x\n", legacy)
+		fmt.Printf("Negotiated TLS Version: 0x%04x\n", negotiated)
+		fmt.Printf("Selected Cipher Suite: 0x%04x - %s\n",
+			cipher, cipherSuiteName(cipher))
+	}
 
-				if isClientHello {
-					fmt.Println("\nClientHello Detected!")
-					fmt.Printf("Legacy TLS Version: 0x%04x\n", version)
+	if len(payload) < 5 {
+		return
+	}
 
-					fmt.Println("Server Name (SNI):", serverName)
+	contentType := payload[0]
+	version := binary.BigEndian.Uint16(payload[1:3])
+	recordLength := binary.BigEndian.Uint16(payload[3:5])
 
-					fmt.Println("Supported TLS Versions:")
-					for _, v := range supportedVersions {
-						fmt.Printf("  0x%04x\n", v)
-					}
+	validType := contentType >= 20 && contentType <= 23
+	validVersion := version >= 0x0301 && version <= 0x0304
+	validLength := int(recordLength) <= len(payload)-5
 
-					fmt.Println("Supported Groups:")
-					for _, group := range supportedGroups {
-						fmt.Printf("  0x%04x - %s\n", group, supportedGroupName(group))
-					}
+	if !validType || !validVersion || !validLength {
+		return
+	}
 
-					fmt.Println("Cipher Suites Offered:")
-					for _, cipher := range cipherSuites {
-						fmt.Printf("  0x%04x - %s\n", cipher, cipherSuiteName(cipher))
-					}
+	stats.tlsRecords++
 
-					inspectCertificate(serverName)
-				}
+	if contentType == 22 {
+		stats.handshakeRecords++
+
+		isClientHello, version, cipherSuites, serverName,
+			supportedVersions, supportedGroups := parseClientHello(payload)
+
+		if isClientHello {
+			fmt.Println("\nClientHello Detected!")
+			fmt.Printf("Legacy TLS Version: 0x%04x\n", version)
+			fmt.Println("Server Name (SNI):", serverName)
+
+			fmt.Println("Supported TLS Versions:")
+			for _, v := range supportedVersions {
+				fmt.Printf("  0x%04x\n", v)
+			}
+
+			fmt.Println("Supported Groups:")
+			for _, group := range supportedGroups {
+				fmt.Printf("  0x%04x - %s\n",
+					group, supportedGroupName(group))
+			}
+
+			fmt.Println("Cipher Suites Offered:")
+			for _, cipher := range cipherSuites {
+				fmt.Printf("  0x%04x - %s\n",
+					cipher, cipherSuiteName(cipher))
+			}
+
+			if inspectCert && serverName != "" {
+				inspectCertificate(serverName)
 			}
 		}
 	}
+}
 
-	fmt.Println("PCAP Analysis Complete")
-	fmt.Println("File:", os.Args[1])
-	fmt.Println("Total packets:", totalPackets)
-	fmt.Println("TCP packets:", tcpPackets)
-	fmt.Println("TCP packets containing data:", tcpDataPackets)
-	fmt.Println("TLS records detected:", tlsRecords)
-	fmt.Println("TLS handshake records:", handshakeRecords)
+func printStats(stats packetStats) {
+	fmt.Println("Total packets:", stats.totalPackets)
+	fmt.Println("TCP packets:", stats.tcpPackets)
+	fmt.Println("TCP packets containing data:", stats.tcpDataPackets)
+	fmt.Println("TLS records detected:", stats.tlsRecords)
+	fmt.Println("TLS handshake records:", stats.handshakeRecords)
 }
 
 func parseClientHello(payload []byte) (bool, uint16, []uint16, string, []uint16, []uint16) {

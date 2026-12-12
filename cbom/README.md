@@ -19,3 +19,13 @@ This module is responsible for collecting and normalizing cryptographic findings
 
 Week 1: Initial module setup.
 Week 2: CBOM engine development.
+
+## Usage
+
+Run the CBOM engine and validation tests from the `cbom/` directory:
+
+```bash
+python cbom_engine.py
+python test_generator.py
+python test_validator.py
+```

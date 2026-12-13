@@ -58,3 +58,22 @@ class TestGenerator(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+    def test_tool_name(self):
+        cbom = generate_cbom(self.findings)
+
+        tool = cbom["metadata"]["tools"]["components"][0]
+
+        self.assertEqual(tool["name"], "CryptoBOM-Guard")
+
+    def test_tool_version(self):
+        cbom = generate_cbom(self.findings)
+
+        tool = cbom["metadata"]["tools"]["components"][0]
+
+        self.assertEqual(tool["version"], "0.1.0")
+
+    def test_timestamp_exists(self):
+        cbom = generate_cbom(self.findings)
+
+        self.assertIn("timestamp", cbom["metadata"])

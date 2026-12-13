@@ -35,7 +35,16 @@ def generate_cbom(findings):
         "serialNumber": f"urn:uuid:{uuid.uuid4()}",
         "version": 1,
         "metadata": {
-            "timestamp": datetime.now(timezone.utc).isoformat()
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "tools": {
+                "components": [
+                    {
+                        "type": "application",
+                        "name": "CryptoBOM-Guard",
+                        "version": "0.1.0"
+                    }
+                ]
+            }
         },
         "components": components
     }

@@ -29,3 +29,7 @@ python cbom_engine.py
 python test_generator.py
 python test_validator.py
 ```
+
+## Output
+
+The engine writes the normalized CycloneDX 1.6 report to `cbom-output.json`.

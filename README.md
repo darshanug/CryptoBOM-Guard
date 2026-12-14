@@ -1,52 +1,136 @@
 # CryptoBOM-Guard
 
-
-
-## Project Overview
-
-
-
-**CryptoBOM-Guard – Automated Cryptographic Inventory & Crypto-Agility Engine**
-
-
+**Automated Cryptographic Inventory & Crypto-Agility Engine**
 
 **Domain:** Post-Quantum Readiness & Cryptographic Governance
 
-
+## Project Overview
 
 CryptoBOM-Guard is a security-focused project designed to help organizations discover, inventory, assess, and manage cryptographic assets across software repositories, compiled binaries, container images, and live TLS endpoints.
 
-
-
-With the growing concern of *Harvest Now, Decrypt Later* attacks, organizations need visibility into legacy cryptographic algorithms and a practical path toward Post-Quantum Cryptography (PQC) readiness.
-
-
+With the growing concern of *Harvest Now, Decrypt Later* attacks, organizations need visibility into legacy cryptographic algorithms and a practical path toward Post-Quantum Cryptography (PQC) readiness. The current modules focus on **discovery and governance of existing cryptography**; they do not claim to detect or validate post-quantum implementations yet.
 
 The project aims to automate cryptographic discovery and governance through the following key modules:
 
-
-
 ### Key Modules
 
+- **Multi-Layer Crypto Scanner:** Rust binary signature scanning is implemented in this repository. A Tree-sitter source-code layer is planned to detect algorithms, library imports, key sizes, and weak cryptographic practices in source files.
+- **Passive TLS Fingerprinter:** A separate project module that uses Go to inspect TLS handshakes and identify negotiated cipher suites and certificate metadata.
+- **CBOM Generator:** A separate project module that produces a Cryptographic Bill of Materials (CBOM) using the CycloneDX standard to represent discovered cryptographic assets.
+- **Crypto-Agility Dashboard:** A separate project module that uses React and D3.js to visualize cryptographic inventory, security risks, and remediation progress.
+- **Quantum Risk Scoring (planned):** Will help identify cryptographic assets that may be vulnerable to future quantum computing threats.
+- **CI/CD Policy Gate:** Checks changed files against cryptographic security policies and helps prevent the introduction of deprecated algorithms (implemented in this repository).
 
+## Repository Layout
 
-- **Multi-Layer Crypto Scanner:** Uses Rust and Tree-sitter to analyze source code and detect cryptographic algorithms, library imports, key sizes, and weak cryptographic practices. It also supports binary signature scanning.
+```text
+CryptoBOM-Guard/
+├── .github/workflows/        CI workflow for the policy gate
+├── binary-scanner/           Rust signature scanner and signature database
+├── policy-gate/              Python policy gate, policy, tests and pre-commit example
+├── samples/mock-repo/        Intentional weak-crypto fixtures per language
+├── docs/                     CBOM schema validation notes
+└── reports/                  Internship and week-by-week reports
+```
 
-- **Passive TLS Fingerprinter:** Uses Go to inspect TLS handshakes and identify negotiated cipher suites and certificate metadata.
+## Policy Gate
 
-- **CBOM Generator:** Produces a Cryptographic Bill of Materials (CBOM) using the CycloneDX standard to represent discovered cryptographic assets.
+The policy gate blocks pull requests that introduce deprecated cryptography in
+changed files. It is configured entirely through `policy-gate/policy.yaml`.
 
-- **Crypto-Agility Dashboard:** Uses React and D3.js to visualize cryptographic inventory, security risks, and remediation progress.
+Capabilities:
 
-- **Quantum Risk Scoring:** Helps identify cryptographic assets that may be vulnerable to future quantum computing threats.
+- changed-file scanning for pull requests (`git diff` against the base branch)
+- staged-index scanning for pre-commit hooks (`--staged`)
+- untracked-file scanning for local checks (`--include-untracked`)
+- literal rules plus precise regular expressions (for example, `DES` with word
+  boundaries so that `DESCRIPTION` and `MODES` are not flagged)
+- per-rule and global path scoping, allow-lists with mandatory justification
+- fail-fast policy validation and CI-safe exit codes
+  (`0` clean, `1` violation, `2` configuration/git error)
+- pure JSON output for automation (`--format json`)
 
-- **CI/CD Policy Gate:** Checks changed files against cryptographic security policies and helps prevent the introduction of deprecated algorithms.
+Run it:
 
+```bash
+python policy-gate/policy_gate.py \
+  --policy policy-gate/policy.yaml \
+  --repo . \
+  --base origin/main \
+  --head HEAD
+```
 
+Pre-commit usage:
 
-### Project Goal
+```bash
+cp policy-gate/pre-commit.example .git/hooks/pre-commit
+chmod +x .git/hooks/pre-commit
+```
 
+See `policy-gate/README.md` for the full policy schema and matching semantics.
 
+## Binary Scanner
 
-To improve cryptographic visibility, strengthen security governance, support Post-Quantum Cryptography migration planning, and help organizations move toward crypto-agile infrastructure.
+The Rust scanner performs byte-constant and ELF-symbol matching against
+`binary-scanner/signatures.json`. It accepts a single file, a directory, or a
+`docker save` tar archive and emits findings as JSON.
 
+```bash
+cd binary-scanner
+cargo run -- --input <file-or-directory> --signatures signatures.json
+cargo test
+```
+
+A Rust toolchain is required to build and test this module. Current coverage is
+signature-based (AES/SHA/RSA/DES constants and ELF crypto symbols); PE import
+symbol extraction and source/AST scanning are not implemented in this scanner.
+
+## Running the Tests
+
+Policy gate (Python 3.9+, PyYAML recommended for YAML policies):
+
+```bash
+python -m unittest discover -s policy-gate -p "test_*.py" -v
+```
+
+Binary scanner (Rust):
+
+```bash
+cd binary-scanner
+cargo test
+```
+
+The GitHub Actions workflow runs the policy-gate unit tests and then the gate
+itself on the pull request diff.
+
+## Current Capabilities
+
+- Detect MD5, SHA-1, DES/3DES and RC4 usage in changed source files
+- Detect AES, SHA-1, SHA-256, RSA and DES constants plus common crypto symbols in binaries
+- Scan `docker save` layer archives for crypto signatures
+- Enforce policy exceptions through a documented allow-list
+- Provide evidence and remediation guidance for every finding
+- Validate the policy itself before evaluating code
+
+## Known Limitations
+
+- Algorithm coverage is policy/ signature driven, not exhaustive.
+- The binary scanner does not yet parse PE import tables or Go symbol tables.
+- The policy gate scans whole files, so a touched file may surface pre-existing
+  violations; it does not analyse only added lines.
+- No post-quantum algorithm inventory or quantum-risk scoring is implemented in
+  this repository yet; those modules are planned.
+- The TLS fingerprinter, CBOM generator, dashboard and risk engine live in other
+  project modules/branches and are not part of this Member 2 codebase.
+
+## Week 2 Documentation
+
+- `reports/GITHUB_HISTORY_AUDIT.md` - repository and contribution audit
+- `reports/WEEK_2_PROGRESS_REPORT.md` - Week 2 technical progress report
+- `reports/WEEK_2_TEST_REPORT.md` - tests executed and their results
+
+## Project Goal
+
+To improve cryptographic visibility, strengthen security governance, support
+Post-Quantum Cryptography migration planning, and help organizations move toward
+crypto-agile infrastructure.

@@ -6,10 +6,12 @@ import (
 	"crypto/rsa"
 	"crypto/tls"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/google/gopacket"
@@ -52,7 +54,9 @@ func analyzePCAP(filename string) {
 		return
 	}
 
-	stats := packetStats{}
+	stats := packetStats{
+		hosts: make(map[string]string),
+	}
 
 	for {
 		data, _, err := reader.ReadPacketData()
@@ -70,6 +74,10 @@ func analyzePCAP(filename string) {
 	fmt.Println("\nPCAP Analysis Complete")
 	fmt.Println("File:", filename)
 	printStats(stats)
+
+	if err := writeTLSFindings(stats.findings); err != nil {
+		fmt.Println("Error writing TLS findings:", err)
+	}
 }
 
 func captureLive(device string) {
@@ -88,12 +96,25 @@ func captureLive(device string) {
 	fmt.Println("Live packet capture started on:", device)
 	fmt.Println("Press Ctrl+C to stop.")
 
-	stats := packetStats{}
+	stats := packetStats{
+		hosts: make(map[string]string),
+	}
 	packetSource := gopacket.NewPacketSource(handle, handle.LinkType())
 
 	for packet := range packetSource.Packets() {
 		processPacket(packet.Data(), handle.LinkType(), &stats, false)
 	}
+}
+
+type TLSFinding struct {
+	Source    string  `json:"source"`
+	File      *string `json:"file"`
+	Host      *string `json:"host"`
+	Line      *int    `json:"line"`
+	Algorithm string  `json:"algorithm"`
+	Library   *string `json:"library"`
+	KeySize   *int    `json:"key_size"`
+	Severity  string  `json:"severity"`
 }
 
 type packetStats struct {
@@ -102,6 +123,23 @@ type packetStats struct {
 	tcpDataPackets   int
 	tlsRecords       int
 	handshakeRecords int
+	findings         []TLSFinding
+	hosts            map[string]string
+}
+
+func connectionKey(packet gopacket.Packet, tcp *layers.TCP) string {
+	network := packet.NetworkLayer()
+	if network == nil {
+		return ""
+	}
+
+	src := fmt.Sprintf("%s:%s", network.NetworkFlow().Src(), tcp.SrcPort)
+	dst := fmt.Sprintf("%s:%s", network.NetworkFlow().Dst(), tcp.DstPort)
+
+	if src < dst {
+		return src + "|" + dst
+	}
+	return dst + "|" + src
 }
 
 func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, inspectCert bool) {
@@ -116,6 +154,7 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 
 	stats.tcpPackets++
 	tcp := tcpLayer.(*layers.TCP)
+	key := connectionKey(packet, tcp)
 	payload := tcp.LayerPayload()
 
 	if len(payload) > 0 {
@@ -128,6 +167,23 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 		fmt.Printf("Negotiated TLS Version: 0x%04x\n", negotiated)
 		fmt.Printf("Selected Cipher Suite: 0x%04x - %s\n",
 			cipher, cipherSuiteName(cipher))
+
+		if host, exists := stats.hosts[key]; exists {
+			algorithm, keySize, ok := classifyCipherSuite(cipherSuiteName(cipher))
+			if ok {
+				hostWithPort := net.JoinHostPort(host, "443")
+				stats.findings = append(stats.findings, TLSFinding{
+					Source:    "tls",
+					File:      nil,
+					Host:      &hostWithPort,
+					Line:      nil,
+					Algorithm: algorithm,
+					Library:   nil,
+					KeySize:   &keySize,
+					Severity:  "unknown",
+				})
+			}
+		}
 	}
 
 	if len(payload) < 5 {
@@ -155,6 +211,10 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 			supportedVersions, supportedGroups := parseClientHello(payload)
 
 		if isClientHello {
+			if serverName != "" && key != "" {
+				stats.hosts[key] = serverName
+			}
+
 			fmt.Println("\nClientHello Detected!")
 			fmt.Printf("Legacy TLS Version: 0x%04x\n", version)
 			fmt.Println("Server Name (SNI):", serverName)
@@ -258,6 +318,19 @@ func parseClientHello(payload []byte) (bool, uint16, []uint16, string, []uint16,
 	serverName, supportedVersions, supportedGroups := parseClientHelloExtensions(body, offset+cipherLength)
 
 	return true, legacyVersion, cipherSuites, serverName, supportedVersions, supportedGroups
+}
+
+func classifyCipherSuite(name string) (string, int, bool) {
+	if strings.Contains(name, "CHACHA20") {
+		return "CHACHA20", 256, true
+	}
+	if strings.Contains(name, "AES_256") {
+		return "AES", 256, true
+	}
+	if strings.Contains(name, "AES_128") {
+		return "AES", 128, true
+	}
+	return "", 0, false
 }
 
 func cipherSuiteName(id uint16) string {
@@ -539,4 +612,24 @@ func inspectCertificate(host string) {
 			fmt.Printf("Public Key Algorithm: %T\n", cert.PublicKey)
 		}
 	}
+}
+
+func writeTLSFindings(findings []TLSFinding) error {
+	output := struct {
+		Findings []TLSFinding `json:"findings"`
+	}{
+		Findings: findings,
+	}
+
+	data, err := json.MarshalIndent(output, "", "    ")
+	if err != nil {
+		return err
+	}
+
+	if err := os.WriteFile("tls-findings.json", data, 0644); err != nil {
+		return err
+	}
+
+	fmt.Println("\nTLS findings saved to tls-findings.json")
+	return nil
 }

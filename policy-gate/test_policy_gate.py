@@ -549,8 +549,25 @@ class GateCliTests(unittest.TestCase):
         parsed = json.loads(result.stdout)
         self.assertIsInstance(parsed, list)
         self.assertEqual(len(parsed), 1)
+        self.assertEqual(
+            set(parsed[0]),
+            {
+                "file",
+                "line",
+                "algorithm",
+                "severity",
+                "replacement",
+                "message",
+                "evidence",
+            },
+        )
         self.assertEqual(parsed[0]["file"], "weak.py")
+        self.assertEqual(parsed[0]["line"], 1)
         self.assertEqual(parsed[0]["algorithm"], "MD5")
+        self.assertEqual(parsed[0]["severity"], "high")
+        self.assertEqual(parsed[0]["replacement"], "SHA-256")
+        self.assertEqual(parsed[0]["message"], "MD5 is deprecated.")
+        self.assertEqual(parsed[0]["evidence"], "hash = hashlib.md5(data)")
         self.assertIn("FAILED", result.stderr)
 
     def test_json_output_for_clean_diff_is_empty_list(self):
@@ -560,6 +577,7 @@ class GateCliTests(unittest.TestCase):
         result = self.run_gate("--base", "HEAD~1", "--head", "HEAD", "--format", "json")
         self.assertEqual(result.returncode, 0)
         self.assertEqual(json.loads(result.stdout), [])
+        self.assertIn("PASS", result.stderr)
 
     def test_missing_policy_exits_two(self):
         self.init_base()
@@ -583,6 +601,7 @@ class GateCliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("ERROR", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.stdout, "")
 
     def test_malformed_policy_exits_two_without_traceback(self):
         self.init_base()
@@ -591,6 +610,7 @@ class GateCliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("invalid YAML", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.stdout, "")
 
     def test_duplicate_rule_policy_exits_two(self):
         self.init_base()
@@ -685,6 +705,99 @@ banned_algorithms:
         self.commit("report")
         result = self.run_gate("--base", "HEAD~1", "--head", "HEAD")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_changed_file_mode_does_not_scan_unchanged_files(self):
+        self.write("legacy.py", "hash = hashlib.md5(data)\n")
+        self.commit("base with a pre-existing violation")
+        self.write("clean.py", "x = 1\n")
+        self.commit("clean change")
+        result = self.run_gate("--base", "HEAD~1", "--head", "HEAD")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("legacy.py", result.stdout)
+
+    def test_no_changed_files_reports_pass(self):
+        self.init_base()
+        result = self.run_gate("--base", "HEAD", "--head", "HEAD")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("No changed files detected", result.stdout)
+        self.assertNotIn("Scanning", result.stdout)
+
+    def test_json_stdout_stays_pure_when_policy_has_warnings(self):
+        self.init_base()
+        self.policy_path.write_text(
+            CLI_POLICY + "\nunknown_setting: true\n", encoding="utf-8"
+        )
+        self.write("weak.py", "hash = hashlib.md5(data)\n")
+        self.commit("weak")
+        result = self.run_gate(
+            "--base", "HEAD~1", "--head", "HEAD", "--format", "json"
+        )
+        self.assertEqual(result.returncode, 1)
+        parsed = json.loads(result.stdout)
+        self.assertEqual(len(parsed), 1)
+        self.assertIn("unknown top-level", result.stderr)
+        self.assertNotIn("WARNING", result.stdout)
+
+    def test_non_positive_max_file_bytes_exits_two(self):
+        self.init_base()
+        for value in ("0", "-1"):
+            with self.subTest(value=value):
+                result = self.run_gate(
+                    "--base", "HEAD", "--head", "HEAD", "--max-file-bytes", value
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("--max-file-bytes", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(result.stdout, "")
+
+    def test_non_git_directory_exits_two_without_traceback(self):
+        self.init_base()
+        not_a_repo = self.work / "not-a-repo"
+        not_a_repo.mkdir()
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(GATE_SCRIPT),
+                "--policy",
+                str(self.policy_path),
+                "--repo",
+                str(not_a_repo),
+                "--base",
+                "HEAD",
+                "--head",
+                "HEAD",
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("ERROR", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_include_untracked_scans_changed_and_untracked_files(self):
+        self.init_base()
+        self.write("clean.py", "x = 1\n")
+        self.commit("clean change")
+        self.write("scratch.py", "hash = hashlib.md5(data)\n")
+        result = self.run_gate(
+            "--base", "HEAD~1", "--head", "HEAD", "--include-untracked"
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("Scanning 2 changed file(s)", result.stdout)
+        self.assertIn("scratch.py:1", result.stdout)
+
+    def test_cli_handles_unicode_evidence(self):
+        self.init_base()
+        self.write(
+            "unicode.py", "hash = hashlib.md5(data)  # café \U0001F512\n"
+        )
+        self.commit("unicode evidence")
+        result = self.run_gate("--base", "HEAD~1", "--head", "HEAD")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("café", result.stdout)
+        self.assertIn("\U0001F512", result.stdout)
 
 
 if __name__ == "__main__":

@@ -141,7 +141,10 @@ python -m unittest discover -s policy-gate -p "test_*.py" -v
 
 The suite covers policy parsing and validation, matching precision, path scoping,
 allow-lists, binary/oversize handling, BOM/encoding behaviour and the CLI
-contract (exit codes, staged mode, JSON output, untracked files).
+contract (exit codes, staged mode, JSON output, untracked files). End-to-end CLI
+tests execute the gate in a subprocess against disposable Git repositories,
+including changed-file isolation, JSON purity on warning and error paths, and
+controlled failures for invalid configuration or non-Git directories.
 
 ## Known limitations
 

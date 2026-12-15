@@ -55,6 +55,30 @@ class TestValidator(unittest.TestCase):
         valid, message = validate_finding(self.finding)
         self.assertFalse(valid)
 
+    def test_valid_risk_score(self):
+        finding = self.finding.copy()
+        finding["risk_score"] = 85
+        valid, message = validate_finding(finding)
+        self.assertTrue(valid)
+
+    def test_invalid_risk_score(self):
+        finding = self.finding.copy()
+        finding["risk_score"] = 150
+        valid, message = validate_finding(finding)
+        self.assertFalse(valid)
+
+    def test_invalid_risk_score_type(self):
+        finding = self.finding.copy()
+        finding["risk_score"] = "high"
+        valid, message = validate_finding(finding)
+        self.assertFalse(valid)
+
+    def test_null_risk_score(self):
+        finding = self.finding.copy()
+        finding["risk_score"] = None
+        valid, message = validate_finding(finding)
+        self.assertTrue(valid)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

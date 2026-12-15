@@ -49,4 +49,19 @@ def validate_finding(finding):
         if type(line) is not int or line <= 0:
             return False, "Invalid line number"
 
+    optional_fields = ["service", "repository", "evidence"]
+
+    for field in optional_fields:
+        value = finding.get(field)
+        if value is not None:
+            if not isinstance(value, str) or not value.strip():
+                return False, f"Invalid {field}: expected a non-empty string or null."
+
+    risk_score = finding.get("risk_score")
+    if risk_score is not None:
+        if type(risk_score) not in (int, float):
+            return False, "Risk score must be a number."
+        if not 0 <= risk_score <= 100:
+            return False, "Risk score must be between 0 and 100."
+
     return True, "Valid finding"

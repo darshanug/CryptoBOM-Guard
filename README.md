@@ -85,6 +85,37 @@ A Rust toolchain is required to build and test this module. Current coverage is
 signature-based (AES/SHA/RSA/DES constants and ELF crypto symbols); PE import
 symbol extraction and source/AST scanning are not implemented in this scanner.
 
+Scanner behaviour:
+
+- Byte signatures report the first matching offset per signature per scanned
+  file; empty or malformed `pattern_hex` entries are skipped without aborting
+  the scan, and empty ELF symbol patterns never match.
+- Empty files and text-like files (fewer than roughly 10% non-text bytes in the
+  first 1024 bytes) are skipped. A missing `--input` path, an invalid signature
+  database, or an unreadable tar archive exits non-zero with an error on stderr;
+  unreadable files encountered during a file or directory scan are skipped with
+  a warning.
+- Archive entries whose paths would escape the extraction directory (for
+  example `../` entries in an outer tar or in a nested `layer.tar`) are skipped
+  with a warning instead of being written outside the scanner's temporary
+  directory.
+- The scanner exits `0` when a scan completes, even when findings are reported.
+
+Automated tests live in `binary-scanner/src/main.rs` (unit tests for signature
+matching, database loading, file handling, and ELF symbol detection) and
+`binary-scanner/tests/cli.rs` (end-to-end CLI tests for JSON output, exit codes,
+directory scanning, and tar/layer archives). Tests use isolated temporary
+fixtures and require no network access or external tools.
+
+Validation commands (run from `binary-scanner/`):
+
+```bash
+cargo fmt --all -- --check
+cargo test
+cargo check
+cargo clippy --all-targets --all-features -- -D warnings
+```
+
 ## Running the Tests
 
 Policy gate (Python 3.9+, PyYAML recommended for YAML policies):

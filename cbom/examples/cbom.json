@@ -1,0 +1,126 @@
+{
+    "bomFormat": "CycloneDX",
+    "specVersion": "1.6",
+    "serialNumber": "urn:uuid:c67efd85-ba10-4fbf-806e-2a529fb38fdb",
+    "version": 1,
+    "metadata": {
+        "timestamp": "2026-12-16T05:31:40.845669+00:00",
+        "tools": {
+            "components": [
+                {
+                    "type": "application",
+                    "name": "CryptoBOM-Guard",
+                    "version": "0.1.0"
+                }
+            ]
+        }
+    },
+    "components": [
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "e36d2b58-2c56-43e8-948e-02b1d40d980d",
+            "name": "RSA",
+            "cryptoProperties": {
+                "assetType": "algorithm"
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "static"
+                },
+                {
+                    "name": "cryptobom-guard:file",
+                    "value": "app.py"
+                },
+                {
+                    "name": "cryptobom-guard:line",
+                    "value": "15"
+                },
+                {
+                    "name": "cryptobom-guard:library",
+                    "value": "cryptography"
+                },
+                {
+                    "name": "cryptobom-guard:key_size",
+                    "value": "2048"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "unknown"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "payment-service"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "CryptoBOM-Guard"
+                }
+            ]
+        },
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "a8ff608e-fd5b-48a1-a734-418b41f4b48e",
+            "name": "MD5",
+            "cryptoProperties": {
+                "assetType": "algorithm"
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "binary"
+                },
+                {
+                    "name": "cryptobom-guard:file",
+                    "value": "sample.exe"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "unknown"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "legacy-service"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "CryptoBOM-Guard"
+                }
+            ]
+        },
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "d5072479-18e1-4a74-b303-71ed1f205cfb",
+            "name": "AES",
+            "cryptoProperties": {
+                "assetType": "algorithm"
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "tls"
+                },
+                {
+                    "name": "cryptobom-guard:host",
+                    "value": "example.com:443"
+                },
+                {
+                    "name": "cryptobom-guard:key_size",
+                    "value": "256"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "unknown"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "web-service"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "CryptoBOM-Guard"
+                }
+            ]
+        }
+    ]
+}

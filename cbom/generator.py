@@ -19,12 +19,14 @@ def generate_cbom(findings):
 
         for field in [
             "source", "file", "host", "line",
-            "library", "key_size", "severity"
+            "library", "key_size", "severity",
+            "service", "repository", "evidence"
+            "risk_score"
         ]:
-            if finding[field] is not None:
+            if finding.get(field) is not None:
                 component["properties"].append({
                     "name": f"cryptobom-guard:{field}",
-                    "value": str(finding[field])
+                    "value": str(finding.get(field))
                 })
 
         components.append(component)

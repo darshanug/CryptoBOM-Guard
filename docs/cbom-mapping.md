@@ -1,0 +1,98 @@
+# CryptoBOM-Guard — CBOM Mapping Documentation
+
+## 1. Overview
+
+The CBOM Engine converts cryptographic findings from static source code scanners, binary scanners and TLS fingerprinters into the standardized CycloneDX 1.6 JSON format.
+
+## 2. Input Sources
+
+- Static AST Scanner
+- Binary Signature Scanner
+- TLS Fingerprinter
+
+## 3. Processing Workflow
+
+1. Load findings from JSON input files.
+2. Validate the common findings format.
+3. Merge findings from multiple input sources.
+4. Remove exact duplicate findings.
+5. Classify cryptographic algorithms.
+6. Generate CycloneDX cryptographic asset components.
+7. Validate the generated CBOM against the CycloneDX 1.6 schema.
+
+## 4. Field Mapping
+
+| Input Field | CycloneDX Output |
+|---|---|
+| algorithm | components[].name |
+| source | cryptobom-guard:source |
+| file | cryptobom-guard:file |
+| host | cryptobom-guard:host |
+| line | cryptobom-guard:line |
+| library | cryptobom-guard:library |
+| key_size | cryptobom-guard:key_size |
+| severity | cryptobom-guard:severity |
+| service | cryptobom-guard:service |
+| repository | cryptobom-guard:repository |
+| evidence | cryptobom-guard:evidence |
+| risk_score | cryptobom-guard:risk_score |
+
+The custom fields are stored in the component properties array.
+
+The service, repository, evidence and risk_score mappings are proposed extensions pending integration verification and team confirmation.
+
+## 5. Cryptographic Asset Structure
+
+Each generated component contains:
+
+- Component type: cryptographic-asset
+- Unique BOM reference
+- Algorithm name
+- Crypto properties with asset type set to algorithm
+- Custom properties containing discovery information
+
+## 6. Algorithm Classification
+
+The engine supports basic classification into:
+
+- Asymmetric cryptography
+- Symmetric cryptography
+- Hash algorithms
+- Post-quantum cryptography
+- Unknown algorithms
+
+## 7. Risk Score Integration
+
+The proposed risk score range is 0–100.
+
+Risk scores will be supplied by the Quantum Risk Engine during Week 3. The CBOM Engine does not independently calculate quantum risk.
+
+Missing or null risk scores indicate that assessment is pending.
+
+## 8. Validation
+
+The generated CBOM is validated against the official CycloneDX 1.6 JSON schema.
+
+Current local testing results:
+
+- Total sample findings: 3
+- Valid findings: 3
+- Invalid findings: 0
+- Automated tests: 15 passed
+- CycloneDX schema validation: Passed
+
+## 9. Security Considerations
+
+Scanner findings must not contain passwords, private keys, access tokens or other sensitive credentials.
+
+## 10. Current Limitations
+
+- Testing currently uses simulated scanner findings.
+- Integration with actual scanner outputs is pending.
+- Additional tests for optional properties and risk scores are pending verification.
+- Detailed protocol, certificate and key asset mapping is not yet implemented.
+- Independent schema validation by Member 2 is pending.
+
+## 11. Module Ownership
+
+Member 4 — CBOM Engine, React Dashboard and Project Documentation.

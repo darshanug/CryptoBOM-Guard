@@ -25,7 +25,7 @@ The project aims to automate cryptographic discovery and governance through the 
 
 ```text
 CryptoBOM-Guard/
-├── .github/workflows/        CI workflow for the policy gate
+├── .github/workflows/        CI workflows for the policy gate and Rust scanner
 ├── binary-scanner/           Rust signature scanner and signature database
 ├── policy-gate/              Python policy gate, policy, tests and pre-commit example
 ├── samples/mock-repo/        Intentional weak-crypto fixtures per language
@@ -116,6 +116,14 @@ cargo check
 cargo clippy --all-targets --all-features -- -D warnings
 ```
 
+GitHub Actions runs these four Rust checks on `ubuntu-latest` through the
+dedicated **Rust Binary Scanner** workflow
+(`.github/workflows/rust-binary-scanner.yml`), independently of the Python
+Policy Gate workflow. It runs on pushes to `member2-final-report`, on pull
+requests targeting `main` or `master`, and on manual dispatch
+(`workflow_dispatch`). Results are available in the repository's **Actions**
+tab.
+
 ## Running the Tests
 
 Policy gate (Python 3.9+, PyYAML recommended for YAML policies):
@@ -131,8 +139,9 @@ cd binary-scanner
 cargo test
 ```
 
-The GitHub Actions workflow runs the policy-gate unit tests and then the gate
-itself on the pull request diff.
+The Crypto Policy Gate workflow runs the policy-gate unit tests and then the
+gate itself on the pull request diff. The Rust Binary Scanner workflow is
+independent and runs the four Rust checks listed above.
 
 ## Current Capabilities
 

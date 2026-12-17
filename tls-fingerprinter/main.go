@@ -171,7 +171,7 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 		if host, exists := stats.hosts[key]; exists {
 			algorithm, keySize, ok := classifyCipherSuite(cipherSuiteName(cipher))
 			if ok {
-				hostWithPort := net.JoinHostPort(host, "443")
+				hostWithPort := net.JoinHostPort(host, fmt.Sprintf("%d", tcp.SrcPort))
 				stats.findings = append(stats.findings, TLSFinding{
 					Source:    "tls",
 					File:      nil,
@@ -211,8 +211,19 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 			supportedVersions, supportedGroups := parseClientHello(payload)
 
 		if isClientHello {
-			if serverName != "" && key != "" {
-				stats.hosts[key] = serverName
+			if key != "" {
+				host := serverName
+
+				if host == "" {
+					network := packet.NetworkLayer()
+					if network != nil {
+						host = network.NetworkFlow().Dst().String()
+					}
+				}
+
+				if host != "" {
+					stats.hosts[key] = host
+				}
 			}
 
 			fmt.Println("\nClientHello Detected!")

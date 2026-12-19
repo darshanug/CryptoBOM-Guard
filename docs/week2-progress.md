@@ -30,6 +30,9 @@ Note: This was a separate-clone integration test, not a merged or live integrati
 - Verified that the TLS Fingerprinter detected the TLS handshake and the TLS_RSA_WITH_AES_128_CBC_SHA cipher suite.
 - Fixed host identification so findings without SNI can use the destination IP address.
 - Fixed port reporting so findings show the actual server port instead of assuming port 443.
+- Fixed ServerHello TLS version detection to fall back to the legacy version when the supported_versions extension is absent; verified TLS 1.2 as 0x0303.
+- Reprocessed the weak-TLS PCAP after the fix and confirmed the correct negotiated version and cipher suite.
+- Revalidated the resulting finding with the CBOM engine: 1 valid finding, CycloneDX 1.6 schema validation successful, and all 29 CBOM tests passed.
 - Tested the resulting TLS finding with the CBOM engine; it was accepted and produced a schema-valid CycloneDX 1.6 CBOM.
 
 Note: The local certificate, private key and PCAP captures are test artifacts and are not intended for source control.

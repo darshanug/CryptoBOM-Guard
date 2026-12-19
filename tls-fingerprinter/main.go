@@ -561,6 +561,11 @@ func parseServerHello(payload []byte) (bool, uint16, uint16, uint16) {
 		extensions = extensions[4+extensionLength:]
 	}
 
+	// Fall back to legacy version for TLS 1.2 and earlier.
+	if negotiatedVersion == 0 {
+		negotiatedVersion = legacyVersion
+	}
+
 	return true, legacyVersion, cipherSuite, negotiatedVersion
 }
 

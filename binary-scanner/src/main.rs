@@ -1,4 +1,4 @@
-﻿use anyhow::{Context, Result};
+use anyhow::{Context, Result};
 use clap::Parser;
 use goblin::Object;
 use serde::{Deserialize, Serialize};
@@ -9,7 +9,10 @@ use tar::Archive;
 use walkdir::WalkDir;
 
 #[derive(Parser, Debug)]
-#[command(name = "binary-signature-engine", about = "Scan binaries and container layers for crypto signatures")]
+#[command(
+    name = "binary-signature-engine",
+    about = "Scan binaries and container layers for crypto signatures"
+)]
 struct Args {
     /// File, directory, or .tar (docker save output) to scan
     #[arg(short, long)]
@@ -35,10 +38,13 @@ struct SignatureDb {
 struct ByteSignature {
     id: String,
     algorithm: String,
+    // Parsed from the signature database for schema compatibility; not used by matching yet.
+    #[allow(dead_code)]
     #[serde(rename = "type")]
     kind: String,
     pattern_hex: String,
     severity: String,
+    #[allow(dead_code)]
     #[serde(default)]
     description: String,
 }
@@ -68,7 +74,8 @@ struct Finding {
 }
 
 fn load_db(path: &Path) -> Result<SignatureDb> {
-    let data = fs::read_to_string(path).with_context(|| format!("reading signature db {}", path.display()))?;
+    let data = fs::read_to_string(path)
+        .with_context(|| format!("reading signature db {}", path.display()))?;
     let db: SignatureDb = serde_json::from_str(&data).context("parsing signature db")?;
     Ok(db)
 }
@@ -80,17 +87,29 @@ fn read_file_bytes(path: &Path) -> Result<Vec<u8>> {
     Ok(buf)
 }
 
-fn scan_bytes_for_signatures(bytes: &[u8], file_path: &str, layer_id: Option<&str>, db: &SignatureDb, out: &mut Vec<Finding>) {
+fn scan_bytes_for_signatures(
+    bytes: &[u8],
+    file_path: &str,
+    layer_id: Option<&str>,
+    db: &SignatureDb,
+    out: &mut Vec<Finding>,
+) {
     for sig in &db.signatures {
         let pattern = match hex::decode(&sig.pattern_hex) {
             Ok(p) => p,
             Err(_) => continue,
         };
-        if pattern.is_empty() { continue; }
+        if pattern.is_empty() {
+            continue;
+        }
         for (idx, window) in bytes.windows(pattern.len()).enumerate() {
             if window == pattern.as_slice() {
                 out.push(Finding {
-                    source_type: if layer_id.is_some() { "container_layer".to_string() } else { "binary".to_string() },
+                    source_type: if layer_id.is_some() {
+                        "container_layer".to_string()
+                    } else {
+                        "binary".to_string()
+                    },
                     file_path: file_path.to_string(),
                     layer_id: layer_id.map(|s| s.to_string()),
                     offset: Some(format!("0x{:X}", idx)),
@@ -108,7 +127,13 @@ fn scan_bytes_for_signatures(bytes: &[u8], file_path: &str, layer_id: Option<&st
     }
 }
 
-fn scan_elf_symbols(bytes: &[u8], file_path: &str, layer_id: Option<&str>, db: &SignatureDb, out: &mut Vec<Finding>) {
+fn scan_elf_symbols(
+    bytes: &[u8],
+    file_path: &str,
+    layer_id: Option<&str>,
+    db: &SignatureDb,
+    out: &mut Vec<Finding>,
+) {
     let elf = match goblin::elf::Elf::parse(bytes) {
         Ok(e) => e,
         Err(_) => return,
@@ -117,19 +142,33 @@ fn scan_elf_symbols(bytes: &[u8], file_path: &str, layer_id: Option<&str>, db: &
     let mut names: Vec<String> = Vec::new();
     for sym in &elf.syms {
         if let Some(name) = elf.strtab.get_at(sym.st_name) {
-            if !name.is_empty() { names.push(name.to_string()); }
+            if !name.is_empty() {
+                names.push(name.to_string());
+            }
         }
     }
     for sym in &elf.dynsyms {
         if let Some(name) = elf.dynstrtab.get_at(sym.st_name) {
-            if !name.is_empty() { names.push(name.to_string()); }
+            if !name.is_empty() {
+                names.push(name.to_string());
+            }
         }
     }
 
     for sym_sig in &db.symbols {
-        if names.iter().any(|n| n == &sym_sig.symbol || n.contains(&sym_sig.symbol)) {
+        if sym_sig.symbol.is_empty() {
+            continue;
+        }
+        if names
+            .iter()
+            .any(|n| n == &sym_sig.symbol || n.contains(&sym_sig.symbol))
+        {
             out.push(Finding {
-                source_type: if layer_id.is_some() { "container_layer".to_string() } else { "binary".to_string() },
+                source_type: if layer_id.is_some() {
+                    "container_layer".to_string()
+                } else {
+                    "binary".to_string()
+                },
                 file_path: file_path.to_string(),
                 layer_id: layer_id.map(|s| s.to_string()),
                 offset: None,
@@ -144,7 +183,13 @@ fn scan_elf_symbols(bytes: &[u8], file_path: &str, layer_id: Option<&str>, db: &
     }
 }
 
-fn scan_binary_bytes(bytes: &[u8], file_path: &str, layer_id: Option<&str>, db: &SignatureDb, out: &mut Vec<Finding>) {
+fn scan_binary_bytes(
+    bytes: &[u8],
+    file_path: &str,
+    layer_id: Option<&str>,
+    db: &SignatureDb,
+    out: &mut Vec<Finding>,
+) {
     // Try to parse as object; even if parsing fails/stripped, still do byte scan.
     match Object::parse(bytes) {
         Ok(Object::Elf(_)) => {
@@ -167,21 +212,31 @@ fn scan_binary_bytes(bytes: &[u8], file_path: &str, layer_id: Option<&str>, db: 
 }
 
 fn is_probably_binary(bytes: &[u8]) -> bool {
-    if bytes.is_empty() { return false; }
+    if bytes.is_empty() {
+        return false;
+    }
     let sample = &bytes[..bytes.len().min(1024)];
-    let non_text = sample.iter().filter(|b| {
-        let b = **b;
-        !(b == 9 || b == 10 || b == 13 || (32..=126).contains(&b))
-    }).count();
+    let non_text = sample
+        .iter()
+        .filter(|b| {
+            let b = **b;
+            !(b == 9 || b == 10 || b == 13 || (32..=126).contains(&b))
+        })
+        .count();
     non_text > sample.len() / 10
 }
 
 fn scan_regular_file(path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) {
     let bytes = match read_file_bytes(path) {
         Ok(b) => b,
-        Err(e) => { eprintln!("[warn] skipping {}: {}", path.display(), e); return; }
+        Err(e) => {
+            eprintln!("[warn] skipping {}: {}", path.display(), e);
+            return;
+        }
     };
-    if !is_probably_binary(&bytes) { return; }
+    if !is_probably_binary(&bytes) {
+        return;
+    }
     scan_binary_bytes(&bytes, &path.display().to_string(), None, db, out);
 }
 
@@ -196,20 +251,22 @@ fn scan_dir(path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) {
 fn scan_tar_layers(tar_path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) -> Result<()> {
     // docker save produces a tar containing manifests and layer tars (e.g., <id>/layer.tar or */layer.tar)
     let f = File::open(tar_path).with_context(|| format!("open tar {}", tar_path.display()))?;
-    let mut archive = Archive::new(f);
+    let archive = Archive::new(f);
     let temp_dir = std::env::temp_dir().join(format!("cbom-scan-{}", std::process::id()));
-    if temp_dir.exists() { let _ = fs::remove_dir_all(&temp_dir); }
+    if temp_dir.exists() {
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
     fs::create_dir_all(&temp_dir)?;
 
-    // First pass: extract to temp
+    // First pass: extract to temp. `unpack_in` rejects paths that would escape `temp_dir`.
     let f2 = File::open(tar_path)?;
     let mut archive2 = Archive::new(f2);
     for entry in archive2.entries()? {
         let mut entry = entry?;
-        let path = entry.path()?.to_path_buf();
-        let dest = temp_dir.join(&path);
-        if let Some(parent) = dest.parent() { fs::create_dir_all(parent)?; }
-        entry.unpack(&dest)?;
+        let path = entry.path()?.into_owned();
+        if !entry.unpack_in(&temp_dir)? {
+            eprintln!("[warn] skipping unsafe tar entry: {}", path.display());
+        }
     }
     drop(archive);
 
@@ -218,7 +275,9 @@ fn scan_tar_layers(tar_path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) ->
     for entry in WalkDir::new(&temp_dir).into_iter().filter_map(|e| e.ok()) {
         if entry.file_type().is_file() {
             let name = entry.file_name().to_string_lossy().to_string();
-            if name == "layer.tar" || (name.ends_with(".tar") && entry.path().to_string_lossy().contains("layer")) {
+            if name == "layer.tar"
+                || (name.ends_with(".tar") && entry.path().to_string_lossy().contains("layer"))
+            {
                 layer_tars.push(entry.path().to_path_buf());
             }
         }
@@ -228,9 +287,19 @@ fn scan_tar_layers(tar_path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) ->
     if layer_tars.is_empty() {
         for entry in WalkDir::new(&temp_dir).into_iter().filter_map(|e| e.ok()) {
             if entry.file_type().is_file() {
-                let bytes = match read_file_bytes(entry.path()) { Ok(b) => b, Err(_) => continue };
-                if !is_probably_binary(&bytes) { continue; }
-                let rel = entry.path().strip_prefix(&temp_dir).unwrap_or(entry.path()).display().to_string();
+                let bytes = match read_file_bytes(entry.path()) {
+                    Ok(b) => b,
+                    Err(_) => continue,
+                };
+                if !is_probably_binary(&bytes) {
+                    continue;
+                }
+                let rel = entry
+                    .path()
+                    .strip_prefix(&temp_dir)
+                    .unwrap_or(entry.path())
+                    .display()
+                    .to_string();
                 scan_binary_bytes(&bytes, &rel, Some("tar"), db, out);
             }
         }
@@ -239,25 +308,63 @@ fn scan_tar_layers(tar_path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) ->
     }
 
     for layer_tar in layer_tars {
-        let layer_id = layer_tar.parent()
+        let layer_id = layer_tar
+            .parent()
             .and_then(|p| p.file_name())
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_else(|| "unknown-layer".to_string());
         let layer_dir = temp_dir.join(format!("_unpacked_{}", layer_id.replace(':', "_")));
         fs::create_dir_all(&layer_dir)?;
-        let lf = match File::open(&layer_tar) { Ok(f) => f, Err(e) => { eprintln!("[warn] layer {}: {}", layer_id, e); continue; } };
+        let lf = match File::open(&layer_tar) {
+            Ok(f) => f,
+            Err(e) => {
+                eprintln!("[warn] layer {}: {}", layer_id, e);
+                continue;
+            }
+        };
         let mut larch = Archive::new(lf);
         for entry in larch.entries()? {
-            let mut entry = match entry { Ok(e) => e, Err(e) => { eprintln!("[warn] layer entry: {}", e); continue; } };
-            let dest = layer_dir.join(entry.path()?.to_path_buf());
-            if let Some(parent) = dest.parent() { let _ = fs::create_dir_all(parent); }
-            if let Err(e) = entry.unpack(&dest) { eprintln!("[warn] unpack {}: {}", dest.display(), e); continue; }
+            let mut entry = match entry {
+                Ok(e) => e,
+                Err(e) => {
+                    eprintln!("[warn] layer entry: {}", e);
+                    continue;
+                }
+            };
+            let path = match entry.path() {
+                Ok(p) => p.into_owned(),
+                Err(e) => {
+                    eprintln!("[warn] layer entry path: {}", e);
+                    continue;
+                }
+            };
+            match entry.unpack_in(&layer_dir) {
+                Ok(true) => {}
+                Ok(false) => eprintln!(
+                    "[warn] skipping unsafe layer entry {}:{}",
+                    layer_id,
+                    path.display()
+                ),
+                Err(e) => eprintln!("[warn] unpack {}: {}", layer_dir.join(&path).display(), e),
+            }
         }
         for entry in WalkDir::new(&layer_dir).into_iter().filter_map(|e| e.ok()) {
-            if !entry.file_type().is_file() { continue; }
-            let bytes = match read_file_bytes(entry.path()) { Ok(b) => b, Err(_) => continue };
-            if !is_probably_binary(&bytes) { continue; }
-            let rel = entry.path().strip_prefix(&layer_dir).unwrap_or(entry.path()).display().to_string();
+            if !entry.file_type().is_file() {
+                continue;
+            }
+            let bytes = match read_file_bytes(entry.path()) {
+                Ok(b) => b,
+                Err(_) => continue,
+            };
+            if !is_probably_binary(&bytes) {
+                continue;
+            }
+            let rel = entry
+                .path()
+                .strip_prefix(&layer_dir)
+                .unwrap_or(entry.path())
+                .display()
+                .to_string();
             scan_binary_bytes(&bytes, &rel, Some(&layer_id), db, out);
         }
     }
@@ -277,7 +384,11 @@ fn main() -> Result<()> {
     }
 
     if input.is_file() {
-        let name = input.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+        let name = input
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_lowercase();
         if name.ends_with(".tar") {
             scan_tar_layers(input, &db, &mut findings)?;
         } else {
@@ -290,7 +401,11 @@ fn main() -> Result<()> {
     let json = serde_json::to_string_pretty(&findings)?;
     if let Some(out_path) = args.output {
         fs::write(&out_path, &json).with_context(|| format!("write {}", out_path.display()))?;
-        eprintln!("[ok] {} findings written to {}", findings.len(), out_path.display());
+        eprintln!(
+            "[ok] {} findings written to {}",
+            findings.len(),
+            out_path.display()
+        );
     } else {
         println!("{}", json);
     }
@@ -340,6 +455,481 @@ mod tests {
         let bytes = vec![0u8; 128];
         let mut out = Vec::new();
         scan_bytes_for_signatures(&bytes, "clean.bin", None, &db, &mut out);
+        assert!(out.is_empty());
+    }
+
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    fn db_from_json(json: &str) -> SignatureDb {
+        serde_json::from_str(json).unwrap()
+    }
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(tag: &str) -> Self {
+            static COUNTER: AtomicU32 = AtomicU32::new(0);
+            let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+            let dir = std::env::temp_dir().join(format!(
+                "cbom-scanner-unit-{}-{}-{}",
+                tag,
+                std::process::id(),
+                n
+            ));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            TempDir(dir)
+        }
+
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    struct SectionSpec {
+        name: u32,
+        kind: u32,
+        offset: u64,
+        size: u64,
+        link: u32,
+        info: u32,
+        align: u64,
+        entsize: u64,
+    }
+
+    fn elf_section_header(spec: SectionSpec) -> [u8; 64] {
+        let mut sh = [0u8; 64];
+        sh[0..4].copy_from_slice(&spec.name.to_le_bytes());
+        sh[4..8].copy_from_slice(&spec.kind.to_le_bytes());
+        sh[24..32].copy_from_slice(&spec.offset.to_le_bytes());
+        sh[32..40].copy_from_slice(&spec.size.to_le_bytes());
+        sh[40..44].copy_from_slice(&spec.link.to_le_bytes());
+        sh[44..48].copy_from_slice(&spec.info.to_le_bytes());
+        sh[48..56].copy_from_slice(&spec.align.to_le_bytes());
+        sh[56..64].copy_from_slice(&spec.entsize.to_le_bytes());
+        sh
+    }
+
+    /// Builds a minimal little-endian ELF64 file with a `.symtab` containing one function symbol.
+    fn build_elf64_with_symbol(symbol: &str) -> Vec<u8> {
+        fn align8(n: usize) -> usize {
+            (n + 7) & !7
+        }
+
+        let mut strtab = vec![0u8];
+        strtab.extend_from_slice(symbol.as_bytes());
+        strtab.push(0);
+        let shstrtab = b"\0.strtab\0.symtab\0.shstrtab\0".to_vec();
+
+        let strtab_off = 64usize;
+        let shstrtab_off = strtab_off + strtab.len();
+        let symtab_off = align8(shstrtab_off + shstrtab.len());
+
+        let mut symtab = vec![0u8; 24]; // STN_UNDEF
+        symtab.extend_from_slice(&1u32.to_le_bytes()); // st_name -> strtab[1]
+        symtab.push(0x12); // STB_GLOBAL | STT_FUNC
+        symtab.push(0); // st_other
+        symtab.extend_from_slice(&1u16.to_le_bytes()); // st_shndx
+        symtab.extend_from_slice(&0u64.to_le_bytes()); // st_value
+        symtab.extend_from_slice(&(symbol.len() as u64).to_le_bytes()); // st_size
+
+        let shoff = align8(symtab_off + symtab.len());
+        let mut elf = vec![0u8; shoff + 4 * 64];
+
+        elf[0..4].copy_from_slice(b"\x7fELF");
+        elf[4] = 2; // ELFCLASS64
+        elf[5] = 1; // ELFDATA2LSB
+        elf[6] = 1; // EV_CURRENT
+        elf[16..18].copy_from_slice(&2u16.to_le_bytes()); // ET_EXEC
+        elf[18..20].copy_from_slice(&62u16.to_le_bytes()); // EM_X86_64
+        elf[20..24].copy_from_slice(&1u32.to_le_bytes()); // e_version
+        elf[40..48].copy_from_slice(&(shoff as u64).to_le_bytes()); // e_shoff
+        elf[52..54].copy_from_slice(&64u16.to_le_bytes()); // e_ehsize
+        elf[58..60].copy_from_slice(&64u16.to_le_bytes()); // e_shentsize
+        elf[60..62].copy_from_slice(&4u16.to_le_bytes()); // e_shnum
+        elf[62..64].copy_from_slice(&3u16.to_le_bytes()); // e_shstrndx
+
+        elf[strtab_off..strtab_off + strtab.len()].copy_from_slice(&strtab);
+        elf[shstrtab_off..shstrtab_off + shstrtab.len()].copy_from_slice(&shstrtab);
+        elf[symtab_off..symtab_off + symtab.len()].copy_from_slice(&symtab);
+
+        let sections = [
+            [0u8; 64],
+            elf_section_header(SectionSpec {
+                name: 1,
+                kind: 3,
+                offset: strtab_off as u64,
+                size: strtab.len() as u64,
+                link: 0,
+                info: 0,
+                align: 1,
+                entsize: 0,
+            }),
+            elf_section_header(SectionSpec {
+                name: 9,
+                kind: 2,
+                offset: symtab_off as u64,
+                size: symtab.len() as u64,
+                link: 1,
+                info: 1,
+                align: 8,
+                entsize: 24,
+            }),
+            elf_section_header(SectionSpec {
+                name: 17,
+                kind: 3,
+                offset: shstrtab_off as u64,
+                size: shstrtab.len() as u64,
+                link: 0,
+                info: 0,
+                align: 1,
+                entsize: 0,
+            }),
+        ];
+        for (i, sh) in sections.iter().enumerate() {
+            let start = shoff + i * 64;
+            elf[start..start + 64].copy_from_slice(sh);
+        }
+        elf
+    }
+
+    #[test]
+    fn detects_multiple_signatures_in_one_buffer() {
+        let db = test_db();
+        let mut bytes = vec![0xAAu8; 16];
+        bytes.extend_from_slice(&hex::decode("637c777bf26b6fc5").unwrap()); // 0x10
+        bytes.extend_from_slice(&[0xBBu8; 12]);
+        bytes.extend_from_slice(&hex::decode("67452301").unwrap()); // 0x24
+        let mut out = Vec::new();
+        scan_bytes_for_signatures(&bytes, "multi.bin", None, &db, &mut out);
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0].matched_signature, "AES_SBOX");
+        assert_eq!(out[0].algorithm, "AES");
+        assert_eq!(out[0].severity, "info");
+        assert_eq!(out[0].offset.as_deref(), Some("0x10"));
+        assert_eq!(out[0].file_path, "multi.bin");
+        assert_eq!(out[0].source_type, "binary");
+        assert!(out[0].layer_id.is_none());
+        assert_eq!(out[0].confidence, "high");
+        assert_eq!(out[0].evidence, "matched constant bytes 637c777bf26b6fc5");
+        assert_eq!(out[0].scanner, "binary-signature-engine");
+        assert_eq!(out[1].matched_signature, "SHA1_H0");
+        assert_eq!(out[1].algorithm, "SHA-1");
+        assert_eq!(out[1].severity, "high");
+        assert_eq!(out[1].offset.as_deref(), Some("0x24"));
+    }
+
+    #[test]
+    fn reports_only_first_occurrence_per_signature() {
+        let db = test_db();
+        let pattern = hex::decode("637c777bf26b6fc5").unwrap();
+        let mut bytes = vec![0u8; 4];
+        bytes.extend_from_slice(&pattern); // 0x4
+        bytes.extend_from_slice(&[0u8; 20]);
+        bytes.extend_from_slice(&pattern); // 0x20
+        let mut out = Vec::new();
+        scan_bytes_for_signatures(&bytes, "repeat.bin", None, &db, &mut out);
+        let matches: Vec<_> = out
+            .iter()
+            .filter(|f| f.matched_signature == "AES_SBOX")
+            .collect();
+        assert_eq!(matches.len(), 1);
+        assert_eq!(matches[0].offset.as_deref(), Some("0x4"));
+    }
+
+    #[test]
+    fn matches_patterns_at_exact_buffer_boundaries() {
+        let db = test_db();
+        let pattern = hex::decode("67452301").unwrap();
+
+        let mut at_start = pattern.clone();
+        at_start.extend_from_slice(&[0u8; 8]);
+        let mut at_end = vec![0u8; 8];
+        at_end.extend_from_slice(&pattern);
+        let exact = pattern.clone();
+
+        let cases = [
+            ("start.bin", at_start, "0x0"),
+            ("end.bin", at_end, "0x8"),
+            ("exact.bin", exact, "0x0"),
+        ];
+        for (name, bytes, expected_offset) in cases {
+            let mut out = Vec::new();
+            scan_bytes_for_signatures(&bytes, name, None, &db, &mut out);
+            assert_eq!(out.len(), 1, "expected exactly one finding for {name}");
+            assert_eq!(out[0].matched_signature, "SHA1_H0");
+            assert_eq!(out[0].offset.as_deref(), Some(expected_offset));
+        }
+
+        // One byte shorter than the pattern must not match or panic.
+        let mut out = Vec::new();
+        scan_bytes_for_signatures(
+            &pattern[..pattern.len() - 1],
+            "short.bin",
+            None,
+            &db,
+            &mut out,
+        );
+        assert!(out.is_empty());
+    }
+
+    #[test]
+    fn empty_input_and_empty_pattern_produce_no_findings() {
+        let db = test_db();
+        let mut out = Vec::new();
+        scan_bytes_for_signatures(&[], "empty.bin", None, &db, &mut out);
+        assert!(out.is_empty());
+
+        let db_with_empty_pattern = db_from_json(
+            r#"{
+                "signatures": [
+                    {"id":"EMPTY_PATTERN","algorithm":"AES","type":"constant","pattern_hex":"","severity":"info"},
+                    {"id":"SHA256_H0","algorithm":"SHA-256","type":"constant","pattern_hex":"6a09e667","severity":"info"}
+                ]
+            }"#,
+        );
+        let mut out = Vec::new();
+        scan_bytes_for_signatures(
+            &[0xAB; 32],
+            "bytes.bin",
+            None,
+            &db_with_empty_pattern,
+            &mut out,
+        );
+        assert!(out.is_empty(), "empty pattern must never panic or match");
+
+        let mut out = Vec::new();
+        scan_bytes_for_signatures(
+            &hex::decode("6a09e667").unwrap(),
+            "sha256.bin",
+            None,
+            &db_with_empty_pattern,
+            &mut out,
+        );
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].matched_signature, "SHA256_H0");
+    }
+
+    #[test]
+    fn malformed_hex_patterns_are_skipped_without_affecting_valid_signatures() {
+        let db = db_from_json(
+            r#"{
+                "signatures": [
+                    {"id":"ODD_HEX","algorithm":"AES","type":"constant","pattern_hex":"abc","severity":"high"},
+                    {"id":"NON_HEX","algorithm":"AES","type":"constant","pattern_hex":"zzzz","severity":"high"},
+                    {"id":"VALID","algorithm":"SHA-256","type":"constant","pattern_hex":"6A09E667","severity":"info"}
+                ]
+            }"#,
+        );
+        let mut bytes = vec![0xFFu8; 8];
+        bytes.extend_from_slice(&hex::decode("6a09e667").unwrap());
+        let mut out = Vec::new();
+        scan_bytes_for_signatures(&bytes, "mixed.bin", None, &db, &mut out);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].matched_signature, "VALID");
+        assert_eq!(out[0].offset.as_deref(), Some("0x8"));
+    }
+
+    #[test]
+    fn arbitrary_bytes_are_scanned_without_panicking() {
+        let db = test_db();
+        let mut bytes: Vec<u8> = (0u8..=255).collect();
+        bytes.extend_from_slice(&hex::decode("637c777bf26b6fc5").unwrap());
+        let mut out = Vec::new();
+        scan_binary_bytes(&bytes, "random.bin", None, &db, &mut out);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].matched_signature, "AES_SBOX");
+        assert_eq!(out[0].offset.as_deref(), Some("0x100"));
+    }
+
+    #[test]
+    fn is_probably_binary_classifies_empty_text_and_binary_samples() {
+        assert!(!is_probably_binary(&[]));
+        assert!(!is_probably_binary(
+            b"plain ASCII text\nwith tabs\tand CRLF\r\n"
+        ));
+        assert!(is_probably_binary(&[
+            0u8, 1, 2, 3, 255, 254, 253, 252, 251, 250
+        ]));
+
+        // Only the first 1024 bytes are sampled: a text prefix hides binary data after it.
+        let mut sampled = vec![b'a'; 1024];
+        sampled.extend_from_slice(&[0u8; 64]);
+        assert!(!is_probably_binary(&sampled));
+    }
+
+    #[test]
+    fn load_db_reads_signatures_and_defaults_optional_symbols() {
+        let dir = TempDir::new("load-db");
+        let path = dir.path().join("signatures.json");
+        fs::write(
+            &path,
+            r#"{
+                "signatures": [
+                    {"id":"AES_SBOX","algorithm":"AES","type":"constant","pattern_hex":"637c777bf26b6fc5","severity":"info"}
+                ]
+            }"#,
+        )
+        .unwrap();
+        let db = load_db(&path).unwrap();
+        assert_eq!(db.signatures.len(), 1);
+        assert_eq!(db.signatures[0].id, "AES_SBOX");
+        assert_eq!(db.signatures[0].kind, "constant");
+        assert_eq!(db.signatures[0].description, "");
+        assert!(db.symbols.is_empty());
+    }
+
+    #[test]
+    fn load_db_reports_missing_and_invalid_files() {
+        let dir = TempDir::new("bad-db");
+
+        let missing = dir.path().join("missing.json");
+        let err = load_db(&missing).unwrap_err().to_string();
+        assert!(
+            err.contains("reading signature db"),
+            "unexpected error: {err}"
+        );
+
+        let invalid_json = dir.path().join("invalid.json");
+        fs::write(&invalid_json, "{ not valid json").unwrap();
+        let err = load_db(&invalid_json).unwrap_err().to_string();
+        assert!(
+            err.contains("parsing signature db"),
+            "unexpected error: {err}"
+        );
+
+        let missing_field = dir.path().join("missing-field.json");
+        fs::write(
+            &missing_field,
+            r#"{"signatures":[{"id":"X","algorithm":"AES","type":"constant","severity":"info"}]}"#,
+        )
+        .unwrap();
+        let err = load_db(&missing_field).unwrap_err().to_string();
+        assert!(
+            err.contains("parsing signature db"),
+            "unexpected error: {err}"
+        );
+
+        let missing_signatures = dir.path().join("missing-signatures.json");
+        fs::write(&missing_signatures, r#"{"symbols":[]}"#).unwrap();
+        let err = load_db(&missing_signatures).unwrap_err().to_string();
+        assert!(
+            err.contains("parsing signature db"),
+            "unexpected error: {err}"
+        );
+    }
+
+    #[test]
+    fn read_file_bytes_roundtrips_arbitrary_bytes_and_reports_missing_file() {
+        let dir = TempDir::new("read-bytes");
+        let path = dir.path().join("all-bytes.bin");
+        let data: Vec<u8> = (0u8..=255).collect();
+        fs::write(&path, &data).unwrap();
+        assert_eq!(read_file_bytes(&path).unwrap(), data);
+
+        let missing = dir.path().join("missing.bin");
+        let err = read_file_bytes(&missing).unwrap_err().to_string();
+        assert!(err.contains("open"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn scan_regular_file_skips_text_empty_and_missing_files() {
+        let db = test_db();
+        let dir = TempDir::new("regular-file");
+        let mut out = Vec::new();
+
+        // Missing file: warns and skips without adding findings or panicking.
+        scan_regular_file(&dir.path().join("missing.bin"), &db, &mut out);
+        assert!(out.is_empty());
+
+        // Empty file: not considered binary.
+        let empty = dir.path().join("empty.bin");
+        fs::write(&empty, b"").unwrap();
+        scan_regular_file(&empty, &db, &mut out);
+        assert!(out.is_empty());
+
+        // Text file that embeds the raw pattern bytes is still treated as text and skipped.
+        let mut text = vec![b'A'; 128];
+        text.extend_from_slice(&hex::decode("637c777bf26b6fc5").unwrap());
+        text.extend_from_slice(&[b'B'; 256]);
+        let text_path = dir.path().join("notes.txt");
+        fs::write(&text_path, &text).unwrap();
+        scan_regular_file(&text_path, &db, &mut out);
+        assert!(out.is_empty());
+
+        // Binary file containing a known constant is reported.
+        let mut binary = vec![0xFFu8; 4];
+        binary.extend_from_slice(&hex::decode("67452301").unwrap());
+        let binary_path = dir.path().join("sample.bin");
+        fs::write(&binary_path, &binary).unwrap();
+        scan_regular_file(&binary_path, &db, &mut out);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].matched_signature, "SHA1_H0");
+        assert_eq!(out[0].offset.as_deref(), Some("0x4"));
+        assert!(out[0].file_path.ends_with("sample.bin"));
+    }
+
+    #[test]
+    fn detects_elf_symbol_signature_and_reports_symbol_evidence() {
+        let db = test_db();
+        let elf = build_elf64_with_symbol("MD5_Init");
+        let mut out = Vec::new();
+        scan_binary_bytes(&elf, "libsample.so", None, &db, &mut out);
+        let finding = out
+            .iter()
+            .find(|f| f.matched_signature == "MD5_INIT")
+            .expect("expected ELF symbol finding");
+        assert_eq!(finding.algorithm, "MD5");
+        assert_eq!(finding.severity, "high");
+        assert_eq!(finding.source_type, "binary");
+        assert!(finding.offset.is_none());
+        assert_eq!(finding.confidence, "high");
+        assert_eq!(finding.evidence, "symbol/import matched: MD5_Init");
+    }
+
+    #[test]
+    fn elf_symbol_matching_supports_substrings_and_ignores_empty_symbols() {
+        let db = db_from_json(
+            r#"{
+                "signatures": [],
+                "symbols": [
+                    {"id":"MD5_WRAPPER","algorithm":"MD5","symbol":"MD5_Init","severity":"high"},
+                    {"id":"EMPTY_SYMBOL","algorithm":"AES","symbol":"","severity":"high"}
+                ]
+            }"#,
+        );
+        let elf = build_elf64_with_symbol("vendor_MD5_Init_wrapper");
+        let mut out = Vec::new();
+        scan_binary_bytes(&elf, "libvendor.so", Some("layer-1"), &db, &mut out);
+        assert_eq!(out.len(), 1, "unexpected findings: {out:?}");
+        assert_eq!(out[0].matched_signature, "MD5_WRAPPER");
+        assert_eq!(out[0].source_type, "container_layer");
+        assert_eq!(out[0].layer_id.as_deref(), Some("layer-1"));
+        assert!(out[0].offset.is_none());
+    }
+
+    #[test]
+    fn non_elf_binary_input_yields_no_symbol_findings() {
+        let db = db_from_json(
+            r#"{
+                "signatures": [],
+                "symbols": [{"id":"MD5_INIT","algorithm":"MD5","symbol":"MD5_Init","severity":"high"}]
+            }"#,
+        );
+        let mut out = Vec::new();
+        scan_binary_bytes(
+            b"\x00\x01not an elf MD5_Init\xff",
+            "not-elf.bin",
+            None,
+            &db,
+            &mut out,
+        );
         assert!(out.is_empty());
     }
 }

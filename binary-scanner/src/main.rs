@@ -75,8 +75,14 @@ struct Finding {
 }
 
 fn load_db(path: &Path) -> Result<SignatureDb> {
-    let data = fs::read_to_string(path)
-        .with_context(|| format!("reading signature db {}", path.display()))?;
+    let raw = fs::read(path).with_context(|| format!("reading signature db {}", path.display()))?;
+    let data = if raw.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        String::from_utf8(raw[3..].to_vec())
+            .with_context(|| format!("converting signature db {} to UTF-8", path.display()))?
+    } else {
+        String::from_utf8(raw)
+            .with_context(|| format!("converting signature db {} to UTF-8", path.display()))?
+    };
     let db: SignatureDb = serde_json::from_str(&data).context("parsing signature db")?;
     Ok(db)
 }

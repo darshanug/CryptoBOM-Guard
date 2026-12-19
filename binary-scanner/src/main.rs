@@ -2,9 +2,10 @@ use anyhow::{Context, Result};
 use clap::Parser;
 use goblin::Object;
 use serde::{Deserialize, Serialize};
+use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use tar::Archive;
 use walkdir::WalkDir;
 
@@ -240,118 +241,242 @@ fn scan_regular_file(path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) {
     scan_binary_bytes(&bytes, &path.display().to_string(), None, db, out);
 }
 
+fn walk_regular_files(root: &Path) -> impl Iterator<Item = walkdir::DirEntry> {
+    // Symlinks are never followed: archive extraction rejects escaping link
+    // targets, and directory scans must not traverse links outside the root.
+    WalkDir::new(root)
+        .follow_links(false)
+        .into_iter()
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.file_type().is_file())
+}
+
 fn scan_dir(path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) {
-    for entry in WalkDir::new(path).into_iter().filter_map(|e| e.ok()) {
-        if entry.file_type().is_file() {
-            scan_regular_file(entry.path(), db, out);
-        }
+    for entry in walk_regular_files(path) {
+        scan_regular_file(entry.path(), db, out);
     }
 }
 
-fn scan_tar_layers(tar_path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) -> Result<()> {
-    // docker save produces a tar containing manifests and layer tars (e.g., <id>/layer.tar or */layer.tar)
-    let f = File::open(tar_path).with_context(|| format!("open tar {}", tar_path.display()))?;
-    let archive = Archive::new(f);
-    let temp_dir = std::env::temp_dir().join(format!("cbom-scan-{}", std::process::id()));
-    if temp_dir.exists() {
-        let _ = fs::remove_dir_all(&temp_dir);
-    }
-    fs::create_dir_all(&temp_dir)?;
+fn has_windows_drive_prefix(component: &OsStr) -> bool {
+    let bytes = component.as_encoded_bytes();
+    bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
+}
 
-    // First pass: extract to temp. `unpack_in` rejects paths that would escape `temp_dir`.
-    let f2 = File::open(tar_path)?;
-    let mut archive2 = Archive::new(f2);
-    for entry in archive2.entries()? {
-        let mut entry = entry?;
-        let path = entry.path()?.into_owned();
-        if !entry.unpack_in(&temp_dir)? {
-            eprintln!("[warn] skipping unsafe tar entry: {}", path.display());
+/// Validates an archive entry path or link target and returns a normalized
+/// relative path.
+///
+/// Rejects absolute paths, Windows drive/UNC prefixes, backslash-based paths,
+/// parent traversal, NUL bytes, and empty paths. `.` components are harmless
+/// and common in legitimate archives, so they are ignored.
+fn validate_relative_archive_path(path: &Path) -> Option<PathBuf> {
+    let raw = path.as_os_str().as_encoded_bytes();
+    if raw.is_empty() || raw.contains(&0) || raw.contains(&b'\\') {
+        return None;
+    }
+    if path.is_absolute() {
+        return None;
+    }
+
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::Normal(part) => {
+                if has_windows_drive_prefix(part) {
+                    return None;
+                }
+                normalized.push(part);
+            }
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
         }
     }
-    drop(archive);
+
+    if normalized.as_os_str().is_empty() {
+        None
+    } else {
+        Some(normalized)
+    }
+}
+
+fn hardlink_target_is_safe_file(canon_root: &Path, relative_target: &Path) -> bool {
+    let candidate = canon_root.join(relative_target);
+    let metadata = match fs::symlink_metadata(&candidate) {
+        Ok(metadata) => metadata,
+        Err(_) => return false,
+    };
+    // Hardlinks may only reference already-extracted regular files, never
+    // directories or symlinks.
+    if !metadata.file_type().is_file() {
+        return false;
+    }
+    match fs::canonicalize(&candidate) {
+        Ok(canonical) => canonical.starts_with(canon_root),
+        Err(_) => false,
+    }
+}
+
+/// Extracts entries from `reader` into `dest` after validating every entry
+/// path and every link target. Unsafe entries are skipped with a warning;
+/// malformed metadata is reported as an error.
+fn extract_archive_entries<R: Read>(
+    reader: R,
+    dest: &Path,
+    unsafe_warning_prefix: &str,
+) -> Result<()> {
+    let canon_root = fs::canonicalize(dest)
+        .with_context(|| format!("canonicalizing extraction root {}", dest.display()))?;
+    let mut archive = Archive::new(reader);
+    for entry in archive.entries().context("reading archive entries")? {
+        let mut entry = entry.context("reading archive entry")?;
+        let path = match entry.path() {
+            Ok(path) => path.into_owned(),
+            Err(err) => {
+                eprintln!(
+                    "[warn] {}<unreadable entry path>: {}",
+                    unsafe_warning_prefix, err
+                );
+                continue;
+            }
+        };
+        let Some(relative_path) = validate_relative_archive_path(&path) else {
+            eprintln!("[warn] {}{}", unsafe_warning_prefix, path.display());
+            continue;
+        };
+
+        let entry_type = entry.header().entry_type();
+        if entry_type.is_symlink() {
+            let link_name = match entry.link_name() {
+                Ok(Some(target)) => target.into_owned(),
+                Ok(None) => {
+                    eprintln!(
+                        "[warn] {}{} (symlink without target)",
+                        unsafe_warning_prefix,
+                        path.display()
+                    );
+                    continue;
+                }
+                Err(err) => {
+                    eprintln!(
+                        "[warn] {}{} (unreadable symlink target: {})",
+                        unsafe_warning_prefix,
+                        path.display(),
+                        err
+                    );
+                    continue;
+                }
+            };
+            if validate_relative_archive_path(&link_name).is_none() {
+                eprintln!(
+                    "[warn] {}{} (unsafe symlink target: {})",
+                    unsafe_warning_prefix,
+                    path.display(),
+                    link_name.display()
+                );
+                continue;
+            }
+        } else if entry_type.is_hard_link() {
+            let link_name = match entry.link_name() {
+                Ok(Some(target)) => target.into_owned(),
+                Ok(None) => {
+                    eprintln!(
+                        "[warn] {}{} (hardlink without target)",
+                        unsafe_warning_prefix,
+                        path.display()
+                    );
+                    continue;
+                }
+                Err(err) => {
+                    eprintln!(
+                        "[warn] {}{} (unreadable hardlink target: {})",
+                        unsafe_warning_prefix,
+                        path.display(),
+                        err
+                    );
+                    continue;
+                }
+            };
+            let Some(relative_target) = validate_relative_archive_path(&link_name) else {
+                eprintln!(
+                    "[warn] {}{} (unsafe hardlink target: {})",
+                    unsafe_warning_prefix,
+                    path.display(),
+                    link_name.display()
+                );
+                continue;
+            };
+            if !hardlink_target_is_safe_file(&canon_root, &relative_target) {
+                eprintln!(
+                    "[warn] {}{} (hardlink target is missing or not a regular file inside the extraction root: {})",
+                    unsafe_warning_prefix,
+                    path.display(),
+                    link_name.display()
+                );
+                continue;
+            }
+        }
+
+        match entry.unpack_in(dest) {
+            Ok(true) => {}
+            Ok(false) => eprintln!("[warn] {}{}", unsafe_warning_prefix, path.display()),
+            Err(err) => eprintln!(
+                "[warn] unpack {}: {}",
+                dest.join(&relative_path).display(),
+                err
+            ),
+        }
+    }
+    Ok(())
+}
+
+fn with_extraction_workspace_in<T>(
+    base: &Path,
+    scan: impl FnOnce(&Path) -> Result<T>,
+) -> Result<T> {
+    let workspace = tempfile::Builder::new()
+        .prefix("cbom-scan-")
+        .tempdir_in(base)
+        .with_context(|| {
+            format!(
+                "creating temporary extraction workspace in {}",
+                base.display()
+            )
+        })?;
+    scan(workspace.path())
+}
+
+fn with_extraction_workspace<T>(scan: impl FnOnce(&Path) -> Result<T>) -> Result<T> {
+    with_extraction_workspace_in(&std::env::temp_dir(), scan)
+}
+
+fn scan_tar_layers(tar_path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) -> Result<()> {
+    // The workspace is removed automatically on both success and failure.
+    with_extraction_workspace(|temp_dir| scan_tar_layers_in(tar_path, temp_dir, db, out))
+}
+
+fn scan_tar_layers_in(
+    tar_path: &Path,
+    temp_dir: &Path,
+    db: &SignatureDb,
+    out: &mut Vec<Finding>,
+) -> Result<()> {
+    // First pass: extract the outer archive with strict entry/link validation.
+    let outer = File::open(tar_path).with_context(|| format!("open tar {}", tar_path.display()))?;
+    extract_archive_entries(outer, temp_dir, "skipping unsafe tar entry: ")?;
 
     // Find layer tar files
     let mut layer_tars: Vec<PathBuf> = Vec::new();
-    for entry in WalkDir::new(&temp_dir).into_iter().filter_map(|e| e.ok()) {
-        if entry.file_type().is_file() {
-            let name = entry.file_name().to_string_lossy().to_string();
-            if name == "layer.tar"
-                || (name.ends_with(".tar") && entry.path().to_string_lossy().contains("layer"))
-            {
-                layer_tars.push(entry.path().to_path_buf());
-            }
+    for entry in walk_regular_files(temp_dir) {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name == "layer.tar"
+            || (name.ends_with(".tar") && entry.path().to_string_lossy().contains("layer"))
+        {
+            layer_tars.push(entry.path().to_path_buf());
         }
     }
 
     // If no layer tars found, maybe the input tar itself is a plain tar of files - scan it directly.
     if layer_tars.is_empty() {
-        for entry in WalkDir::new(&temp_dir).into_iter().filter_map(|e| e.ok()) {
-            if entry.file_type().is_file() {
-                let bytes = match read_file_bytes(entry.path()) {
-                    Ok(b) => b,
-                    Err(_) => continue,
-                };
-                if !is_probably_binary(&bytes) {
-                    continue;
-                }
-                let rel = entry
-                    .path()
-                    .strip_prefix(&temp_dir)
-                    .unwrap_or(entry.path())
-                    .display()
-                    .to_string();
-                scan_binary_bytes(&bytes, &rel, Some("tar"), db, out);
-            }
-        }
-        let _ = fs::remove_dir_all(&temp_dir);
-        return Ok(());
-    }
-
-    for layer_tar in layer_tars {
-        let layer_id = layer_tar
-            .parent()
-            .and_then(|p| p.file_name())
-            .map(|s| s.to_string_lossy().to_string())
-            .unwrap_or_else(|| "unknown-layer".to_string());
-        let layer_dir = temp_dir.join(format!("_unpacked_{}", layer_id.replace(':', "_")));
-        fs::create_dir_all(&layer_dir)?;
-        let lf = match File::open(&layer_tar) {
-            Ok(f) => f,
-            Err(e) => {
-                eprintln!("[warn] layer {}: {}", layer_id, e);
-                continue;
-            }
-        };
-        let mut larch = Archive::new(lf);
-        for entry in larch.entries()? {
-            let mut entry = match entry {
-                Ok(e) => e,
-                Err(e) => {
-                    eprintln!("[warn] layer entry: {}", e);
-                    continue;
-                }
-            };
-            let path = match entry.path() {
-                Ok(p) => p.into_owned(),
-                Err(e) => {
-                    eprintln!("[warn] layer entry path: {}", e);
-                    continue;
-                }
-            };
-            match entry.unpack_in(&layer_dir) {
-                Ok(true) => {}
-                Ok(false) => eprintln!(
-                    "[warn] skipping unsafe layer entry {}:{}",
-                    layer_id,
-                    path.display()
-                ),
-                Err(e) => eprintln!("[warn] unpack {}: {}", layer_dir.join(&path).display(), e),
-            }
-        }
-        for entry in WalkDir::new(&layer_dir).into_iter().filter_map(|e| e.ok()) {
-            if !entry.file_type().is_file() {
-                continue;
-            }
+        for entry in walk_regular_files(temp_dir) {
             let bytes = match read_file_bytes(entry.path()) {
                 Ok(b) => b,
                 Err(_) => continue,
@@ -361,7 +486,48 @@ fn scan_tar_layers(tar_path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) ->
             }
             let rel = entry
                 .path()
-                .strip_prefix(&layer_dir)
+                .strip_prefix(temp_dir)
+                .unwrap_or(entry.path())
+                .display()
+                .to_string();
+            scan_binary_bytes(&bytes, &rel, Some("tar"), db, out);
+        }
+        return Ok(());
+    }
+
+    for layer_tar in layer_tars {
+        let layer_id = layer_tar
+            .parent()
+            .filter(|parent| *parent != temp_dir)
+            .and_then(|parent| parent.file_name())
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_else(|| "unknown-layer".to_string());
+        let layer_workspace = tempfile::Builder::new()
+            .prefix("layer-")
+            .tempdir_in(temp_dir)
+            .with_context(|| format!("creating extraction workspace for layer {}", layer_id))?;
+        let layer_dir = layer_workspace.path();
+        let lf = match File::open(&layer_tar) {
+            Ok(f) => f,
+            Err(e) => {
+                eprintln!("[warn] layer {}: {}", layer_id, e);
+                continue;
+            }
+        };
+        let unsafe_warning_prefix = format!("skipping unsafe layer entry {}:", layer_id);
+        extract_archive_entries(lf, layer_dir, &unsafe_warning_prefix)
+            .with_context(|| format!("extracting layer {}", layer_id))?;
+        for entry in walk_regular_files(layer_dir) {
+            let bytes = match read_file_bytes(entry.path()) {
+                Ok(b) => b,
+                Err(_) => continue,
+            };
+            if !is_probably_binary(&bytes) {
+                continue;
+            }
+            let rel = entry
+                .path()
+                .strip_prefix(layer_dir)
                 .unwrap_or(entry.path())
                 .display()
                 .to_string();
@@ -369,7 +535,6 @@ fn scan_tar_layers(tar_path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) ->
         }
     }
 
-    let _ = fs::remove_dir_all(&temp_dir);
     Ok(())
 }
 

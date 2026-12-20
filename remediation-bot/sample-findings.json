@@ -1,0 +1,40 @@
+{
+  "findings": [
+    {
+      "id": "TLS-001",
+      "service": "nginx",
+      "host": "example.com",
+      "port": 443,
+      "issue": "TLS 1.0 enabled",
+      "severity": "high",
+      "algorithm": "TLS 1.0"
+    },
+    {
+      "id": "TLS-002",
+      "service": "apache",
+      "host": "test.example.com",
+      "port": 443,
+      "issue": "Weak TLS configuration",
+      "severity": "medium",
+      "algorithm": "Weak cipher suite"
+    },
+    {
+      "id": "TLS-003",
+      "service": "go",
+      "host": "api.example.com",
+      "port": 443,
+      "issue": "Outdated TLS configuration",
+      "severity": "high",
+      "algorithm": "TLS 1.1"
+    },
+    {
+      "id": "TLS-004",
+      "service": "java",
+      "host": "app.example.com",
+      "port": 443,
+      "issue": "TLS 1.0 enabled",
+      "severity": "critical",
+      "algorithm": "TLS 1.0"
+    }
+  ]
+}

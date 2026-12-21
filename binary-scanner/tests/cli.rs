@@ -1,9 +1,7 @@
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicU32, Ordering};
-use tar::{Builder, EntryType, Header};
 
 const TEST_DB: &str = r#"{
   "signatures": [
@@ -22,12 +20,8 @@ impl TempDir {
     fn new(tag: &str) -> Self {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-        let dir = std::env::temp_dir().join(format!(
-            "cbom-scanner-{}-{}-{}",
-            tag,
-            std::process::id(),
-            n
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("cbom-scanner-{}-{}-{}", tag, std::process::id(), n));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         TempDir(dir)
@@ -69,36 +63,11 @@ fn parse_findings(output: &Output) -> Vec<serde_json::Value> {
     })
 }
 
-fn normalized(path: &str) -> String {
-    path.replace('\\', "/")
-}
-
 fn aes_payload_at(prefix_len: usize) -> Vec<u8> {
     let mut data = vec![0xFFu8; prefix_len];
     data.extend_from_slice(&hex::decode("637c777bf26b6fc5").unwrap());
     data.extend_from_slice(&[0x00u8; 8]);
     data
-}
-
-fn sha256_payload_at(prefix_len: usize) -> Vec<u8> {
-    let mut data = vec![0xFFu8; prefix_len];
-    data.extend_from_slice(&hex::decode("6a09e667").unwrap());
-    data.extend_from_slice(&[0x00u8; 8]);
-    data
-}
-
-fn build_tar(entries: &[(&str, &[u8])]) -> Vec<u8> {
-    let mut builder = Builder::new(Vec::new());
-    for (path, data) in entries {
-        let mut header = Header::new_gnu();
-        header.set_entry_type(EntryType::Regular);
-        header.set_size(data.len() as u64);
-        header.set_mode(0o644);
-        header.set_mtime(0);
-        header.set_path(path).unwrap();
-        builder.append(&header, *data).unwrap();
-    }
-    builder.into_inner().unwrap()
 }
 
 const BOM_JSON: &str = "{\"signatures\": [{\"id\": \"BOM_TEST_AES\", \"algorithm\": \"AES\", \"type\": \"constant\", \"pattern_hex\": \"637c777bf26b6fc5\", \"severity\": \"info\", \"description\": \"AES S-box start bytes\"}], \"symbols\": []}";
@@ -120,7 +89,12 @@ fn cli_bom_json_with_bom_loads_successfully() {
 
     let output = run_scanner(
         dir.path(),
-        &["--input", "sample.bin", "--signatures", &bom_db_path.to_string_lossy().into_owned()],
+        &[
+            "--input",
+            "sample.bin",
+            "--signatures",
+            &bom_db_path.to_string_lossy(),
+        ],
     );
     assert_eq!(
         output.status.code(),
@@ -130,7 +104,9 @@ fn cli_bom_json_with_bom_loads_successfully() {
     );
     let findings = parse_findings(&output);
     assert!(
-        findings.iter().any(|f| f["matched_signature"].as_str() == Some("BOM_TEST_AES")),
+        findings
+            .iter()
+            .any(|f| f["matched_signature"].as_str() == Some("BOM_TEST_AES")),
         "BOM-prefixed database should load successfully; findings: {findings:?}"
     );
 }
@@ -156,7 +132,9 @@ fn cli_bom_json_without_bom_loads_successfully() {
     );
     let findings = parse_findings(&output);
     assert!(
-        findings.iter().any(|f| f["matched_signature"].as_str() == Some("TEST_AES_SBOX")),
+        findings
+            .iter()
+            .any(|f| f["matched_signature"].as_str() == Some("TEST_AES_SBOX")),
         "Plain JSON without BOM should load successfully"
     );
 }
@@ -178,7 +156,12 @@ fn cli_invalid_json_still_fails_cleanly() {
 
     let output = run_scanner(
         dir.path(),
-        &["--input", "sample.bin", "--signatures", &bad_db_path.to_string_lossy().into_owned()],
+        &[
+            "--input",
+            "sample.bin",
+            "--signatures",
+            &bad_db_path.to_string_lossy(),
+        ],
     );
     assert_eq!(
         output.status.code(),
@@ -214,7 +197,9 @@ fn cli_repository_signature_db_loads_successfully() {
     );
     let findings = parse_findings(&output);
     assert!(
-        findings.iter().any(|f| f["matched_signature"].as_str() == Some("TEST_AES_SBOX")),
+        findings
+            .iter()
+            .any(|f| f["matched_signature"].as_str() == Some("TEST_AES_SBOX")),
         "Repository signatures.json should load successfully"
     );
 }
@@ -236,7 +221,11 @@ fn cli_reports_findings_for_binary_input() {
         &["--input", "sample.bin", "--signatures", "signatures.json"],
     );
     assert_eq!(output.status.code(), Some(0));
-    assert!(output.stderr.is_empty(), "stderr: {}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.stderr.is_empty(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 
     let findings = parse_findings(&output);
     assert_eq!(findings.len(), 2);
@@ -266,7 +255,14 @@ fn cli_writes_findings_to_output_file() {
 
     let output = run_scanner(
         dir.path(),
-        &["-i", "sample.bin", "-s", "signatures.json", "-o", "findings.json"],
+        &[
+            "-i",
+            "sample.bin",
+            "-s",
+            "signatures.json",
+            "-o",
+            "findings.json",
+        ],
     );
     assert_eq!(output.status.code(), Some(0));
     assert!(output.stdout.is_empty());
@@ -276,9 +272,9 @@ fn cli_writes_findings_to_output_file() {
         "stderr: {stderr}"
     );
 
-    let written: Vec<serde_json::Value> = serde_json::from_str(
-        &fs::read_to_string(dir.path().join("findings.json")).unwrap(),
-    ).unwrap();
+    let written: Vec<serde_json::Value> =
+        serde_json::from_str(&fs::read_to_string(dir.path().join("findings.json")).unwrap())
+            .unwrap();
     assert_eq!(written.len(), 1);
     assert_eq!(written[0]["matched_signature"], "TEST_AES_SBOX");
     assert_eq!(written[0]["offset"], "0x10");
@@ -302,11 +298,12 @@ fn cli_reports_no_findings_for_clean_and_empty_inputs() {
             "{name}: {}",
             String::from_utf8_lossy(&output.stderr)
         );
-        assert!(output.stderr.is_empty(), "stderr: {}", String::from_utf8_lossy(&output.stderr));
-        assert_eq!(
-            String::from_utf8_lossy(&output.stdout).trim(),
-            "[]"
+        assert!(
+            output.stderr.is_empty(),
+            "stderr: {}",
+            String::from_utf8_lossy(&output.stderr)
         );
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "[]");
         assert!(parse_findings(&output).is_empty());
     }
 }
@@ -318,7 +315,12 @@ fn cli_missing_input_fails_with_error_exit_code() {
 
     let output = run_scanner(
         dir.path(),
-        &["--input", "does-not-exist.bin", "--signatures", "signatures.json"],
+        &[
+            "--input",
+            "does-not-exist.bin",
+            "--signatures",
+            "signatures.json",
+        ],
     );
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stdout.is_empty());
@@ -338,7 +340,8 @@ fn cli_missing_and_malformed_signature_databases_fail_cleanly() {
     fs::write(
         dir.path().join("incomplete.json"),
         r#"{"signatures":[{"id":"X","algorithm":"AES","type":"constant","severity":"info"}]"#,
-    ).unwrap();
+    )
+    .unwrap();
     fs::write(dir.path().join("no-signatures.json"), r#"{"symbols":[]}"#).unwrap();
 
     let cases = [

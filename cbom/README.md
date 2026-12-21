@@ -101,3 +101,7 @@ Refer to:
 Dev Kumar Prajapat — Member 4
 
 CBOM Engine, React Dashboard and Project Documentation.
+
+## Week 2 Status
+
+All Week 2 CBOM Engine deliverables, schema validation, and unit tests are complete.

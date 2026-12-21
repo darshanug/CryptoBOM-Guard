@@ -32,3 +32,7 @@ deliverables/
 
 # Local log files (push attempts, test output, etc.)
 *.log
+
+# Local caches and build output
+# (__pycache__/, *.pyc via *.py[cod], target/, and *.log are already ignored above)
+.pytest_cache/

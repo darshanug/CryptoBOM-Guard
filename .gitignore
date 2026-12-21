@@ -29,3 +29,6 @@ __pycache__/
 
 # Local delivery packages (generated, not source)
 deliverables/
+
+# Local log files (push attempts, test output, etc.)
+*.log

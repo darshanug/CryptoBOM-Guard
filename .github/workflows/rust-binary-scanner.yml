@@ -1,0 +1,44 @@
+name: Rust Binary Scanner
+
+on:
+  push:
+    branches: [ member2-final-report ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust-binary-scanner:
+    name: Rust Binary Scanner
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: binary-scanner
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: binary-scanner -> target
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run tests
+        run: cargo test
+
+      - name: Check compilation
+        run: cargo check
+
+      - name: Run Clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings

@@ -26,3 +26,6 @@ rustc-ice-*.txt
 # Python generated files
 __pycache__/
 *.py[cod]
+
+# Local delivery packages (generated, not source)
+deliverables/

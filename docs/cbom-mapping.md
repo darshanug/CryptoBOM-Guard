@@ -96,3 +96,33 @@ Scanner findings must not contain passwords, private keys, access tokens or othe
 ## 11. Module Ownership
 
 Member 4 — CBOM Engine, React Dashboard and Project Documentation.
+
+## Week 3 — Quantum Risk Score Support
+
+The CBOM Engine accepts risk scores calculated by the Quantum Risk Engine.
+
+### Risk Score Mapping
+
+| Input Field | CycloneDX Property | Accepted Values |
+|---|---|---|
+| risk_score | cryptobom-guard:risk_score | Numeric value from 0 to 100 |
+| evidence | cryptobom-guard:evidence | Non-empty string |
+| severity | cryptobom-guard:severity | Supported severity levels |
+
+### Missing Risk Scores
+
+Missing or null risk scores indicate that risk assessment is unavailable. They must not be interpreted as zero.
+
+### Responsibility Separation
+
+The Quantum Risk Engine calculates risk scores. The CBOM Engine validates and preserves these scores without independently calculating them.
+
+### Regression Testing
+
+Risk property tests cover numeric scores, decimal scores, zero scores, missing scores, null scores, and evidence preservation.
+
+### Integration Status
+
+Compatibility with the actual Quantum Risk Engine output must be verified before final integration.
+
+The current 0–100 scoring range is the CBOM Engine's existing input contract.

@@ -1,4 +1,5 @@
 
+from email.mime import message
 import unittest
 from pathlib import Path
 
@@ -27,7 +28,8 @@ class TestIntegration(unittest.TestCase):
         findings = load_multiple_findings(self.files)
 
         for finding in findings:
-            self.assertTrue(validate_finding(finding))
+            is_valid, message = validate_finding(finding)
+        self.assertTrue(is_valid, message) 
 
     def test_duplicate_processing(self):
         findings = load_multiple_findings(self.files)

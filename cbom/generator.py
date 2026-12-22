@@ -20,7 +20,7 @@ def generate_cbom(findings):
         for field in [
             "source", "file", "host", "line",
             "library", "key_size", "severity",
-            "service", "repository", "evidence"
+            "service", "repository", "evidence",
             "risk_score"
         ]:
             if finding.get(field) is not None:

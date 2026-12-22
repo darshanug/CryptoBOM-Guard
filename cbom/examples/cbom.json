@@ -1,10 +1,10 @@
 {
     "bomFormat": "CycloneDX",
     "specVersion": "1.6",
-    "serialNumber": "urn:uuid:c67efd85-ba10-4fbf-806e-2a529fb38fdb",
+    "serialNumber": "urn:uuid:658ba8a6-8729-4b50-ba0c-6e85149b6b6c",
     "version": 1,
     "metadata": {
-        "timestamp": "2026-12-16T05:31:40.845669+00:00",
+        "timestamp": "2026-12-22T17:08:05.436428+00:00",
         "tools": {
             "components": [
                 {
@@ -18,7 +18,7 @@
     "components": [
         {
             "type": "cryptographic-asset",
-            "bom-ref": "e36d2b58-2c56-43e8-948e-02b1d40d980d",
+            "bom-ref": "c4891e72-dcbf-4928-8254-144479e6db4a",
             "name": "RSA",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -55,12 +55,20 @@
                 {
                     "name": "cryptobom-guard:repository",
                     "value": "CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:evidence",
+                    "value": "RSA key generation detected"
+                },
+                {
+                    "name": "cryptobom-guard:risk_score",
+                    "value": "85"
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "a8ff608e-fd5b-48a1-a734-418b41f4b48e",
+            "bom-ref": "2c6a10c5-f702-4159-9957-4f15da854cef",
             "name": "MD5",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -85,12 +93,20 @@
                 {
                     "name": "cryptobom-guard:repository",
                     "value": "CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:evidence",
+                    "value": "MD5 signature detected in binary"
+                },
+                {
+                    "name": "cryptobom-guard:risk_score",
+                    "value": "95"
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "d5072479-18e1-4a74-b303-71ed1f205cfb",
+            "bom-ref": "35ddc6ae-d313-44dc-9f5c-7bb5e4b17058",
             "name": "AES",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -119,6 +135,14 @@
                 {
                     "name": "cryptobom-guard:repository",
                     "value": "CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:evidence",
+                    "value": "AES detected in TLS handshake"
+                },
+                {
+                    "name": "cryptobom-guard:risk_score",
+                    "value": "10"
                 }
             ]
         }

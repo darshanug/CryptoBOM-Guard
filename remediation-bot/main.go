@@ -37,14 +37,13 @@ type FindingReport struct {
 }
 
 type Remediation struct {
+	Type   string
 	Action string
 	Reason string
 }
 
 func getTemplate(service string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(service)) {
-	case "nginx":
-		return nginxTemplate, nil
 	case "apache":
 		return apacheTemplate, nil
 	case "go":
@@ -91,16 +90,25 @@ func determineRemediation(f Finding) (Remediation, error) {
 
 	switch {
 	case strings.Contains(details, "tls 1.0"),
-		strings.Contains(details, "tls 1.1"):
+		strings.Contains(details, "tls 1.1"),
+		strings.Contains(details, "tlsv1.0"),
+		strings.Contains(details, "tlsv1.1"):
 
 		return Remediation{
+			Type:   "legacy_protocol",
 			Action: "Disable legacy TLS protocols",
 			Reason: "Allow TLS 1.2 and TLS 1.3 only.",
 		}, nil
 
-	case strings.Contains(details, "weak cipher"):
+	case strings.Contains(details, "weak cipher"),
+		strings.Contains(details, "rc4"),
+		strings.Contains(details, "3des"),
+		strings.Contains(details, "des-cbc"),
+		strings.Contains(details, "null cipher"),
+		strings.Contains(details, "export cipher"):
 
 		return Remediation{
+			Type:   "weak_cipher",
 			Action: "Disable weak cipher suites",
 			Reason: "Use approved modern cipher suites.",
 		}, nil
@@ -110,6 +118,84 @@ func determineRemediation(f Finding) (Remediation, error) {
 			"no remediation rule available for this vulnerability",
 		)
 	}
+}
+
+func buildConfiguration(f Finding, remediation Remediation, config string) string {
+	service := strings.ToLower(strings.TrimSpace(f.Service))
+
+	switch remediation.Type {
+
+	case "legacy_protocol":
+		// All four baseline templates already restrict protocols
+		// to TLS 1.2 and TLS 1.3.
+
+	case "weak_cipher":
+		switch service {
+
+		case "nginx":
+			config = strings.ReplaceAll(
+				config,
+				"ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;",
+				"ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;",
+			)
+
+		case "apache":
+			config = strings.ReplaceAll(
+				config,
+				"SSLCipherSuite HIGH:!aNULL:!MD5:!3DES",
+				"SSLCipherSuite ECDHE+AESGCM:ECDHE+CHACHA20:!aNULL:!MD5:!DSS:!3DES:!RC4",
+			)
+
+		case "go":
+			config = strings.Replace(
+				config,
+				"CurvePreferences: []tls.CurveID{",
+				`CipherSuites: []uint16{
+			tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+			tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+			tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+			tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+		},
+		CurvePreferences: []tls.CurveID{`,
+				1,
+			)
+
+		case "java":
+			config = strings.Replace(
+				config,
+				"// Apply the updated TLS parameters.",
+				`// Restrict TLS 1.2 cipher suites to approved strong suites.
+        parameters.setCipherSuites(new String[]{
+            "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+            "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+            "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+            "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"
+        });
+
+        // Apply the updated TLS parameters.`,
+				1,
+			)
+		}
+	}
+
+	config = strings.ReplaceAll(config, "{{SERVER_NAME}}", f.Host)
+
+	commentPrefix := "#"
+	if service == "go" || service == "java" {
+		commentPrefix = "//"
+	}
+
+	header := fmt.Sprintf(
+		"%s Finding: %s\n%s Detected issue: %s\n%s Remediation: %s\n\n",
+		commentPrefix,
+		f.ID,
+		commentPrefix,
+		f.Issue,
+		commentPrefix,
+		remediation.Action,
+	)
+
+	return header + config
 }
 
 func main() {
@@ -160,8 +246,8 @@ func main() {
 			skipped++
 			continue
 		}
+
 		config = buildConfiguration(finding, remediation, config)
-		config = strings.ReplaceAll(config, "{{SERVER_NAME}}", finding.Host)
 
 		service := strings.ToLower(strings.TrimSpace(finding.Service))
 
@@ -173,7 +259,7 @@ func main() {
 		fmt.Printf("Reason: %s\n", remediation.Reason)
 
 		if *dryRun {
-			fmt.Println("DRY RUN: Proposed configuration template:")
+			fmt.Println("DRY RUN: Proposed configuration:")
 			fmt.Println(config)
 			successful++
 			continue
@@ -208,17 +294,4 @@ func main() {
 	fmt.Printf("Processed: %d\n", len(report.Findings))
 	fmt.Printf("Successful: %d\n", successful)
 	fmt.Printf("Skipped: %d\n", skipped)
-}
-func buildConfiguration(f Finding, remediation Remediation, config string) string {
-	config = strings.ReplaceAll(config, "{{SERVER_NAME}}", f.Host)
-
-	config = fmt.Sprintf(
-		"# Finding: %s\n# Detected issue: %s\n# Remediation: %s\n\n%s",
-		f.ID,
-		f.Issue,
-		remediation.Action,
-		config,
-	)
-
-	return config
 }

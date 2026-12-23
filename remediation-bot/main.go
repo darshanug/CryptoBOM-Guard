@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 //go:embed templates/nginx.conf
@@ -44,6 +45,8 @@ type Remediation struct {
 
 func getTemplate(service string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(service)) {
+	case "nginx":
+		return nginxTemplate, nil
 	case "apache":
 		return apacheTemplate, nil
 	case "go":
@@ -202,7 +205,53 @@ func main() {
 	input := flag.String("input", "sample-findings.json", "Input findings JSON file")
 	dryRun := flag.Bool("dry-run", true, "Preview remediation without writing files")
 	outputDir := flag.String("output-dir", "generated", "Output directory")
+	githubCheck := flag.Bool("github-check", false, "Check GitHub API connectivity")
+	githubOwner := flag.String("github-owner", "darshanug", "GitHub repository owner")
+	githubRepo := flag.String("github-repo", "CryptoBOM-Guard", "GitHub repository name")
+	branchCheck := flag.Bool("github-branch-check", false, "Read a GitHub branch commit SHA")
+	baseBranch := flag.String("github-base-branch", "main", "Base branch to inspect")
+
+	githubPublish := flag.Bool("github-publish", false, "Publish generated files and open a GitHub PR")
+	githubBranch := flag.String("github-branch", "", "Remediation branch name")
+	prTitle := flag.String("github-pr-title", "Automated TLS remediation", "Pull request title")
 	flag.Parse()
+
+	if *githubPublish && *dryRun {
+		fmt.Fprintln(os.Stderr, "Publishing requires -dry-run=false.")
+		os.Exit(1)
+	}
+
+	if *branchCheck {
+		client, err := newGitHubClient()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "GitHub setup failed: %v\n", err)
+			os.Exit(1)
+		}
+
+		sha, err := client.GetBranchSHA(*githubOwner, *githubRepo, *baseBranch)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Branch check failed: %v\n", err)
+			os.Exit(1)
+		}
+
+		fmt.Printf("Branch: %s\n", *baseBranch)
+		fmt.Printf("Latest commit SHA: %s\n", sha)
+		return
+	}
+
+	if *githubCheck {
+		client, err := newGitHubClient()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "GitHub setup failed: %v\n", err)
+			os.Exit(1)
+		}
+
+		if err := client.CheckConnection(*githubOwner, *githubRepo); err != nil {
+			fmt.Fprintf(os.Stderr, "GitHub check failed: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	data, err := os.ReadFile(*input)
 	if err != nil {
@@ -294,4 +343,37 @@ func main() {
 	fmt.Printf("Processed: %d\n", len(report.Findings))
 	fmt.Printf("Successful: %d\n", successful)
 	fmt.Printf("Skipped: %d\n", skipped)
+
+	if *githubPublish {
+		if skipped > 0 || successful == 0 {
+			fmt.Fprintln(os.Stderr, "Publishing stopped: findings were skipped or no configurations were generated.")
+			os.Exit(1)
+		}
+
+		branch := *githubBranch
+		if branch == "" {
+			branch = "remediation/" + time.Now().UTC().Format("20060102-150405")
+		}
+
+		client, err := newGitHubClient()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "GitHub setup failed: %v\n", err)
+			os.Exit(1)
+		}
+
+		fmt.Println("\n===== GITHUB PUBLISHING =====")
+		err = client.PublishDirectory(
+			*githubOwner,
+			*githubRepo,
+			*baseBranch,
+			branch,
+			*outputDir,
+			*prTitle,
+			"Automated remediation configurations generated from security findings. Please review before merging.",
+		)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Publishing failed: %v\n", err)
+			os.Exit(1)
+		}
+	}
 }

@@ -66,6 +66,22 @@ allowlist:
     algorithm: "RC4"
     justification: "Intentional vulnerable test fixtures for scanner validation; not production code."
 
+  - file: "schema-validation/schemas/*"
+    algorithm: "MD5"
+    justification: "Unmodified official CycloneDX schema files that only name algorithms as data, not code that uses them."
+
+  - file: "schema-validation/schemas/*"
+    algorithm: "SHA1"
+    justification: "Unmodified official CycloneDX schema files that only name algorithms as data, not code that uses them."
+
+  - file: "schema-validation/schemas/*"
+    algorithm: "DES"
+    justification: "Unmodified official CycloneDX schema files that only name algorithms as data, not code that uses them."
+
+  - file: "schema-validation/schemas/*"
+    algorithm: "RC4"
+    justification: "Unmodified official CycloneDX schema files that only name algorithms as data, not code that uses them."
+
   - file: "policy-gate/test_policy_gate.py"
     algorithm: "MD5"
     justification: "Intentional MD5 references in automated unit tests for policy gate validation."

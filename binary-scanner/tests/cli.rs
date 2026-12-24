@@ -1,7 +1,9 @@
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicU32, Ordering};
+use tar::{Builder, EntryType, Header};
 
 const TEST_DB: &str = r#"{
   "signatures": [
@@ -68,6 +70,42 @@ fn aes_payload_at(prefix_len: usize) -> Vec<u8> {
     data.extend_from_slice(&hex::decode("637c777bf26b6fc5").unwrap());
     data.extend_from_slice(&[0x00u8; 8]);
     data
+}
+
+fn sha256_payload_at(prefix_len: usize) -> Vec<u8> {
+    let mut data = vec![0xFFu8; prefix_len];
+    data.extend_from_slice(&hex::decode("6a09e667").unwrap());
+    data.extend_from_slice(&[0x00u8; 8]);
+    data
+}
+
+fn normalized(path: &str) -> String {
+    path.replace('\\', "/")
+}
+
+fn append_tar_entry<W: Write>(builder: &mut Builder<W>, path: &str, data: &[u8]) {
+    let mut header = Header::new_gnu();
+    header.set_entry_type(EntryType::Regular);
+    header.set_size(data.len() as u64);
+    header.set_mode(0o644);
+    header.set_mtime(0);
+    let name = path.as_bytes();
+    assert!(
+        name.len() < header.as_old().name.len(),
+        "tar entry name too long: {path}"
+    );
+    // Raw name copy so tests can exercise traversal paths that Builder::append_data may reject.
+    header.as_old_mut().name[..name.len()].copy_from_slice(name);
+    header.set_cksum();
+    builder.append(&header, data).unwrap();
+}
+
+fn build_tar(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut builder = Builder::new(Vec::new());
+    for (path, data) in entries {
+        append_tar_entry(&mut builder, path, data);
+    }
+    builder.into_inner().unwrap()
 }
 
 const BOM_JSON: &str = "{\"signatures\": [{\"id\": \"BOM_TEST_AES\", \"algorithm\": \"AES\", \"type\": \"constant\", \"pattern_hex\": \"637c777bf26b6fc5\", \"severity\": \"info\", \"description\": \"AES S-box start bytes\"}], \"symbols\": []}";
@@ -365,4 +403,263 @@ fn cli_missing_and_malformed_signature_databases_fail_cleanly() {
             "{db}: unexpected stderr: {stderr}"
         );
     }
+}
+
+#[test]
+fn cli_scans_directory_recursively_and_skips_text_and_empty_files() {
+    let dir = TempDir::new("dir-scan");
+    write_db(dir.path());
+
+    let input = dir.path().join("input");
+    fs::create_dir_all(input.join("nested")).unwrap();
+    fs::write(input.join("nested").join("app.bin"), aes_payload_at(4)).unwrap();
+    fs::write(input.join("clean.bin"), vec![0xFFu8; 32]).unwrap();
+    fs::write(input.join("empty.bin"), b"").unwrap();
+
+    // Text file that embeds the raw pattern bytes is still treated as text and skipped.
+    let mut text = vec![b'A'; 128];
+    text.extend_from_slice(&hex::decode("637c777bf26b6fc5").unwrap());
+    text.extend_from_slice(&[b'B'; 256]);
+    fs::write(input.join("notes.txt"), &text).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &["--input", "input", "--signatures", "signatures.json"],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        output.stderr.is_empty(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
+    assert_eq!(findings[0]["offset"], "0x4");
+    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
+    assert!(
+        file_path.ends_with("input/nested/app.bin"),
+        "unexpected file_path: {file_path}"
+    );
+}
+
+#[test]
+fn cli_scans_plain_tar_archive() {
+    let dir = TempDir::new("plain-tar");
+    write_db(dir.path());
+
+    let payload = aes_payload_at(4);
+    let tar_bytes = build_tar(&[
+        ("bin/tool.bin", payload.as_slice()),
+        ("readme.txt", b"plain text documentation"),
+    ]);
+    fs::write(dir.path().join("bundle.tar"), tar_bytes).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &["--input", "bundle.tar", "--signatures", "signatures.json"],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        output.stderr.is_empty(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
+    assert_eq!(findings[0]["offset"], "0x4");
+    assert_eq!(findings[0]["source_type"], "container_layer");
+    assert_eq!(findings[0]["layer_id"], "tar");
+    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
+    assert!(
+        file_path.ends_with("bin/tool.bin"),
+        "unexpected file_path: {file_path}"
+    );
+}
+
+#[test]
+fn cli_scans_docker_layer_tar_archives() {
+    let dir = TempDir::new("layer-tar");
+    write_db(dir.path());
+
+    let lib_a = aes_payload_at(8);
+    let lib_b = sha256_payload_at(12);
+    let layer_a = build_tar(&[("usr/lib/liba.so", lib_a.as_slice())]);
+    let layer_b = build_tar(&[("usr/lib/libb.so", lib_b.as_slice())]);
+    let outer = build_tar(&[
+        ("layer_a/layer.tar", layer_a.as_slice()),
+        ("layer_b/layer.tar", layer_b.as_slice()),
+    ]);
+    fs::write(dir.path().join("image.tar"), outer).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &["--input", "image.tar", "--signatures", "signatures.json"],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        output.stderr.is_empty(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let mut findings = parse_findings(&output);
+    assert_eq!(findings.len(), 2);
+    findings.sort_by(|a, b| {
+        a["layer_id"]
+            .as_str()
+            .unwrap()
+            .cmp(b["layer_id"].as_str().unwrap())
+    });
+
+    assert_eq!(findings[0]["layer_id"], "layer_a");
+    assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
+    assert_eq!(findings[0]["offset"], "0x8");
+    assert_eq!(findings[0]["source_type"], "container_layer");
+    let path_a = normalized(findings[0]["file_path"].as_str().unwrap());
+    assert!(
+        path_a.ends_with("usr/lib/liba.so"),
+        "unexpected file_path: {path_a}"
+    );
+
+    assert_eq!(findings[1]["layer_id"], "layer_b");
+    assert_eq!(findings[1]["matched_signature"], "TEST_SHA256_H0");
+    assert_eq!(findings[1]["offset"], "0xC");
+    assert_eq!(findings[1]["source_type"], "container_layer");
+    let path_b = normalized(findings[1]["file_path"].as_str().unwrap());
+    assert!(
+        path_b.ends_with("usr/lib/libb.so"),
+        "unexpected file_path: {path_b}"
+    );
+}
+
+#[test]
+fn cli_skips_parent_traversal_entries_in_plain_tar() {
+    let dir = TempDir::new("plain-tar-escape");
+    write_db(dir.path());
+
+    let escape_name = format!("cbom-escape-plain-{}.bin", std::process::id());
+    let escape_path = std::env::temp_dir().join(&escape_name);
+    let _ = fs::remove_file(&escape_path);
+
+    let malicious_path = format!("../{escape_name}");
+    let malicious_payload = aes_payload_at(4);
+    let safe_payload = sha256_payload_at(8);
+    let tar_bytes = build_tar(&[
+        (malicious_path.as_str(), malicious_payload.as_slice()),
+        ("safe/app.bin", safe_payload.as_slice()),
+    ]);
+    fs::write(dir.path().join("malicious.tar"), tar_bytes).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &[
+            "--input",
+            "malicious.tar",
+            "--signatures",
+            "signatures.json",
+        ],
+    );
+    let escaped_exists = escape_path.exists();
+    let _ = fs::remove_file(&escape_path);
+
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        !escaped_exists,
+        "tar entry escaped the extraction directory: {}",
+        escape_path.display()
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("skipping unsafe tar entry"),
+        "stderr: {stderr}"
+    );
+
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["matched_signature"], "TEST_SHA256_H0");
+    assert_eq!(findings[0]["offset"], "0x8");
+    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
+    assert!(
+        file_path.ends_with("safe/app.bin"),
+        "unexpected file_path: {file_path}"
+    );
+}
+
+#[test]
+fn cli_skips_parent_traversal_entries_in_docker_layer_tar() {
+    let dir = TempDir::new("layer-tar-escape");
+    write_db(dir.path());
+
+    let escape_name = format!("cbom-escape-layer-{}.bin", std::process::id());
+    let escape_path = std::env::temp_dir().join(&escape_name);
+    let _ = fs::remove_file(&escape_path);
+
+    let malicious_path = format!("../../{escape_name}");
+    let malicious_payload = aes_payload_at(4);
+    let safe_payload = aes_payload_at(8);
+    let layer = build_tar(&[
+        (malicious_path.as_str(), malicious_payload.as_slice()),
+        ("lib/safe.so", safe_payload.as_slice()),
+    ]);
+    let outer = build_tar(&[("layer_x/layer.tar", layer.as_slice())]);
+    fs::write(dir.path().join("image.tar"), outer).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &["--input", "image.tar", "--signatures", "signatures.json"],
+    );
+    let escaped_exists = escape_path.exists();
+    let _ = fs::remove_file(&escape_path);
+
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        !escaped_exists,
+        "layer tar entry escaped the extraction directory: {}",
+        escape_path.display()
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("skipping unsafe layer entry"),
+        "stderr: {stderr}"
+    );
+
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["layer_id"], "layer_x");
+    assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
+    assert_eq!(findings[0]["offset"], "0x8");
+    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
+    assert!(
+        file_path.ends_with("lib/safe.so"),
+        "unexpected file_path: {file_path}"
+    );
 }

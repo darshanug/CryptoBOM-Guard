@@ -11,6 +11,9 @@ cryptographic imports, algorithm calls and key sizes as JSON.
 ## Run
     python ts_scanner.py samples --out findings.json
 
+Static source-code findings use `source: "static"` and include `host: null`
+to match the shared findings format consumed by the CBOM engine.
+
 ## Test
     python -m unittest test_scanner -v
 

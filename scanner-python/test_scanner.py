@@ -40,6 +40,19 @@ class TestSamples(unittest.TestCase):
         keys = [(f["file"], f["line"], f["rule_id"]) for f in self.findings]
         self.assertEqual(len(keys), len(set(keys)))
 
+    def test_common_findings_format_compatibility(self):
+        required_fields = {"source", "host", "evidence", "category", "rule_id", "language"}
+        self.assertEqual(len(self.findings), 47)
+        for finding in self.findings:
+            with self.subTest(file=finding["file"], line=finding["line"], rule_id=finding["rule_id"]):
+                self.assertTrue(required_fields.issubset(finding))
+                self.assertEqual(finding["source"], "static")
+                self.assertIsNone(finding["host"])
+                self.assertTrue(finding["evidence"])
+                self.assertTrue(finding["category"])
+                self.assertTrue(finding["rule_id"])
+                self.assertTrue(finding["language"])
+
 
 if __name__ == "__main__":
     unittest.main()

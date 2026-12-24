@@ -5,7 +5,8 @@
   "total_findings": 47,
   "findings": [
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "Sample.java",
       "line": 1,
       "language": "java",
@@ -18,7 +19,8 @@
       "evidence": "import javax.crypto.Cipher;"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "Sample.java",
       "line": 2,
       "language": "java",
@@ -31,7 +33,8 @@
       "evidence": "import java.security.MessageDigest;"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "Sample.java",
       "line": 3,
       "language": "java",
@@ -44,7 +47,8 @@
       "evidence": "import java.security.KeyPairGenerator;"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "Sample.java",
       "line": 4,
       "language": "java",
@@ -57,7 +61,8 @@
       "evidence": "import javax.net.ssl.SSLContext;"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "Sample.java",
       "line": 8,
       "language": "java",
@@ -70,7 +75,8 @@
       "evidence": "Cipher des = Cipher.getInstance(\"DES/ECB/PKCS5Padding\");"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "Sample.java",
       "line": 9,
       "language": "java",
@@ -83,7 +89,8 @@
       "evidence": "Cipher tdes = Cipher.getInstance(\"DESede/CBC/PKCS5Padding\");"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "Sample.java",
       "line": 10,
       "language": "java",
@@ -96,7 +103,8 @@
       "evidence": "Cipher aes = Cipher.getInstance(\"AES/ECB/PKCS5Padding\");"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "Sample.java",
       "line": 11,
       "language": "java",
@@ -109,7 +117,8 @@
       "evidence": "MessageDigest md5 = MessageDigest.getInstance(\"MD5\");"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "Sample.java",
       "line": 12,
       "language": "java",
@@ -122,7 +131,8 @@
       "evidence": "MessageDigest sha1 = MessageDigest.getInstance(\"SHA-1\");"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "Sample.java",
       "line": 13,
       "language": "java",
@@ -135,7 +145,8 @@
       "evidence": "KeyPairGenerator kpg = KeyPairGenerator.getInstance(\"RSA\");"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "Sample.java",
       "line": 14,
       "language": "java",
@@ -148,7 +159,8 @@
       "evidence": "kpg.initialize(1024);"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "Sample.java",
       "line": 15,
       "language": "java",
@@ -161,7 +173,8 @@
       "evidence": "KeyPairGenerator ec = KeyPairGenerator.getInstance(\"EC\");"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "Sample.java",
       "line": 16,
       "language": "java",
@@ -174,7 +187,8 @@
       "evidence": "SSLContext ctx = SSLContext.getInstance(\"TLSv1\");"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.cpp",
       "line": 1,
       "language": "cpp",
@@ -187,7 +201,8 @@
       "evidence": "#include <openssl/md5.h>"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.cpp",
       "line": 2,
       "language": "cpp",
@@ -200,7 +215,8 @@
       "evidence": "#include <openssl/des.h>"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.cpp",
       "line": 3,
       "language": "cpp",
@@ -213,7 +229,8 @@
       "evidence": "#include <openssl/rsa.h>"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.cpp",
       "line": 4,
       "language": "cpp",
@@ -226,7 +243,8 @@
       "evidence": "#include <openssl/evp.h>"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.cpp",
       "line": 9,
       "language": "cpp",
@@ -239,7 +257,8 @@
       "evidence": "MD5((const unsigned char*)\"data\", 4, out);"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.cpp",
       "line": 10,
       "language": "cpp",
@@ -252,7 +271,8 @@
       "evidence": "const EVP_CIPHER *c = EVP_des_cbc();"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.cpp",
       "line": 11,
       "language": "cpp",
@@ -265,7 +285,8 @@
       "evidence": "const EVP_CIPHER *a = EVP_aes_128_ecb();"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.cpp",
       "line": 14,
       "language": "cpp",
@@ -278,7 +299,8 @@
       "evidence": "RSA_generate_key_ex(rsa, 1024, e, NULL);"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.cpp",
       "line": 15,
       "language": "cpp",
@@ -291,7 +313,8 @@
       "evidence": "SHA1((const unsigned char*)\"data\", 4, out);"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.go",
       "line": 4,
       "language": "go",
@@ -304,7 +327,8 @@
       "evidence": "\"crypto/des\""
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.go",
       "line": 5,
       "language": "go",
@@ -317,7 +341,8 @@
       "evidence": "\"crypto/ecdsa\""
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.go",
       "line": 6,
       "language": "go",
@@ -330,7 +355,8 @@
       "evidence": "\"crypto/elliptic\""
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.go",
       "line": 7,
       "language": "go",
@@ -343,7 +369,8 @@
       "evidence": "\"crypto/md5\""
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.go",
       "line": 8,
       "language": "go",
@@ -356,7 +383,8 @@
       "evidence": "\"crypto/rand\""
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.go",
       "line": 9,
       "language": "go",
@@ -369,7 +397,8 @@
       "evidence": "\"crypto/rsa\""
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.go",
       "line": 10,
       "language": "go",
@@ -382,7 +411,8 @@
       "evidence": "\"crypto/sha1\""
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.go",
       "line": 14,
       "language": "go",
@@ -395,7 +425,8 @@
       "evidence": "_ = md5.New()"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.go",
       "line": 15,
       "language": "go",
@@ -408,7 +439,8 @@
       "evidence": "_ = sha1.Sum([]byte(\"x\"))"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.go",
       "line": 16,
       "language": "go",
@@ -421,7 +453,8 @@
       "evidence": "_, _ = des.NewCipher([]byte(\"12345678\"))"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.go",
       "line": 17,
       "language": "go",
@@ -434,7 +467,8 @@
       "evidence": "_, _ = rsa.GenerateKey(rand.Reader, 1024)"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.go",
       "line": 18,
       "language": "go",
@@ -447,7 +481,8 @@
       "evidence": "_, _ = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.py",
       "line": 1,
       "language": "python",
@@ -460,7 +495,8 @@
       "evidence": "import hashlib"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.py",
       "line": 2,
       "language": "python",
@@ -473,7 +509,8 @@
       "evidence": "import ssl"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.py",
       "line": 3,
       "language": "python",
@@ -486,7 +523,8 @@
       "evidence": "from Crypto.Cipher import DES, AES"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.py",
       "line": 4,
       "language": "python",
@@ -499,7 +537,8 @@
       "evidence": "from Crypto.PublicKey import RSA"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.py",
       "line": 5,
       "language": "python",
@@ -512,7 +551,8 @@
       "evidence": "from cryptography.hazmat.primitives.asymmetric import rsa, ec"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.py",
       "line": 9,
       "language": "python",
@@ -525,7 +565,8 @@
       "evidence": "return hashlib.md5(data).hexdigest()"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.py",
       "line": 13,
       "language": "python",
@@ -538,7 +579,8 @@
       "evidence": "return hashlib.sha1(data).hexdigest()"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.py",
       "line": 17,
       "language": "python",
@@ -551,7 +593,8 @@
       "evidence": "return DES.new(key, DES.MODE_ECB)"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.py",
       "line": 21,
       "language": "python",
@@ -564,7 +607,8 @@
       "evidence": "return AES.new(key, AES.MODE_ECB)"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.py",
       "line": 25,
       "language": "python",
@@ -577,7 +621,8 @@
       "evidence": "return RSA.generate(1024)"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.py",
       "line": 29,
       "language": "python",
@@ -590,7 +635,8 @@
       "evidence": "return rsa.generate_private_key(public_exponent=65537, key_size=2048)"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.py",
       "line": 33,
       "language": "python",
@@ -603,7 +649,8 @@
       "evidence": "return ec.generate_private_key(ec.SECP256R1())"
     },
     {
-      "source": "ast-scanner",
+      "source": "static",
+      "host": null,
       "file": "sample.py",
       "line": 37,
       "language": "python",

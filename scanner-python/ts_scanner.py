@@ -104,7 +104,8 @@ def scan_source(src, lang, rel_path):
 
             line_no = src_bytes.count(b"\n", 0, abs_pos) + 1
             findings.append({
-                "source": "ast-scanner",
+                "source": "static",
+                "host": None,
                 "file": rel_path,
                 "line": line_no,
                 "language": lang,

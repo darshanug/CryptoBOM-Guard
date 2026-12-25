@@ -248,9 +248,9 @@ fn cli_reports_findings_for_binary_input() {
     write_db(dir.path());
 
     let mut sample = vec![0xFFu8; 16];
-    sample.extend_from_slice(&hex::decode("637c777bf26b6fc5").unwrap());
+    sample.extend_from_slice(&hex::decode("637c777bf26b6fc5").unwrap()); // 0x10
     sample.extend_from_slice(&[0x00u8; 8]);
-    sample.extend_from_slice(&hex::decode("6a09e667").unwrap());
+    sample.extend_from_slice(&hex::decode("6a09e667").unwrap()); // 0x20
     sample.extend_from_slice(&[0xAAu8; 8]);
     fs::write(dir.path().join("sample.bin"), &sample).unwrap();
 
@@ -275,6 +275,10 @@ fn cli_reports_findings_for_binary_input() {
     assert_eq!(findings[0]["source_type"], "binary");
     assert_eq!(findings[0]["confidence"], "high");
     assert_eq!(findings[0]["scanner"], "binary-signature-engine");
+    assert_eq!(
+        findings[0]["evidence"],
+        "matched constant bytes 637c777bf26b6fc5"
+    );
     assert_eq!(findings[0]["file_path"], "sample.bin");
     assert!(findings[0].get("layer_id").is_none());
 
@@ -282,6 +286,16 @@ fn cli_reports_findings_for_binary_input() {
     assert_eq!(findings[1]["algorithm"], "SHA-256");
     assert_eq!(findings[1]["offset"], "0x20");
     assert_eq!(findings[1]["source_type"], "binary");
+
+    assert!(
+        findings.iter().all(|finding| {
+            finding["scanner"].as_str() == Some("binary-signature-engine")
+                && finding["confidence"].as_str() == Some("high")
+                && finding["offset"].is_string()
+                && finding.get("layer_id").is_none()
+        }),
+        "plain-file findings should report scanner, confidence and offset without layer_id: {findings:?}"
+    );
 }
 
 #[test]

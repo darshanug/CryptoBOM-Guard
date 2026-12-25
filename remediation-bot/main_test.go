@@ -124,3 +124,154 @@ func TestBuildConfiguration(t *testing.T) {
 		t.Error("Apache hybrid group configuration was lost")
 	}
 }
+
+func TestNormalizeTLSCommonFinding(t *testing.T) {
+	report := FindingReport{
+		Findings: []Finding{
+			{
+				Source:    "TLS",
+				Host:      "example.com:443",
+				Algorithm: "AES",
+				Severity:  "unknown",
+				KeySize:   intPointer(256),
+			},
+		},
+	}
+
+	normalizeFindings(&report)
+
+	finding := report.Findings[0]
+
+	if finding.Source != "tls" {
+		t.Errorf("expected source tls, got %s", finding.Source)
+	}
+
+	if finding.Host != "example.com" {
+		t.Errorf("expected host example.com, got %s", finding.Host)
+	}
+
+	if finding.Port != 443 {
+		t.Errorf("expected port 443, got %d", finding.Port)
+	}
+
+	if finding.Algorithm != "AES" {
+		t.Errorf("expected AES, got %s", finding.Algorithm)
+	}
+
+	if finding.ID != "COMMON-001" {
+		t.Errorf("unexpected generated ID: %s", finding.ID)
+	}
+
+	if finding.KeySize == nil || *finding.KeySize != 256 {
+		t.Error("key size was not preserved")
+	}
+}
+
+func TestNormalizeStaticCommonFinding(t *testing.T) {
+	report := FindingReport{
+		Findings: []Finding{
+			{
+				Source:    "static",
+				File:      stringPointer("app.py"),
+				Line:      intPointer(15),
+				Algorithm: "RSA",
+				Library:   stringPointer("cryptography"),
+				KeySize:   intPointer(2048),
+				Severity:  "unknown",
+			},
+		},
+	}
+
+	normalizeFindings(&report)
+
+	finding := report.Findings[0]
+
+	if finding.File == nil || *finding.File != "app.py" {
+		t.Error("file metadata was not preserved")
+	}
+
+	if finding.Line == nil || *finding.Line != 15 {
+		t.Error("line metadata was not preserved")
+	}
+
+	if finding.Library == nil || *finding.Library != "cryptography" {
+		t.Error("library metadata was not preserved")
+	}
+
+	if finding.Host != "" || finding.Port != 0 {
+		t.Error("unexpected host or port for static finding")
+	}
+
+	if finding.RiskScore != nil {
+		t.Error("unexpected risk score")
+	}
+}
+
+func TestNormalizeDoesNotInventRemediation(t *testing.T) {
+	report := FindingReport{
+		Findings: []Finding{
+			{
+				Source:    "tls",
+				Host:      "example.com:443",
+				Algorithm: "AES",
+				Severity:  "unknown",
+				KeySize:   intPointer(256),
+			},
+		},
+	}
+
+	normalizeFindings(&report)
+
+	finding := report.Findings[0]
+
+	if finding.Service != "" {
+		t.Fatal("adapter must not guess the target service")
+	}
+
+	if finding.Issue != "" {
+		t.Fatal("adapter must not invent a vulnerability description")
+	}
+
+	if _, err := determineRemediation(finding); err == nil {
+		t.Fatal("expected ambiguous finding to have no remediation rule")
+	}
+}
+
+func TestNormalizePreservesRiskMetadata(t *testing.T) {
+	score := 75.5
+
+	report := FindingReport{
+		Findings: []Finding{
+			{
+				Source:    "static",
+				Severity:  "HIGH",
+				Evidence:  "Weak cryptographic configuration",
+				RiskScore: &score,
+			},
+		},
+	}
+
+	normalizeFindings(&report)
+
+	finding := report.Findings[0]
+
+	if finding.Severity != "high" {
+		t.Errorf("expected normalized severity high, got %s", finding.Severity)
+	}
+
+	if finding.Evidence != "Weak cryptographic configuration" {
+		t.Error("evidence was not preserved")
+	}
+
+	if finding.RiskScore == nil || *finding.RiskScore != 75.5 {
+		t.Error("risk score was not preserved")
+	}
+}
+
+func intPointer(value int) *int {
+	return &value
+}
+
+func stringPointer(value string) *string {
+	return &value
+}

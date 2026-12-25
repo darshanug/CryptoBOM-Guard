@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"testing"
 	"time"
 )
 
@@ -24,17 +26,55 @@ var goTemplate string
 var javaTemplate string
 
 type Finding struct {
-	ID        string `json:"id"`
-	Service   string `json:"service"`
-	Host      string `json:"host"`
-	Port      int    `json:"port"`
-	Issue     string `json:"issue"`
-	Severity  string `json:"severity"`
-	Algorithm string `json:"algorithm"`
+	ID        string   `json:"id"`
+	Source    string   `json:"source"`
+	File      *string  `json:"file"`
+	Host      string   `json:"host"`
+	Line      *int     `json:"line"`
+	Port      int      `json:"port"`
+	Issue     string   `json:"issue"`
+	Severity  string   `json:"severity"`
+	Algorithm string   `json:"algorithm"`
+	Library   *string  `json:"library"`
+	KeySize   *int     `json:"key_size"`
+	Service   string   `json:"service"`
+	Evidence  string   `json:"evidence"`
+	RiskScore *float64 `json:"risk_score"`
 }
 
 type FindingReport struct {
 	Findings []Finding `json:"findings"`
+}
+
+func normalizeFindings(report *FindingReport) {
+	for i := range report.Findings {
+		finding := &report.Findings[i]
+
+		finding.Source = strings.ToLower(strings.TrimSpace(finding.Source))
+		finding.Service = strings.ToLower(strings.TrimSpace(finding.Service))
+		finding.Issue = strings.TrimSpace(finding.Issue)
+		finding.Algorithm = strings.TrimSpace(finding.Algorithm)
+		finding.Severity = strings.ToLower(strings.TrimSpace(finding.Severity))
+		finding.Evidence = strings.TrimSpace(finding.Evidence)
+
+		// Preserve existing IDs. Do not invent vulnerability IDs
+		// for common findings.
+		if finding.ID == "" && finding.Source != "" {
+			finding.ID = fmt.Sprintf("COMMON-%03d", i+1)
+		}
+
+		// Extract the port from a TLS host such as example.com:443.
+		// This is metadata extraction, not service identification.
+		if finding.Port == 0 && finding.Source == "tls" && finding.Host != "" {
+			if host, port, err := strings.Cut(finding.Host, ":"); err && host != "" {
+				if parsedPort, parseErr := strconv.Atoi(port); parseErr == nil &&
+					parsedPort >= 1 && parsedPort <= 65535 {
+					finding.Host = host
+					finding.Port = parsedPort
+				}
+			}
+		}
+	}
 }
 
 type Remediation struct {
@@ -56,6 +96,22 @@ func getTemplate(service string) (string, error) {
 	default:
 		return "", fmt.Errorf("unsupported service: %s", service)
 	}
+}
+
+func validateRemediationMetadata(f Finding) error {
+	if f.Source == "" {
+		return nil
+	}
+
+	if strings.TrimSpace(f.Service) == "" {
+		return fmt.Errorf("common finding has no target service; cannot select a configuration template")
+	}
+
+	if strings.TrimSpace(f.Issue) == "" {
+		return fmt.Errorf("common finding has no actionable vulnerability description")
+	}
+
+	return nil
 }
 
 func validateFinding(f Finding) error {
@@ -265,6 +321,8 @@ func main() {
 		os.Exit(1)
 	}
 
+	normalizeFindings(&report)
+
 	if len(report.Findings) == 0 {
 		fmt.Println("No findings to remediate.")
 		return
@@ -276,6 +334,11 @@ func main() {
 	for _, finding := range report.Findings {
 		fmt.Printf("\nFinding: %s\n", finding.ID)
 
+		if err := validateRemediationMetadata(finding); err != nil {
+			fmt.Printf("SKIPPED: %v\n", err)
+			skipped++
+			continue
+		}
 		if err := validateFinding(finding); err != nil {
 			fmt.Printf("SKIPPED: %v\n", err)
 			skipped++
@@ -375,5 +438,30 @@ func main() {
 			fmt.Fprintf(os.Stderr, "Publishing failed: %v\n", err)
 			os.Exit(1)
 		}
+	}
+}
+
+func TestCommonFindingRequiresRemediationMetadata(t *testing.T) {
+	finding := Finding{
+		Source:    "tls",
+		Host:      "example.com",
+		Algorithm: "AES",
+		Severity:  "unknown",
+	}
+
+	if err := validateRemediationMetadata(finding); err == nil {
+		t.Fatal("expected missing service to be rejected")
+	}
+
+	finding.Service = "nginx"
+
+	if err := validateRemediationMetadata(finding); err == nil {
+		t.Fatal("expected missing issue to be rejected")
+	}
+
+	finding.Issue = "TLS 1.0 enabled"
+
+	if err := validateRemediationMetadata(finding); err != nil {
+		t.Fatalf("complete remediation metadata rejected: %v", err)
 	}
 }

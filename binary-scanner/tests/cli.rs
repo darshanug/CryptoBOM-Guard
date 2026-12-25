@@ -663,3 +663,261 @@ fn cli_skips_parent_traversal_entries_in_docker_layer_tar() {
         "unexpected file_path: {file_path}"
     );
 }
+
+fn gzip_compress(data: &[u8]) -> Vec<u8> {
+    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    encoder.write_all(data).unwrap();
+    encoder.finish().unwrap()
+}
+
+fn layer_digest(prefix: &str) -> String {
+    format!("{prefix}{}", "0".repeat(64 - prefix.len()))
+}
+
+fn build_oci_archive(layers: &[(&str, Option<&[u8]>)]) -> Vec<u8> {
+    let manifest_hex = "f".repeat(64);
+    let config_hex = "0".repeat(64);
+    let layers_json = layers
+        .iter()
+        .map(|(hex, blob)| {
+            let size = blob.map_or(0, |data| data.len());
+            format!(
+                r#"{{"mediaType":"application/vnd.oci.image.layer.v1.tar+gzip","digest":"sha256:{hex}","size":{size}}}"#
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    let manifest = format!(
+        r#"{{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","config":{{"mediaType":"application/vnd.oci.image.config.v1+json","digest":"sha256:{config_hex}","size":2}},"layers":[{layers_json}]}}"#
+    );
+    let index = format!(
+        r#"{{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[{{"mediaType":"application/vnd.oci.image.manifest.v1+json","digest":"sha256:{manifest_hex}","size":{}}}]}}"#,
+        manifest.len()
+    );
+    let mut entries: Vec<(String, Vec<u8>)> = vec![
+        ("index.json".to_string(), index.into_bytes()),
+        (
+            format!("blobs/sha256/{manifest_hex}"),
+            manifest.into_bytes(),
+        ),
+    ];
+    for (hex, blob) in layers {
+        if let Some(blob) = blob {
+            entries.push((format!("blobs/sha256/{hex}"), blob.to_vec()));
+        }
+    }
+    let refs: Vec<(&str, &[u8])> = entries
+        .iter()
+        .map(|(path, data)| (path.as_str(), data.as_slice()))
+        .collect();
+    build_tar(&refs)
+}
+
+#[test]
+fn cli_scans_oci_archive_with_gzip_layer() {
+    let dir = TempDir::new("oci-gzip");
+    write_db(dir.path());
+    let layer_hex = layer_digest("0123456789ab");
+    let payload = aes_payload_at(8);
+    let layer_tar = build_tar(&[("usr/lib/liba.so", payload.as_slice())]);
+    let gz = gzip_compress(&layer_tar);
+    let oci = build_oci_archive(&[(&layer_hex, Some(gz.as_slice()))]);
+    fs::write(dir.path().join("image.tar"), oci).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &["--input", "image.tar", "--signatures", "signatures.json"],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        output.stderr.is_empty(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["source_type"], "container_layer");
+    assert_eq!(findings[0]["layer_id"], "0123456789ab");
+    assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
+    assert_eq!(findings[0]["offset"], "0x8");
+    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
+    assert!(
+        file_path.ends_with("usr/lib/liba.so"),
+        "unexpected file_path: {file_path}"
+    );
+}
+
+#[test]
+fn cli_scans_oci_archive_with_uncompressed_layer() {
+    let dir = TempDir::new("oci-plain");
+    write_db(dir.path());
+    let layer_hex = layer_digest("abcdef012345");
+    let payload = aes_payload_at(8);
+    let layer_tar = build_tar(&[("usr/lib/liba.so", payload.as_slice())]);
+    let oci = build_oci_archive(&[(&layer_hex, Some(layer_tar.as_slice()))]);
+    fs::write(dir.path().join("image.tar"), oci).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &["--input", "image.tar", "--signatures", "signatures.json"],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        output.stderr.is_empty(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["source_type"], "container_layer");
+    assert_eq!(findings[0]["layer_id"], "abcdef012345");
+    assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
+    assert_eq!(findings[0]["offset"], "0x8");
+    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
+    assert!(
+        file_path.ends_with("usr/lib/liba.so"),
+        "unexpected file_path: {file_path}"
+    );
+}
+
+#[test]
+fn cli_skips_parent_traversal_entries_in_oci_gzip_layer() {
+    let dir = TempDir::new("oci-layer-escape");
+    write_db(dir.path());
+    let layer_hex = layer_digest("feedfacecafe");
+    let escape_name = format!("cbom-oci-escape-{}.bin", std::process::id());
+    let escape_path = std::env::temp_dir().join(&escape_name);
+    let _ = fs::remove_file(&escape_path);
+
+    let malicious_path = format!("../{escape_name}");
+    let malicious_payload = aes_payload_at(4);
+    let safe_payload = sha256_payload_at(8);
+    let layer_tar = build_tar(&[
+        (malicious_path.as_str(), malicious_payload.as_slice()),
+        ("safe/app.bin", safe_payload.as_slice()),
+    ]);
+    let gz = gzip_compress(&layer_tar);
+    let oci = build_oci_archive(&[(&layer_hex, Some(gz.as_slice()))]);
+    fs::write(dir.path().join("image.tar"), oci).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &["--input", "image.tar", "--signatures", "signatures.json"],
+    );
+    let escaped_exists = escape_path.exists();
+    let _ = fs::remove_file(&escape_path);
+
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        !escaped_exists,
+        "layer tar entry escaped the extraction directory: {}",
+        escape_path.display()
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("skipping unsafe layer entry"),
+        "stderr: {stderr}"
+    );
+
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["layer_id"], "feedfacecafe");
+    assert_eq!(findings[0]["matched_signature"], "TEST_SHA256_H0");
+    assert_eq!(findings[0]["offset"], "0x8");
+    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
+    assert!(
+        file_path.ends_with("safe/app.bin"),
+        "unexpected file_path: {file_path}"
+    );
+}
+
+#[test]
+fn cli_handles_corrupt_gzip_and_missing_blob_in_oci_archive() {
+    let dir = TempDir::new("oci-bad-layers");
+    write_db(dir.path());
+    let corrupt_hex = layer_digest("111111111111");
+    let missing_hex = layer_digest("222222222222");
+    let valid_hex = layer_digest("333333333333");
+    let corrupt_gzip = [0x1Fu8, 0x8B, 0x08, 0x00, 0xDE, 0xAD, 0xBE, 0xEF];
+    let payload = sha256_payload_at(4);
+    let valid_layer = build_tar(&[("opt/app.bin", payload.as_slice())]);
+    let oci = build_oci_archive(&[
+        (&corrupt_hex, Some(corrupt_gzip.as_slice())),
+        (&missing_hex, None),
+        (&valid_hex, Some(valid_layer.as_slice())),
+    ]);
+    fs::write(dir.path().join("image.tar"), oci).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &["--input", "image.tar", "--signatures", "signatures.json"],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("OCI layer 111111111111"),
+        "missing corrupt gzip warning; stderr: {stderr}"
+    );
+    assert!(
+        stderr.contains("OCI layer 222222222222"),
+        "missing missing-blob warning; stderr: {stderr}"
+    );
+
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["layer_id"], "333333333333");
+    assert_eq!(findings[0]["matched_signature"], "TEST_SHA256_H0");
+    assert_eq!(findings[0]["offset"], "0x4");
+    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
+    assert!(
+        file_path.ends_with("opt/app.bin"),
+        "unexpected file_path: {file_path}"
+    );
+}
+
+#[test]
+fn cli_warns_and_continues_on_bad_oci_index() {
+    let dir = TempDir::new("oci-bad-index");
+    write_db(dir.path());
+    let oci = build_tar(&[
+        ("index.json", b"{ not valid json"),
+        ("blobs/sha256/placeholder", b"not a blob"),
+    ]);
+    fs::write(dir.path().join("image.tar"), oci).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &["--input", "image.tar", "--signatures", "signatures.json"],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("OCI index"), "stderr: {stderr}");
+    assert!(parse_findings(&output).is_empty());
+}

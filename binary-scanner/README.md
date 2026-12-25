@@ -17,10 +17,11 @@ The commands and outputs in this guide were run from the `binary-scanner/` direc
   - Skips empty files and text files using a simple heuristic on the first 1024 bytes (more than 10% non-text bytes means binary-like).
 - **`docker save`-style tar images and plain tars**
   - Any input file whose name ends in `.tar` (case-insensitive) is extracted to a temporary workspace first.
-  - If the archive contains `layer.tar` files (classic Docker layer layout, e.g. `layer_a/layer.tar`), each layer is scanned separately and the finding's `layer_id` is taken from the layer's parent directory name.
-  - If no layer tars are found, the archive is treated as a plain tar: scanned files are reported with `source_type: "container_layer"` and `layer_id: "tar"`.
+  - **OCI layout (Docker 29):** If the extracted archive has `index.json` and `blobs/sha256/`, the scanner parses `index.json`, follows the manifest blob(s) to their layer digests in order, and scans each layer blob. Gzip-compressed layers are detected by their `1f 8b` magic bytes and decompressed with `flate2`; uncompressed tar layers are read directly. Each finding's `layer_id` is the first 12 hex characters of the layer digest.
+  - **Classic layer layout:** If the archive contains `layer.tar` files (e.g. `layer_a/layer.tar`), each layer is scanned separately and the finding's `layer_id` is taken from the layer's parent directory name.
+  - If neither an OCI layout nor layer tars are found, the archive is treated as a plain tar: scanned files are reported with `source_type: "container_layer"` and `layer_id: "tar"`.
   - Archive entries and link targets are validated before extraction; unsafe paths are skipped with a warning (see Section 7).
-  - Note: Docker 29 with the containerd image store writes an OCI layout (`blobs/sha256/...`) with gzip-compressed layers rather than `<layer-id>/layer.tar`. The scanner does not decompress or parse OCI layouts yet, so those archives fall back to plain-tar scanning. See Section 3 for an actual run and a classic-layout example.
+  - OCI layers are bounded to prevent decompression bombs: 1 GiB of decompressed data per layer, 100,000 entries per layer, and 500,000 entries total across the OCI archive. Exceeding a limit, a corrupt gzip layer, a missing blob, or a bad `index.json` prints a warning and skips the affected layer/archive while continuing with exit 0.
 - **JSON output**
   - Writes a pretty-printed JSON array of findings to stdout, or to a file with `--output`.
   - Emits `[]` when nothing matched and exits successfully.
@@ -152,20 +153,33 @@ Actual output:
 
 ### `docker save` tar
 
-The actual Docker command and scan on the OCI-layout archive produced by Docker 29.10.1 were:
+Docker 29.10.1 with the containerd image store writes an OCI layout (`index.json` and `blobs/sha256/...`) with gzip-compressed layer blobs. The scanner follows `index.json` to the manifest and then scans each layer blob, using the first 12 hex characters of the layer digest as `layer_id`. The actual Docker command and scan were:
 
 ```bash
 docker save -o /tmp/cbom-demo/image.tar cbom-demo:latest
-cargo run -- --input /tmp/cbom-demo/image.tar --signatures signatures.json
+./target/release/binary-signature-engine --input /tmp/cbom-demo/image.tar --signatures signatures.json
 ```
 
 Actual output (exit 0):
 
 ```json
-[]
+[
+  {
+    "source_type": "container_layer",
+    "file_path": "opt/demo/app.bin",
+    "layer_id": "4990a97b48e9",
+    "offset": "0x8",
+    "matched_signature": "AES_SBOX_63_7C_77_7B",
+    "algorithm": "AES",
+    "severity": "info",
+    "confidence": "high",
+    "evidence": "matched constant bytes 637c777bf26b6fc5",
+    "scanner": "binary-signature-engine"
+  }
+]
 ```
 
-The OCI layer blob is gzip-compressed under `blobs/sha256/...`, so the scanner's plain-tar fallback found no raw constant bytes. For the classic `<layer-id>/layer.tar` layout that the layer scanner handles, the archive can be built with this Python fixture:
+Classic `<layer-id>/layer.tar` archives are still supported. Such an archive can be built with this Python fixture:
 
 ```bash
 mkdir -p /tmp/cbom-demo/extra
@@ -249,7 +263,7 @@ The scanner always emits a JSON array. When there are matches, each element has 
 | --- | --- |
 | `source_type` | `"binary"` for single-file/directory scans, or `"container_layer"` for findings inside a tar archive or Docker layer. |
 | `file_path` | Path that was scanned. For files and directories this is the input path plus the relative path; inside an archive it is the relative path within the tar/layer (for example `usr/lib/liba.so`). |
-| `layer_id` | Present only for archive findings. For a `layer.tar`, it is the layer's parent directory name (for example `layer_a`); for a plain tar it is `"tar"`. Omitted for normal file/directory findings. |
+| `layer_id` | Present only for archive findings. For OCI layer blobs, it is the first 12 hex characters of the layer digest (for example `4990a97b48e9`); for a classic `layer.tar`, it is the layer's parent directory name (for example `layer_a`); for a plain tar it is `"tar"`. Omitted for normal file/directory findings. |
 | `offset` | First matching byte offset as a hex string such as `"0x8"`. Omitted for ELF symbol findings because they have no byte offset. |
 | `matched_signature` | The `id` of the matched entry from the signature database. |
 | `algorithm` | The `algorithm` value copied from the matched signature entry. |
@@ -345,7 +359,7 @@ All four fields (`id`, `algorithm`, `symbol`, `severity`) are required for symbo
 
 | Exit code | Meaning |
 | --- | --- |
-| `0` | Successful scan, including `[]` results, `--help`, and archives where unsafe entries were skipped with warnings. |
+| `0` | Successful scan, including `[]` results, `--help`, and archives where unsafe entries or corrupt/missing OCI layers were skipped with warnings. |
 | `1` | Runtime error: missing input, unreadable/missing/malformed signature database, output write failure, or archive extraction failure. Errors are printed to stderr and stdout is empty. |
 | `2` | CLI usage error from argument parsing, such as an unknown flag or missing required `--input`. |
 
@@ -384,6 +398,7 @@ error: the following required arguments were not provided:
     and returned one finding for `safe/app.bin` (exit 0).
   - NUL bytes in an entry path or link target are rejected by the path validator, so such entries are skipped with the same warning behavior.
 - **Symlinks and hardlinks are validated.** Symlink targets must also be relative-safe; links without targets, unreadable targets, or unsafe targets are skipped. Hardlinks must point to an already-extracted regular file inside the extraction root, otherwise they are skipped. Directory scans do not follow symlinks.
+- **OCI layers are bounded and fail safe.** OCI layer blobs are decompressed only after validating the layer digest (`sha256:` plus 64 hex characters) and are read into a temporary workspace using the same path and link validation as other archives. Decompression is capped at 1 GiB of decompressed bytes per layer, 100,000 entries per layer, and 500,000 entries across the OCI archive; exceeding a cap, hitting a corrupt gzip stream, a missing manifest/layer blob, or a malformed `index.json` prints a `[warn] OCI ...` message and skips the affected layer/archive without crashing (exit 0). Manifest JSON blobs and `index.json` are capped at 4 MiB, manifest nesting at 8 levels, and duplicate/cyclic digest references are ignored.
 - **Stripped and non-ELF files do not crash.** If ELF/object parsing fails, the scanner still runs the byte/constant scan and reports any constant matches (symbol scanning is simply skipped). A stripped ELF copy of the symbol demo produced `[]` and exit 0; a non-ELF binary such as `sample.bin` scanned normally.
 - **Text and empty files are skipped** by the binary heuristic before scanning. Malformed or empty hex patterns in the database are ignored without affecting valid signatures.
 - **Temporary workspaces** for tar extraction are created under the system temp directory and removed automatically on success or failure.
@@ -400,6 +415,6 @@ cargo clippy --all-targets --all-features -- -D warnings
 
 Observed results:
 
-- `cargo test`: **17 unit tests + 14 CLI tests = 31 passed**, 0 failed, exit 0.
+- `cargo test`: **20 unit tests + 19 CLI tests = 39 passed**, 0 failed, exit 0.
 - `cargo fmt --all -- --check`: exit 0.
 - `cargo clippy --all-targets --all-features -- -D warnings`: exit 0.

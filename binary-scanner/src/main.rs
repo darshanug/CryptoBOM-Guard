@@ -1,10 +1,12 @@
 use anyhow::{Context, Result};
 use clap::Parser;
+use flate2::read::GzDecoder;
 use goblin::Object;
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs::{self, File};
-use std::io::Read;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
 use tar::Archive;
 use walkdir::WalkDir;
@@ -72,6 +74,25 @@ struct Finding {
     confidence: String,
     evidence: String,
     scanner: String,
+}
+
+const MAX_OCI_JSON_BYTES: u64 = 4 * 1024 * 1024;
+const MAX_OCI_MANIFEST_DEPTH: usize = 8;
+const MAX_OCI_LAYER_DECOMPRESSED_BYTES: u64 = 1024 * 1024 * 1024;
+const MAX_OCI_LAYER_ENTRIES: usize = 100_000;
+const MAX_OCI_TOTAL_ENTRIES: usize = 500_000;
+
+#[derive(Debug, Deserialize)]
+struct OciDescriptor {
+    digest: String,
+}
+
+#[derive(Debug, Deserialize, Default)]
+struct OciDocument {
+    #[serde(default)]
+    manifests: Vec<OciDescriptor>,
+    #[serde(default)]
+    layers: Vec<OciDescriptor>,
 }
 
 fn load_db(path: &Path) -> Result<SignatureDb> {
@@ -321,6 +342,46 @@ fn hardlink_target_is_safe_file(canon_root: &Path, relative_target: &Path) -> bo
     }
 }
 
+struct SizeLimitedReader<R> {
+    inner: R,
+    limit: Option<u64>,
+    bytes_read: u64,
+    exceeded: bool,
+}
+
+impl<R: Read> Read for SizeLimitedReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let Some(limit) = self.limit else {
+            return self.inner.read(buf);
+        };
+        if self.exceeded {
+            return Err(size_limit_error(limit));
+        }
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        let remaining = limit.saturating_sub(self.bytes_read);
+        let max_read = remaining.saturating_add(1).min(buf.len() as u64) as usize;
+        let n = self.inner.read(&mut buf[..max_read])?;
+        if n == 0 {
+            return Ok(0);
+        }
+        self.bytes_read = self.bytes_read.saturating_add(n as u64);
+        if self.bytes_read > limit {
+            self.exceeded = true;
+            return Err(size_limit_error(limit));
+        }
+        Ok(n)
+    }
+}
+
+fn size_limit_error(limit: u64) -> std::io::Error {
+    std::io::Error::new(
+        std::io::ErrorKind::InvalidData,
+        format!("decompressed layer exceeds {} byte limit", limit),
+    )
+}
+
 /// Extracts entries from `reader` into `dest` after validating every entry
 /// path and every link target. Unsafe entries are skipped with a warning;
 /// malformed metadata is reported as an error.
@@ -329,10 +390,31 @@ fn extract_archive_entries<R: Read>(
     dest: &Path,
     unsafe_warning_prefix: &str,
 ) -> Result<()> {
+    extract_archive_entries_with_limits(reader, dest, unsafe_warning_prefix, None, None).map(|_| ())
+}
+
+fn extract_archive_entries_with_limits<R: Read>(
+    reader: R,
+    dest: &Path,
+    unsafe_warning_prefix: &str,
+    max_decompressed_bytes: Option<u64>,
+    max_entries: Option<usize>,
+) -> Result<usize> {
     let canon_root = fs::canonicalize(dest)
         .with_context(|| format!("canonicalizing extraction root {}", dest.display()))?;
+    let reader = SizeLimitedReader {
+        inner: reader,
+        limit: max_decompressed_bytes,
+        bytes_read: 0,
+        exceeded: false,
+    };
     let mut archive = Archive::new(reader);
+    let mut entry_count = 0usize;
     for entry in archive.entries().context("reading archive entries")? {
+        entry_count += 1;
+        if let Some(max) = max_entries.filter(|max| entry_count > *max) {
+            anyhow::bail!("entry limit {} exceeded", max);
+        }
         let mut entry = entry.context("reading archive entry")?;
         let path = match entry.path() {
             Ok(path) => path.into_owned(),
@@ -431,7 +513,7 @@ fn extract_archive_entries<R: Read>(
             ),
         }
     }
-    Ok(())
+    Ok(entry_count)
 }
 
 fn with_extraction_workspace_in<T>(
@@ -468,6 +550,14 @@ fn scan_tar_layers_in(
     // First pass: extract the outer archive with strict entry/link validation.
     let outer = File::open(tar_path).with_context(|| format!("open tar {}", tar_path.display()))?;
     extract_archive_entries(outer, temp_dir, "skipping unsafe tar entry: ")?;
+
+    // Docker 29-style OCI image layout: index.json + blobs/sha256/.
+    let index_path = temp_dir.join("index.json");
+    let blobs_dir = temp_dir.join("blobs").join("sha256");
+    if index_path.is_file() && blobs_dir.is_dir() {
+        scan_oci_layout(temp_dir, &index_path, &blobs_dir, db, out);
+        return Ok(());
+    }
 
     // Find layer tar files
     let mut layer_tars: Vec<PathBuf> = Vec::new();
@@ -542,6 +632,271 @@ fn scan_tar_layers_in(
     }
 
     Ok(())
+}
+
+fn sha256_digest_hex(digest: &str) -> Option<&str> {
+    let hex = digest.strip_prefix("sha256:")?;
+    if hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        Some(hex)
+    } else {
+        None
+    }
+}
+
+enum OciLayerReader {
+    Plain(File),
+    Gzip(GzDecoder<File>),
+}
+
+impl Read for OciLayerReader {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        match self {
+            OciLayerReader::Plain(file) => file.read(buf),
+            OciLayerReader::Gzip(decoder) => decoder.read(buf),
+        }
+    }
+}
+
+fn scan_oci_layout(
+    temp_dir: &Path,
+    index_path: &Path,
+    blobs_dir: &Path,
+    db: &SignatureDb,
+    out: &mut Vec<Finding>,
+) {
+    let raw = match fs::read(index_path) {
+        Ok(raw) => raw,
+        Err(err) => {
+            eprintln!("[warn] OCI index {}: {}", index_path.display(), err);
+            return;
+        }
+    };
+    if raw.len() as u64 > MAX_OCI_JSON_BYTES {
+        eprintln!(
+            "[warn] OCI index {}: size exceeds {} byte limit; skipping",
+            index_path.display(),
+            MAX_OCI_JSON_BYTES
+        );
+        return;
+    }
+    let index: OciDocument = match serde_json::from_slice(&raw) {
+        Ok(index) => index,
+        Err(err) => {
+            eprintln!("[warn] OCI index {}: {}", index_path.display(), err);
+            return;
+        }
+    };
+    if index.manifests.is_empty() {
+        eprintln!(
+            "[warn] OCI index {}: no manifests found",
+            index_path.display()
+        );
+        return;
+    }
+
+    let mut visited = HashSet::new();
+    let mut total_entries = 0usize;
+    follow_oci_descriptors(
+        &index.manifests,
+        0,
+        blobs_dir,
+        temp_dir,
+        db,
+        out,
+        &mut visited,
+        &mut total_entries,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn follow_oci_descriptors(
+    descriptors: &[OciDescriptor],
+    depth: usize,
+    blobs_dir: &Path,
+    temp_dir: &Path,
+    db: &SignatureDb,
+    out: &mut Vec<Finding>,
+    visited: &mut HashSet<String>,
+    total_entries: &mut usize,
+) {
+    if depth > MAX_OCI_MANIFEST_DEPTH {
+        eprintln!(
+            "[warn] OCI manifest nesting exceeds {} levels; skipping",
+            MAX_OCI_MANIFEST_DEPTH
+        );
+        return;
+    }
+    for descriptor in descriptors {
+        let Some(hex) = sha256_digest_hex(&descriptor.digest) else {
+            eprintln!(
+                "[warn] OCI descriptor has unsupported digest: {}",
+                descriptor.digest
+            );
+            continue;
+        };
+        if !visited.insert(hex.to_string()) {
+            continue;
+        }
+        let blob_path = blobs_dir.join(hex);
+        let metadata = match fs::metadata(&blob_path) {
+            Ok(metadata) => metadata,
+            Err(err) => {
+                eprintln!("[warn] OCI manifest sha256:{}: {}", hex, err);
+                continue;
+            }
+        };
+        if !metadata.is_file() {
+            eprintln!(
+                "[warn] OCI manifest sha256:{}: blob is not a regular file",
+                hex
+            );
+            continue;
+        }
+        if metadata.len() > MAX_OCI_JSON_BYTES {
+            eprintln!(
+                "[warn] OCI manifest sha256:{}: size exceeds {} byte limit; skipping",
+                hex, MAX_OCI_JSON_BYTES
+            );
+            continue;
+        }
+        let raw = match fs::read(&blob_path) {
+            Ok(raw) => raw,
+            Err(err) => {
+                eprintln!("[warn] OCI manifest sha256:{}: {}", hex, err);
+                continue;
+            }
+        };
+        let document: OciDocument = match serde_json::from_slice(&raw) {
+            Ok(document) => document,
+            Err(err) => {
+                eprintln!("[warn] OCI manifest sha256:{}: {}", hex, err);
+                continue;
+            }
+        };
+
+        if !document.manifests.is_empty() {
+            follow_oci_descriptors(
+                &document.manifests,
+                depth + 1,
+                blobs_dir,
+                temp_dir,
+                db,
+                out,
+                visited,
+                total_entries,
+            );
+        }
+        for layer in &document.layers {
+            let Some(layer_hex) = sha256_digest_hex(&layer.digest) else {
+                eprintln!("[warn] OCI layer has unsupported digest: {}", layer.digest);
+                continue;
+            };
+            if !visited.insert(layer_hex.to_string()) {
+                continue;
+            }
+            scan_oci_layer_blob(layer_hex, blobs_dir, temp_dir, db, out, total_entries);
+        }
+    }
+}
+
+fn scan_oci_layer_blob(
+    digest_hex: &str,
+    blobs_dir: &Path,
+    temp_dir: &Path,
+    db: &SignatureDb,
+    out: &mut Vec<Finding>,
+    total_entries: &mut usize,
+) {
+    let layer_id = digest_hex.get(..12).unwrap_or(digest_hex);
+    if *total_entries >= MAX_OCI_TOTAL_ENTRIES {
+        eprintln!(
+            "[warn] OCI layer {}: total entry limit {} reached; skipping layer",
+            layer_id, MAX_OCI_TOTAL_ENTRIES
+        );
+        return;
+    }
+
+    let blob_path = blobs_dir.join(digest_hex);
+    let metadata = match fs::metadata(&blob_path) {
+        Ok(metadata) => metadata,
+        Err(err) => {
+            eprintln!("[warn] OCI layer {}: {}", layer_id, err);
+            return;
+        }
+    };
+    if !metadata.is_file() {
+        eprintln!("[warn] OCI layer {}: blob is not a regular file", layer_id);
+        return;
+    }
+    let mut file = match File::open(&blob_path) {
+        Ok(file) => file,
+        Err(err) => {
+            eprintln!("[warn] OCI layer {}: {}", layer_id, err);
+            return;
+        }
+    };
+    let mut magic = [0u8; 2];
+    let magic_len = match file.read(&mut magic) {
+        Ok(n) => n,
+        Err(err) => {
+            eprintln!("[warn] OCI layer {}: {}", layer_id, err);
+            return;
+        }
+    };
+    if let Err(err) = file.seek(SeekFrom::Start(0)) {
+        eprintln!("[warn] OCI layer {}: {}", layer_id, err);
+        return;
+    }
+    let reader = if magic_len == 2 && magic == [0x1F, 0x8B] {
+        OciLayerReader::Gzip(GzDecoder::new(file))
+    } else {
+        OciLayerReader::Plain(file)
+    };
+
+    let layer_workspace = match tempfile::Builder::new()
+        .prefix("oci-layer-")
+        .tempdir_in(temp_dir)
+    {
+        Ok(workspace) => workspace,
+        Err(err) => {
+            eprintln!("[warn] OCI layer {}: {}", layer_id, err);
+            return;
+        }
+    };
+    let layer_dir = layer_workspace.path();
+    let unsafe_warning_prefix = format!("skipping unsafe layer entry {}: ", layer_id);
+    let remaining_entries = MAX_OCI_TOTAL_ENTRIES - *total_entries;
+    let max_entries = MAX_OCI_LAYER_ENTRIES.min(remaining_entries);
+    match extract_archive_entries_with_limits(
+        reader,
+        layer_dir,
+        &unsafe_warning_prefix,
+        Some(MAX_OCI_LAYER_DECOMPRESSED_BYTES),
+        Some(max_entries),
+    ) {
+        Ok(entries) => *total_entries += entries,
+        Err(err) => {
+            eprintln!("[warn] OCI layer {}: {:#}", layer_id, err);
+            return;
+        }
+    }
+
+    for entry in walk_regular_files(layer_dir) {
+        let bytes = match read_file_bytes(entry.path()) {
+            Ok(bytes) => bytes,
+            Err(_) => continue,
+        };
+        if !is_probably_binary(&bytes) {
+            continue;
+        }
+        let rel = entry
+            .path()
+            .strip_prefix(layer_dir)
+            .unwrap_or(entry.path())
+            .display()
+            .to_string();
+        scan_binary_bytes(&bytes, &rel, Some(layer_id), db, out);
+    }
 }
 
 fn main() -> Result<()> {
@@ -1102,5 +1457,64 @@ mod tests {
             &mut out,
         );
         assert!(out.is_empty());
+    }
+
+    #[test]
+    fn sha256_digest_hex_accepts_only_sha256_hex_digests() {
+        let hex = "0123456789abcdef".repeat(4);
+        let digest = format!("sha256:{hex}");
+        assert_eq!(sha256_digest_hex(&digest), Some(hex.as_str()));
+        assert_eq!(sha256_digest_hex(&format!("sha512:{hex}")), None);
+        assert_eq!(sha256_digest_hex("sha256:abc"), None);
+        assert_eq!(
+            sha256_digest_hex(&format!("sha256:{}", "g".repeat(64))),
+            None
+        );
+    }
+
+    #[test]
+    fn size_limited_reader_rejects_oversized_input() {
+        let mut reader = SizeLimitedReader {
+            inner: std::io::Cursor::new(vec![0u8; 32]),
+            limit: Some(16),
+            bytes_read: 0,
+            exceeded: false,
+        };
+        let mut out = Vec::new();
+        let err = reader.read_to_end(&mut out).unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("decompressed layer exceeds 16 byte limit"),
+            "unexpected error: {err}"
+        );
+    }
+
+    #[test]
+    fn extract_archive_entries_enforces_entry_limit() {
+        let dir = TempDir::new("entry-limit");
+        let mut builder = tar::Builder::new(Vec::new());
+        for name in ["a.bin", "b.bin"] {
+            let data = b"x";
+            let mut header = tar::Header::new_gnu();
+            header.set_entry_type(tar::EntryType::Regular);
+            header.set_size(data.len() as u64);
+            header.set_mode(0o644);
+            header.set_cksum();
+            builder.append_data(&mut header, name, &data[..]).unwrap();
+        }
+        let tar_bytes = builder.into_inner().unwrap();
+        let dir_path = dir.path().to_path_buf();
+        let err = extract_archive_entries_with_limits(
+            std::io::Cursor::new(tar_bytes),
+            &dir_path,
+            "test: ",
+            None,
+            Some(1),
+        )
+        .unwrap_err();
+        assert!(
+            format!("{err:#}").contains("entry limit 1 exceeded"),
+            "unexpected error: {err:#}"
+        );
     }
 }

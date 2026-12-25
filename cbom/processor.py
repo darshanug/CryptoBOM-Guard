@@ -1,3 +1,4 @@
+
 import json
 
 
@@ -22,6 +23,7 @@ def classify_algorithm(algorithm):
     name = algorithm.strip().upper()
 
     categories = {
+        # Asymmetric algorithms
         "RSA": "asymmetric",
         "ECC": "asymmetric",
         "ECDSA": "asymmetric",
@@ -29,12 +31,20 @@ def classify_algorithm(algorithm):
         "DSA": "asymmetric",
         "DH": "asymmetric",
 
+        # Symmetric algorithms
         "AES": "symmetric",
         "DES": "symmetric",
         "3DES": "symmetric",
         "RC4": "symmetric",
         "CHACHA20": "symmetric",
 
+        # Symmetric algorithm configurations
+        "AES-ECB": "symmetric",
+        "AES-CBC": "symmetric",
+        "AES-GCM": "symmetric",
+        "AES-CTR": "symmetric",
+
+        # Hash algorithms
         "MD5": "hash",
         "SHA1": "hash",
         "SHA-1": "hash",
@@ -43,9 +53,23 @@ def classify_algorithm(algorithm):
         "SHA512": "hash",
         "SHA-512": "hash",
 
+        # Post-quantum algorithms
         "ML-KEM": "post-quantum",
         "ML-DSA": "post-quantum",
-        "SLH-DSA": "post-quantum"
+        "SLH-DSA": "post-quantum",
+
+        # Protocol findings
+        "TLS<1.2 / SSLV3": "protocol",
+        "TLS 1.0": "protocol",
+        "TLS 1.1": "protocol",
+        "TLS 1.2": "protocol",
+        "TLS 1.3": "protocol",
+
+        # Informational findings
+        "(LIBRARY IMPORT)": "informational",
+
+        # Configuration findings
+        "ASYMMETRIC KEY SIZE": "configuration"
     }
 
     return categories.get(name, "unknown")

@@ -138,6 +138,94 @@ class ValidateCbomTests(unittest.TestCase):
         self.assertIn("usage", result.stderr.lower())
         self.assertEqual(result.stdout, "")
 
+    def test_valid_1_6_cbom_prints_ok_and_exits_zero(self) -> None:
+        payload = json.loads(json.dumps(VALID_CBOM))
+        payload["specVersion"] = "1.6"
+        # algorithmFamily is a 1.7 field and is rejected by the 1.6 schema.
+        del payload["components"][0]["cryptoProperties"]["algorithmProperties"]["algorithmFamily"]
+        path = self.write_json("valid_cbom_1_6.json", payload)
+
+        result = run_validator(str(path))
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "OK")
+        self.assertEqual(result.stderr, "")
+
+    def test_invalid_1_6_cbom_prints_errors_with_paths_and_exits_one(self) -> None:
+        payload = {**INVALID_CBOM, "specVersion": "1.6"}
+        path = self.write_json("invalid_cbom_1_6.json", payload)
+
+        result = run_validator(str(path))
+
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("INVALID: 2 schema error(s)", result.stdout)
+        self.assertIn("$.components[0].cryptoProperties.assetType", result.stdout)
+        self.assertIn(
+            "$.components[0].cryptoProperties.algorithmProperties.primitive",
+            result.stdout,
+        )
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_valid_1_7_cbom_still_prints_ok_and_exits_zero(self) -> None:
+        payload = {**VALID_CBOM, "specVersion": "1.7"}
+        path = self.write_json("valid_cbom_1_7.json", payload)
+
+        result = run_validator(str(path))
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "OK")
+        self.assertEqual(result.stderr, "")
+
+    def test_unknown_spec_version_exits_two_and_lists_supported_versions(self) -> None:
+        payload = {**VALID_CBOM, "specVersion": "9.9"}
+        path = self.write_json("unknown_version_cbom.json", payload)
+
+        result = run_validator(str(path))
+
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("unsupported specVersion", result.stderr)
+        self.assertIn("9.9", result.stderr)
+        self.assertIn("1.6", result.stderr)
+        self.assertIn("1.7", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_missing_spec_version_exits_two_and_lists_supported_versions(self) -> None:
+        payload = {key: value for key, value in VALID_CBOM.items() if key != "specVersion"}
+        path = self.write_json("missing_version_cbom.json", payload)
+
+        result = run_validator(str(path))
+
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("missing specVersion", result.stderr)
+        self.assertIn("1.6", result.stderr)
+        self.assertIn("1.7", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_spec_version_flag_override_validates_unknown_version_against_1_7(self) -> None:
+        payload = {**VALID_CBOM, "specVersion": "9.9"}
+        path = self.write_json("override_cbom.json", payload)
+
+        result = run_validator("--spec-version", "1.7", str(path))
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "OK")
+        self.assertEqual(result.stderr, "")
+
+    def test_spec_version_flag_rejects_unsupported_override(self) -> None:
+        path = self.write_json("valid_cbom_override_invalid.json", VALID_CBOM)
+
+        result = run_validator("--spec-version", "1.5", str(path))
+
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("unsupported --spec-version", result.stderr)
+        self.assertIn("1.5", result.stderr)
+        self.assertIn("1.6", result.stderr)
+        self.assertIn("1.7", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

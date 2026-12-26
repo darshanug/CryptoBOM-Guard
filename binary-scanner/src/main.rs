@@ -8,8 +8,11 @@ use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
+use std::sync::OnceLock;
 use tar::Archive;
 use walkdir::WalkDir;
+
+const DEFAULT_MAX_FILE_SIZE: u64 = 512 * 1024 * 1024;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -28,6 +31,10 @@ struct Args {
     /// Output JSON file (defaults to stdout when omitted)
     #[arg(short, long)]
     output: Option<PathBuf>,
+
+    /// Maximum file size in bytes to scan (0 = no limit)
+    #[arg(long, default_value_t = DEFAULT_MAX_FILE_SIZE, value_name = "BYTES")]
+    max_file_size: u64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -35,6 +42,32 @@ struct SignatureDb {
     signatures: Vec<ByteSignature>,
     #[serde(default)]
     symbols: Vec<SymbolSignature>,
+    #[serde(skip)]
+    compiled: OnceLock<Vec<CompiledSignature>>,
+}
+
+#[derive(Debug)]
+struct CompiledSignature {
+    index: usize,
+    pattern: Vec<u8>,
+}
+
+impl SignatureDb {
+    fn compiled_signatures(&self) -> &[CompiledSignature] {
+        self.compiled.get_or_init(|| {
+            self.signatures
+                .iter()
+                .enumerate()
+                .filter_map(|(index, sig)| {
+                    let pattern = hex::decode(&sig.pattern_hex).ok()?;
+                    if pattern.is_empty() {
+                        return None;
+                    }
+                    Some(CompiledSignature { index, pattern })
+                })
+                .collect()
+        })
+    }
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -122,16 +155,11 @@ fn scan_bytes_for_signatures(
     db: &SignatureDb,
     out: &mut Vec<Finding>,
 ) {
-    for sig in &db.signatures {
-        let pattern = match hex::decode(&sig.pattern_hex) {
-            Ok(p) => p,
-            Err(_) => continue,
-        };
-        if pattern.is_empty() {
-            continue;
-        }
+    for compiled in db.compiled_signatures() {
+        let sig = &db.signatures[compiled.index];
+        let pattern = compiled.pattern.as_slice();
         for (idx, window) in bytes.windows(pattern.len()).enumerate() {
-            if window == pattern.as_slice() {
+            if window == pattern {
                 out.push(Finding {
                     source_type: if layer_id.is_some() {
                         "container_layer".to_string()
@@ -254,13 +282,46 @@ fn is_probably_binary(bytes: &[u8]) -> bool {
     non_text > sample.len() / 10
 }
 
-fn scan_regular_file(path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) {
-    let bytes = match read_file_bytes(path) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("[warn] skipping {}: {}", path.display(), e);
-            return;
+fn read_file_for_scan(path: &Path, max_file_size: u64) -> Option<Vec<u8>> {
+    match fs::metadata(path) {
+        Ok(metadata) => {
+            if max_file_size > 0 && metadata.len() > max_file_size {
+                eprintln!(
+                    "[warn] skipping {}: file size {} exceeds --max-file-size limit of {} bytes",
+                    path.display(),
+                    metadata.len(),
+                    max_file_size
+                );
+                return None;
+            }
         }
+        Err(err) => {
+            eprintln!("[warn] skipping {}: {}", path.display(), err);
+            return None;
+        }
+    }
+    match read_file_bytes(path) {
+        Ok(bytes) => Some(bytes),
+        Err(err) => {
+            eprintln!("[warn] skipping {}: {}", path.display(), err);
+            None
+        }
+    }
+}
+
+#[cfg(test)]
+fn scan_regular_file(path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) {
+    scan_regular_file_with_limit(path, db, out, DEFAULT_MAX_FILE_SIZE);
+}
+
+fn scan_regular_file_with_limit(
+    path: &Path,
+    db: &SignatureDb,
+    out: &mut Vec<Finding>,
+    max_file_size: u64,
+) {
+    let Some(bytes) = read_file_for_scan(path, max_file_size) else {
+        return;
     };
     if !is_probably_binary(&bytes) {
         return;
@@ -271,16 +332,24 @@ fn scan_regular_file(path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) {
 fn walk_regular_files(root: &Path) -> impl Iterator<Item = walkdir::DirEntry> {
     // Symlinks are never followed: archive extraction rejects escaping link
     // targets, and directory scans must not traverse links outside the root.
+    let fallback_path = root.to_path_buf();
     WalkDir::new(root)
         .follow_links(false)
         .into_iter()
-        .filter_map(|entry| entry.ok())
+        .filter_map(move |entry| match entry {
+            Ok(entry) => Some(entry),
+            Err(err) => {
+                let path = err.path().unwrap_or(fallback_path.as_path());
+                eprintln!("[warn] skipping {}: {}", path.display(), err);
+                None
+            }
+        })
         .filter(|entry| entry.file_type().is_file())
 }
 
-fn scan_dir(path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) {
+fn scan_dir(path: &Path, db: &SignatureDb, out: &mut Vec<Finding>, max_file_size: u64) {
     for entry in walk_regular_files(path) {
-        scan_regular_file(entry.path(), db, out);
+        scan_regular_file_with_limit(entry.path(), db, out, max_file_size);
     }
 }
 
@@ -536,9 +605,16 @@ fn with_extraction_workspace<T>(scan: impl FnOnce(&Path) -> Result<T>) -> Result
     with_extraction_workspace_in(&std::env::temp_dir(), scan)
 }
 
-fn scan_tar_layers(tar_path: &Path, db: &SignatureDb, out: &mut Vec<Finding>) -> Result<()> {
+fn scan_tar_layers(
+    tar_path: &Path,
+    db: &SignatureDb,
+    out: &mut Vec<Finding>,
+    max_file_size: u64,
+) -> Result<()> {
     // The workspace is removed automatically on both success and failure.
-    with_extraction_workspace(|temp_dir| scan_tar_layers_in(tar_path, temp_dir, db, out))
+    with_extraction_workspace(|temp_dir| {
+        scan_tar_layers_in(tar_path, temp_dir, db, out, max_file_size)
+    })
 }
 
 fn scan_tar_layers_in(
@@ -546,6 +622,7 @@ fn scan_tar_layers_in(
     temp_dir: &Path,
     db: &SignatureDb,
     out: &mut Vec<Finding>,
+    max_file_size: u64,
 ) -> Result<()> {
     // First pass: extract the outer archive with strict entry/link validation.
     let outer = File::open(tar_path).with_context(|| format!("open tar {}", tar_path.display()))?;
@@ -555,7 +632,7 @@ fn scan_tar_layers_in(
     let index_path = temp_dir.join("index.json");
     let blobs_dir = temp_dir.join("blobs").join("sha256");
     if index_path.is_file() && blobs_dir.is_dir() {
-        scan_oci_layout(temp_dir, &index_path, &blobs_dir, db, out);
+        scan_oci_layout(temp_dir, &index_path, &blobs_dir, db, out, max_file_size);
         return Ok(());
     }
 
@@ -573,9 +650,8 @@ fn scan_tar_layers_in(
     // If no layer tars found, maybe the input tar itself is a plain tar of files - scan it directly.
     if layer_tars.is_empty() {
         for entry in walk_regular_files(temp_dir) {
-            let bytes = match read_file_bytes(entry.path()) {
-                Ok(b) => b,
-                Err(_) => continue,
+            let Some(bytes) = read_file_for_scan(entry.path(), max_file_size) else {
+                continue;
             };
             if !is_probably_binary(&bytes) {
                 continue;
@@ -614,9 +690,8 @@ fn scan_tar_layers_in(
         extract_archive_entries(lf, layer_dir, &unsafe_warning_prefix)
             .with_context(|| format!("extracting layer {}", layer_id))?;
         for entry in walk_regular_files(layer_dir) {
-            let bytes = match read_file_bytes(entry.path()) {
-                Ok(b) => b,
-                Err(_) => continue,
+            let Some(bytes) = read_file_for_scan(entry.path(), max_file_size) else {
+                continue;
             };
             if !is_probably_binary(&bytes) {
                 continue;
@@ -663,6 +738,7 @@ fn scan_oci_layout(
     blobs_dir: &Path,
     db: &SignatureDb,
     out: &mut Vec<Finding>,
+    max_file_size: u64,
 ) {
     let raw = match fs::read(index_path) {
         Ok(raw) => raw,
@@ -705,6 +781,7 @@ fn scan_oci_layout(
         out,
         &mut visited,
         &mut total_entries,
+        max_file_size,
     );
 }
 
@@ -718,6 +795,7 @@ fn follow_oci_descriptors(
     out: &mut Vec<Finding>,
     visited: &mut HashSet<String>,
     total_entries: &mut usize,
+    max_file_size: u64,
 ) {
     if depth > MAX_OCI_MANIFEST_DEPTH {
         eprintln!(
@@ -784,6 +862,7 @@ fn follow_oci_descriptors(
                 out,
                 visited,
                 total_entries,
+                max_file_size,
             );
         }
         for layer in &document.layers {
@@ -794,7 +873,15 @@ fn follow_oci_descriptors(
             if !visited.insert(layer_hex.to_string()) {
                 continue;
             }
-            scan_oci_layer_blob(layer_hex, blobs_dir, temp_dir, db, out, total_entries);
+            scan_oci_layer_blob(
+                layer_hex,
+                blobs_dir,
+                temp_dir,
+                db,
+                out,
+                total_entries,
+                max_file_size,
+            );
         }
     }
 }
@@ -806,6 +893,7 @@ fn scan_oci_layer_blob(
     db: &SignatureDb,
     out: &mut Vec<Finding>,
     total_entries: &mut usize,
+    max_file_size: u64,
 ) {
     let layer_id = digest_hex.get(..12).unwrap_or(digest_hex);
     if *total_entries >= MAX_OCI_TOTAL_ENTRIES {
@@ -882,9 +970,8 @@ fn scan_oci_layer_blob(
     }
 
     for entry in walk_regular_files(layer_dir) {
-        let bytes = match read_file_bytes(entry.path()) {
-            Ok(bytes) => bytes,
-            Err(_) => continue,
+        let Some(bytes) = read_file_for_scan(entry.path(), max_file_size) else {
+            continue;
         };
         if !is_probably_binary(&bytes) {
             continue;
@@ -916,12 +1003,12 @@ fn main() -> Result<()> {
             .to_string_lossy()
             .to_lowercase();
         if name.ends_with(".tar") {
-            scan_tar_layers(input, &db, &mut findings)?;
+            scan_tar_layers(input, &db, &mut findings, args.max_file_size)?;
         } else {
-            scan_regular_file(input, &db, &mut findings);
+            scan_regular_file_with_limit(input, &db, &mut findings, args.max_file_size);
         }
     } else if input.is_dir() {
-        scan_dir(input, &db, &mut findings);
+        scan_dir(input, &db, &mut findings, args.max_file_size);
     }
 
     let json = serde_json::to_string_pretty(&findings)?;

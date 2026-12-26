@@ -22,6 +22,9 @@ The commands and outputs in this guide were run from the `binary-scanner/` direc
   - If neither an OCI layout nor layer tars are found, the archive is treated as a plain tar: scanned files are reported with `source_type: "container_layer"` and `layer_id: "tar"`.
   - Archive entries and link targets are validated before extraction; unsafe paths are skipped with a warning (see Section 7).
   - OCI layers are bounded to prevent decompression bombs: 1 GiB of decompressed data per layer, 100,000 entries per layer, and 500,000 entries total across the OCI archive. Exceeding a limit, a corrupt gzip layer, a missing blob, or a bad `index.json` prints a warning and skips the affected layer/archive while continuing with exit 0.
+- **File size limit and warnings**
+  - Files larger than 512 MiB are skipped before being read, with a warning; use `--max-file-size <BYTES>` to change the limit (`0` disables it).
+  - Unreadable files and directory-walk errors print `[warn] skipping <path>: <error>` and scanning continues.
 - **JSON output**
   - Writes a pretty-printed JSON array of findings to stdout, or to a file with `--output`.
   - Emits `[]` when nothing matched and exits successfully.
@@ -73,6 +76,7 @@ Options:
   -i, --input <INPUT>            File, directory, or .tar (docker save output) to scan
   -s, --signatures <SIGNATURES>  Signature database JSON [default: signatures.json]
   -o, --output <OUTPUT>          Output JSON file (defaults to stdout when omitted)
+      --max-file-size <BYTES>    Maximum file size in bytes to scan (0 = no limit) [default: 536870912]
   -h, --help                     Print help
 ```
 
@@ -81,6 +85,7 @@ Options:
 | `-i, --input <INPUT>` | Required. File, directory, or `.tar` (docker save-style archive) to scan. |
 | `-s, --signatures <SIGNATURES>` | Path to the signature database JSON. Defaults to `signatures.json`. |
 | `-o, --output <OUTPUT>` | Write pretty-printed JSON findings to this file instead of stdout; status is printed to stderr. |
+| `--max-file-size <BYTES>` | Maximum size of a file to scan in bytes. Defaults to `536870912` (512 MiB); files above the limit are skipped with a warning and never read. `0` disables the limit. |
 | `-h, --help` | Print help and exit with code 0. |
 
 ## 3. Example
@@ -415,6 +420,16 @@ cargo clippy --all-targets --all-features -- -D warnings
 
 Observed results:
 
-- `cargo test`: **20 unit tests + 19 CLI tests = 39 passed**, 0 failed, exit 0.
+- `cargo test`: **20 unit tests + 29 CLI tests = 49 passed**, 0 failed, exit 0.
 - `cargo fmt --all -- --check`: exit 0.
 - `cargo clippy --all-targets --all-features -- -D warnings`: exit 0.
+
+## 9. Limits and performance
+
+- **File size:** default limit is **512 MiB** (`536870912` bytes) per file, configurable with `--max-file-size <BYTES>`; `0` means no limit. Oversized files are skipped using metadata before opening and print `[warn] skipping <path>: file size <n> exceeds --max-file-size limit of <limit> bytes`. Files under the limit are still read fully into memory, so worst-case memory use for one file is the configured limit (about 512 MiB by default).
+- **File count and traversal:** directory and archive entries are scanned sequentially; symlinks are not followed. There is no entry cap for plain directory scans, while OCI layers remain capped at 100,000 entries per layer and 500,000 total. Unreadable files or directories print `[warn] skipping <path>: <error>` and scanning continues.
+- **Signature matching:** hex patterns are decoded once per run instead of once per file. Matching still uses a linear per-signature `windows` search over the file bytes, with one finding per signature per file.
+- **Measured 64 MiB scan:** on this WSL/Linux setup, a 64 MiB file with the AES S-box at `0x3FFF000` was scanned with the bundled `signatures.json` (offset reported as `"0x3FFF000"`, exit 0):
+  - `cargo run --release`: **4.16 s and 5.17 s** wall time on two warm runs (Cargo freshness check/startup accounted for about 3.2–4.0 s of that).
+  - `target/release/binary-signature-engine` directly: **0.89 s and 0.91 s** wall time (first run 1.04 s).
+- **Measured test suite:** the new CLI tests include the 64 MiB scan and a directory with 2,000 small files; all 29 CLI tests completed in **5.57 s** during `cargo test` (debug profile).

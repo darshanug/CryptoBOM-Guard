@@ -935,3 +935,539 @@ fn cli_warns_and_continues_on_bad_oci_index() {
     assert!(stderr.contains("OCI index"), "stderr: {stderr}");
     assert!(parse_findings(&output).is_empty());
 }
+
+fn run_scanner_with_timeout(dir: &Path, args: &[&str], timeout: std::time::Duration) -> Output {
+    let exe = std::env::var("CARGO_BIN_EXE_binary-signature-engine")
+        .unwrap_or_else(|_| "binary-signature-engine".to_string());
+    let mut child = Command::new(exe)
+        .current_dir(dir)
+        .args(args)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("failed to spawn binary-signature-engine");
+    let start = std::time::Instant::now();
+    loop {
+        match child
+            .try_wait()
+            .expect("failed to poll binary-signature-engine")
+        {
+            Some(_) => {
+                return child
+                    .wait_with_output()
+                    .expect("failed to collect binary-signature-engine output")
+            }
+            None if start.elapsed() >= timeout => {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("binary-signature-engine did not finish within {timeout:?}");
+            }
+            None => std::thread::sleep(std::time::Duration::from_millis(10)),
+        }
+    }
+}
+
+fn build_stripped_elf64(payload: &[u8]) -> Vec<u8> {
+    let mut elf = vec![0u8; 64];
+    elf[0..4].copy_from_slice(b"\x7fELF");
+    elf[4] = 2; // ELFCLASS64
+    elf[5] = 1; // ELFDATA2LSB
+    elf[6] = 1; // EV_CURRENT
+    elf[16..18].copy_from_slice(&2u16.to_le_bytes()); // ET_EXEC
+    elf[18..20].copy_from_slice(&62u16.to_le_bytes()); // EM_X86_64
+    elf[20..24].copy_from_slice(&1u32.to_le_bytes()); // EV_CURRENT
+    elf[52..54].copy_from_slice(&64u16.to_le_bytes()); // e_ehsize
+    elf[58..60].copy_from_slice(&64u16.to_le_bytes()); // e_shentsize
+                                                       // e_shoff, e_shnum and e_shstrndx stay zero: no section table or symtab.
+    elf.extend_from_slice(payload);
+    elf
+}
+
+#[test]
+fn cli_scans_stripped_elf_without_crashing() {
+    let dir = TempDir::new("stripped-elf");
+    write_db(dir.path());
+    let mut payload = vec![0u8; 8];
+    payload.extend_from_slice(&hex::decode("637c777bf26b6fc5").unwrap());
+    payload.extend_from_slice(&[0u8; 8]);
+    let elf = build_stripped_elf64(&payload);
+    fs::write(dir.path().join("stripped.elf"), &elf).unwrap();
+
+    let output = run_scanner_with_timeout(
+        dir.path(),
+        &["--input", "stripped.elf", "--signatures", "signatures.json"],
+        std::time::Duration::from_secs(10),
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !stderr.to_lowercase().contains("panic"),
+        "unexpected panic output: {stderr}"
+    );
+
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
+    assert_eq!(findings[0]["offset"], "0x48");
+}
+
+#[test]
+fn cli_handles_truncated_and_corrupt_elf_without_panicking() {
+    let dir = TempDir::new("corrupt-elf");
+    write_db(dir.path());
+    let valid_elf = build_stripped_elf64(&[0u8; 16]);
+    fs::write(dir.path().join("truncated.elf"), &valid_elf[..20]).unwrap();
+    let mut corrupt = vec![0u8; 512];
+    corrupt[0..4].copy_from_slice(b"\x7fELF");
+    for (i, byte) in corrupt.iter_mut().enumerate().skip(4) {
+        *byte = ((i * 37 + 11) % 256) as u8;
+    }
+    fs::write(dir.path().join("random_elf_magic.bin"), &corrupt).unwrap();
+
+    let output = run_scanner_with_timeout(
+        dir.path(),
+        &["--input", ".", "--signatures", "signatures.json"],
+        std::time::Duration::from_secs(10),
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !stderr.to_lowercase().contains("panic"),
+        "unexpected panic output on stderr: {stderr}"
+    );
+    let findings = parse_findings(&output);
+    assert!(findings.is_empty(), "unexpected findings: {findings:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn cli_does_not_hang_on_symlink_loop_in_directory() {
+    use std::os::unix::fs::symlink;
+
+    let dir = TempDir::new("symlink-loop");
+    write_db(dir.path());
+    let tree = dir.path().join("tree");
+    fs::create_dir(&tree).unwrap();
+    fs::write(tree.join("app.bin"), aes_payload_at(8)).unwrap();
+    symlink("..", tree.join("loop")).unwrap();
+    symlink(".", tree.join("self")).unwrap();
+
+    let output = run_scanner_with_timeout(
+        dir.path(),
+        &["--input", "tree", "--signatures", "signatures.json"],
+        std::time::Duration::from_secs(10),
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !stderr.to_lowercase().contains("panic"),
+        "unexpected panic output: {stderr}"
+    );
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
+    assert!(
+        file_path.ends_with("tree/app.bin"),
+        "unexpected file_path: {file_path}"
+    );
+}
+
+#[cfg(unix)]
+fn can_test_unreadable_permissions() -> bool {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = TempDir::new("perm-probe");
+    let path = dir.path().join("probe.bin");
+    if fs::write(&path, b"x").is_err() {
+        return false;
+    }
+    if fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).is_err() {
+        return false;
+    }
+    let unreadable = fs::read(&path).is_err();
+    let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o644));
+    unreadable
+}
+
+#[cfg(unix)]
+#[test]
+fn cli_warns_on_unreadable_file_and_continues() {
+    use std::os::unix::fs::PermissionsExt;
+
+    if !can_test_unreadable_permissions() {
+        return;
+    }
+    let dir = TempDir::new("unreadable-file");
+    write_db(dir.path());
+    fs::write(dir.path().join("ok.bin"), aes_payload_at(8)).unwrap();
+    let denied = dir.path().join("denied.bin");
+    fs::write(&denied, aes_payload_at(8)).unwrap();
+    fs::set_permissions(&denied, fs::Permissions::from_mode(0o000)).unwrap();
+
+    let output = run_scanner_with_timeout(
+        dir.path(),
+        &["--input", ".", "--signatures", "signatures.json"],
+        std::time::Duration::from_secs(10),
+    );
+    let _ = fs::set_permissions(&denied, fs::Permissions::from_mode(0o644));
+
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr
+            .lines()
+            .any(|line| line.starts_with("[warn] skipping ") && line.contains("denied.bin")),
+        "missing unreadable-file warning; stderr: {stderr}"
+    );
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
+    assert!(
+        file_path.ends_with("ok.bin"),
+        "unexpected file_path: {file_path}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn cli_warns_on_walkdir_error_and_continues() {
+    use std::os::unix::fs::PermissionsExt;
+
+    if !can_test_unreadable_permissions() {
+        return;
+    }
+    let dir = TempDir::new("walkdir-error");
+    write_db(dir.path());
+    let tree = dir.path().join("tree");
+    fs::create_dir(&tree).unwrap();
+    fs::write(tree.join("ok.bin"), aes_payload_at(8)).unwrap();
+    let blocked = tree.join("blocked");
+    fs::create_dir(&blocked).unwrap();
+    fs::write(blocked.join("hidden.bin"), aes_payload_at(8)).unwrap();
+    fs::set_permissions(&blocked, fs::Permissions::from_mode(0o000)).unwrap();
+
+    let output = run_scanner_with_timeout(
+        dir.path(),
+        &["--input", "tree", "--signatures", "signatures.json"],
+        std::time::Duration::from_secs(10),
+    );
+    let _ = fs::set_permissions(&blocked, fs::Permissions::from_mode(0o755));
+
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr
+            .lines()
+            .any(|line| line.starts_with("[warn] skipping ") && line.contains("blocked")),
+        "missing WalkDir warning; stderr: {stderr}"
+    );
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
+    assert!(
+        file_path.ends_with("tree/ok.bin"),
+        "unexpected file_path: {file_path}"
+    );
+}
+
+fn append_tar_entry_with_mode<W: Write>(
+    builder: &mut Builder<W>,
+    path: &str,
+    data: &[u8],
+    mode: u32,
+) {
+    let mut header = Header::new_gnu();
+    header.set_entry_type(EntryType::Regular);
+    header.set_size(data.len() as u64);
+    header.set_mode(mode);
+    header.set_mtime(0);
+    let name = path.as_bytes();
+    assert!(
+        name.len() < header.as_old().name.len(),
+        "tar entry name too long: {path}"
+    );
+    header.as_old_mut().name[..name.len()].copy_from_slice(name);
+    header.set_cksum();
+    builder.append(&header, data).unwrap();
+}
+
+fn build_tar_with_modes(entries: &[(&str, &[u8], u32)]) -> Vec<u8> {
+    let mut builder = Builder::new(Vec::new());
+    for (path, data, mode) in entries {
+        append_tar_entry_with_mode(&mut builder, path, data, *mode);
+    }
+    builder.into_inner().unwrap()
+}
+
+#[cfg(unix)]
+#[test]
+fn cli_warns_on_unreadable_tar_entry_and_continues() {
+    if !can_test_unreadable_permissions() {
+        return;
+    }
+    let dir = TempDir::new("tar-unreadable-entry");
+    write_db(dir.path());
+    let blocked = aes_payload_at(8);
+    let safe = aes_payload_at(8);
+    let archive = build_tar_with_modes(&[
+        ("blocked.bin", blocked.as_slice(), 0o000),
+        ("safe/app.bin", safe.as_slice(), 0o644),
+    ]);
+    fs::write(dir.path().join("plain.tar"), archive).unwrap();
+
+    let output = run_scanner_with_timeout(
+        dir.path(),
+        &["--input", "plain.tar", "--signatures", "signatures.json"],
+        std::time::Duration::from_secs(10),
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr
+            .lines()
+            .any(|line| line.starts_with("[warn] skipping ") && line.contains("blocked.bin")),
+        "missing tar entry read warning; stderr: {stderr}"
+    );
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["layer_id"], "tar");
+    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
+    assert!(
+        file_path.ends_with("safe/app.bin"),
+        "unexpected file_path: {file_path}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn cli_warns_on_unreadable_oci_layer_entry_and_continues() {
+    if !can_test_unreadable_permissions() {
+        return;
+    }
+    let dir = TempDir::new("oci-unreadable-entry");
+    write_db(dir.path());
+    let layer_hex = layer_digest("444444444444");
+    let blocked = aes_payload_at(8);
+    let safe = aes_payload_at(8);
+    let layer_tar = build_tar_with_modes(&[
+        ("blocked.bin", blocked.as_slice(), 0o000),
+        ("opt/app.bin", safe.as_slice(), 0o644),
+    ]);
+    let oci = build_oci_archive(&[(&layer_hex, Some(layer_tar.as_slice()))]);
+    fs::write(dir.path().join("image.tar"), oci).unwrap();
+
+    let output = run_scanner_with_timeout(
+        dir.path(),
+        &["--input", "image.tar", "--signatures", "signatures.json"],
+        std::time::Duration::from_secs(10),
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr
+            .lines()
+            .any(|line| line.starts_with("[warn] skipping ") && line.contains("blocked.bin")),
+        "missing OCI layer entry read warning; stderr: {stderr}"
+    );
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["layer_id"], "444444444444");
+    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
+    assert!(
+        file_path.ends_with("opt/app.bin"),
+        "unexpected file_path: {file_path}"
+    );
+}
+
+#[test]
+fn cli_scans_64_mib_file_and_finds_aes_near_end() {
+    let dir = TempDir::new("large-file");
+    write_db(dir.path());
+    let total = 64 * 1024 * 1024u64;
+    let offset = total - 4096;
+    let path = dir.path().join("large.bin");
+    let mut file = fs::File::create(&path).unwrap();
+    file.set_len(total).unwrap();
+    {
+        use std::io::{Seek, SeekFrom};
+        file.seek(SeekFrom::Start(offset)).unwrap();
+        file.write_all(&hex::decode("637c777bf26b6fc5").unwrap())
+            .unwrap();
+    }
+    drop(file);
+
+    let start = std::time::Instant::now();
+    let output = run_scanner_with_timeout(
+        dir.path(),
+        &["--input", "large.bin", "--signatures", "signatures.json"],
+        std::time::Duration::from_secs(60),
+    );
+    let elapsed = start.elapsed();
+
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        output.stderr.is_empty(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
+    let expected_offset = format!("0x{:X}", offset);
+    assert_eq!(
+        findings[0]["offset"].as_str(),
+        Some(expected_offset.as_str())
+    );
+    assert!(
+        elapsed < std::time::Duration::from_secs(30),
+        "64 MiB scan took too long: {elapsed:?}"
+    );
+}
+
+#[test]
+fn cli_scans_directory_with_2000_small_files() {
+    let dir = TempDir::new("many-files");
+    write_db(dir.path());
+    let many = dir.path().join("many");
+    fs::create_dir(&many).unwrap();
+    for i in 0..2000 {
+        let path = many.join(format!("file_{i:04}.bin"));
+        if i == 1234 {
+            fs::write(&path, aes_payload_at(4)).unwrap();
+        } else {
+            fs::write(&path, [0xFFu8; 16]).unwrap();
+        }
+    }
+
+    let output = run_scanner_with_timeout(
+        dir.path(),
+        &["--input", "many", "--signatures", "signatures.json"],
+        std::time::Duration::from_secs(30),
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        output.stderr.is_empty(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
+    assert!(
+        file_path.ends_with("many/file_1234.bin"),
+        "unexpected file_path: {file_path}"
+    );
+}
+
+#[test]
+fn cli_max_file_size_skips_oversized_file_and_scans_smaller_file() {
+    let dir = TempDir::new("max-file-size");
+    write_db(dir.path());
+    let samples = dir.path().join("samples");
+    fs::create_dir(&samples).unwrap();
+    fs::write(samples.join("small.bin"), aes_payload_at(8)).unwrap();
+    let mut large = vec![0xFFu8; 256];
+    large[32..40].copy_from_slice(&hex::decode("637c777bf26b6fc5").unwrap());
+    fs::write(samples.join("large.bin"), &large).unwrap();
+
+    let output = run_scanner_with_timeout(
+        dir.path(),
+        &[
+            "--input",
+            "samples",
+            "--signatures",
+            "signatures.json",
+            "--max-file-size",
+            "64",
+        ],
+        std::time::Duration::from_secs(10),
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr
+            .lines()
+            .any(|line| line.starts_with("[warn] skipping ") && line.contains("large.bin")),
+        "missing max-file-size warning; stderr: {stderr}"
+    );
+    let findings = parse_findings(&output);
+    assert_eq!(findings.len(), 1);
+    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
+    assert!(
+        file_path.ends_with("samples/small.bin"),
+        "unexpected file_path: {file_path}"
+    );
+
+    let unlimited = run_scanner_with_timeout(
+        dir.path(),
+        &[
+            "--input",
+            "samples/large.bin",
+            "--signatures",
+            "signatures.json",
+            "--max-file-size",
+            "0",
+        ],
+        std::time::Duration::from_secs(10),
+    );
+    assert_eq!(
+        unlimited.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&unlimited.stderr)
+    );
+    let unlimited_findings = parse_findings(&unlimited);
+    assert_eq!(unlimited_findings.len(), 1);
+    assert_eq!(unlimited_findings[0]["matched_signature"], "TEST_AES_SBOX");
+    assert_eq!(unlimited_findings[0]["offset"], "0x20");
+}

@@ -35,6 +35,31 @@ struct Args {
     /// Maximum file size in bytes to scan (0 = no limit)
     #[arg(long, default_value_t = DEFAULT_MAX_FILE_SIZE, value_name = "BYTES")]
     max_file_size: u64,
+
+    /// Output format: array or object wrapper
+    #[arg(long, value_enum, default_value = "array")]
+    format: OutputFormat,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, clap::ValueEnum)]
+enum OutputFormat {
+    Array,
+    Object,
+}
+
+// Top-level object wrapper for --format object. Add new optional top-level
+// fields here (for example `#[serde(skip_serializing_if = "Option::is_none")]`)
+// when the output schema is extended.
+#[derive(Debug, Serialize)]
+struct ObjectOutput<'a> {
+    findings: &'a [Finding],
+}
+
+fn render_output(findings: &[Finding], format: OutputFormat) -> Result<String> {
+    match format {
+        OutputFormat::Array => Ok(serde_json::to_string_pretty(findings)?),
+        OutputFormat::Object => Ok(serde_json::to_string_pretty(&ObjectOutput { findings })?),
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -1011,7 +1036,7 @@ fn main() -> Result<()> {
         scan_dir(input, &db, &mut findings, args.max_file_size);
     }
 
-    let json = serde_json::to_string_pretty(&findings)?;
+    let json = render_output(&findings, args.format)?;
     if let Some(out_path) = args.output {
         fs::write(&out_path, &json).with_context(|| format!("write {}", out_path.display()))?;
         eprintln!(

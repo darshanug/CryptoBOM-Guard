@@ -1471,3 +1471,197 @@ fn cli_max_file_size_skips_oversized_file_and_scans_smaller_file() {
     assert_eq!(unlimited_findings[0]["matched_signature"], "TEST_AES_SBOX");
     assert_eq!(unlimited_findings[0]["offset"], "0x20");
 }
+
+fn parse_json_output(output: &Output) -> serde_json::Value {
+    serde_json::from_slice(&output.stdout).unwrap_or_else(|e| {
+        panic!(
+            "stdout is not valid JSON: {}; stdout={:?}; stderr={:?}",
+            e,
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        )
+    })
+}
+
+#[test]
+fn cli_format_array_outputs_json_array() {
+    let dir = TempDir::new("format-array");
+    write_db(dir.path());
+    fs::write(dir.path().join("sample.bin"), aes_payload_at(16)).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &[
+            "--input",
+            "sample.bin",
+            "--signatures",
+            "signatures.json",
+            "--format",
+            "array",
+        ],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let parsed = parse_json_output(&output);
+    let findings = parsed.as_array().expect("array format must emit an array");
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
+    assert_eq!(findings[0]["offset"], "0x10");
+}
+
+#[test]
+fn cli_format_object_outputs_findings_wrapper_and_nothing_else() {
+    let dir = TempDir::new("format-object");
+    write_db(dir.path());
+    fs::write(dir.path().join("sample.bin"), aes_payload_at(16)).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &[
+            "--input",
+            "sample.bin",
+            "--signatures",
+            "signatures.json",
+            "--format",
+            "object",
+        ],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let parsed = parse_json_output(&output);
+    let object = parsed
+        .as_object()
+        .expect("object format must emit an object");
+    assert_eq!(object.len(), 1, "unexpected top-level keys: {object:?}");
+    let findings = object["findings"]
+        .as_array()
+        .expect("object format must contain a findings array");
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
+    assert_eq!(findings[0]["offset"], "0x10");
+}
+
+#[test]
+fn cli_format_object_with_no_matches_outputs_empty_findings_array() {
+    let dir = TempDir::new("format-object-empty");
+    write_db(dir.path());
+    fs::write(dir.path().join("clean.bin"), vec![0xFFu8; 64]).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &[
+            "--input",
+            "clean.bin",
+            "--signatures",
+            "signatures.json",
+            "--format",
+            "object",
+        ],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let parsed = parse_json_output(&output);
+    let object = parsed.as_object().unwrap();
+    assert_eq!(object.len(), 1);
+    assert_eq!(object["findings"].as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn cli_output_file_with_array_format_writes_json_array() {
+    let dir = TempDir::new("format-array-output");
+    write_db(dir.path());
+    fs::write(dir.path().join("sample.bin"), aes_payload_at(16)).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &[
+            "--input",
+            "sample.bin",
+            "--signatures",
+            "signatures.json",
+            "--format",
+            "array",
+            "--output",
+            "array_findings.json",
+        ],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("[ok] 1 findings written to array_findings.json"),
+        "stderr: {stderr}"
+    );
+    let written: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(dir.path().join("array_findings.json")).unwrap())
+            .unwrap();
+    let findings = written
+        .as_array()
+        .expect("--output with array format must write an array");
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
+    assert_eq!(findings[0]["offset"], "0x10");
+}
+
+#[test]
+fn cli_output_file_with_object_format_writes_findings_wrapper() {
+    let dir = TempDir::new("format-object-output");
+    write_db(dir.path());
+    fs::write(dir.path().join("sample.bin"), aes_payload_at(16)).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &[
+            "--input",
+            "sample.bin",
+            "--signatures",
+            "signatures.json",
+            "--format",
+            "object",
+            "--output",
+            "object_findings.json",
+        ],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("[ok] 1 findings written to object_findings.json"),
+        "stderr: {stderr}"
+    );
+    let written: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(dir.path().join("object_findings.json")).unwrap())
+            .unwrap();
+    let object = written
+        .as_object()
+        .expect("--output with object format must write an object");
+    assert_eq!(object.len(), 1, "unexpected top-level keys: {object:?}");
+    let findings = object["findings"]
+        .as_array()
+        .expect("object output must contain a findings array");
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
+    assert_eq!(findings[0]["offset"], "0x10");
+}

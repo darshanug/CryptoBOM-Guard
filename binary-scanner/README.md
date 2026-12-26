@@ -27,7 +27,8 @@ The commands and outputs in this guide were run from the `binary-scanner/` direc
   - Unreadable files and directory-walk errors print `[warn] skipping <path>: <error>` and scanning continues.
 - **JSON output**
   - Writes a pretty-printed JSON array of findings to stdout, or to a file with `--output`.
-  - Emits `[]` when nothing matched and exits successfully.
+  - With `--format object`, wraps the findings as `{"findings": [...]}` instead (the default remains `--format array`).
+  - Emits `[]` (or `{"findings": []}` with `--format object`) when nothing matched and exits successfully.
 
 ## 2. Build and run
 
@@ -77,6 +78,7 @@ Options:
   -s, --signatures <SIGNATURES>  Signature database JSON [default: signatures.json]
   -o, --output <OUTPUT>          Output JSON file (defaults to stdout when omitted)
       --max-file-size <BYTES>    Maximum file size in bytes to scan (0 = no limit) [default: 536870912]
+      --format <FORMAT>          Output format: array or object wrapper [default: array] [possible values: array, object]
   -h, --help                     Print help
 ```
 
@@ -86,6 +88,7 @@ Options:
 | `-s, --signatures <SIGNATURES>` | Path to the signature database JSON. Defaults to `signatures.json`. |
 | `-o, --output <OUTPUT>` | Write pretty-printed JSON findings to this file instead of stdout; status is printed to stderr. |
 | `--max-file-size <BYTES>` | Maximum size of a file to scan in bytes. Defaults to `536870912` (512 MiB); files above the limit are skipped with a warning and never read. `0` disables the limit. |
+| `--format <FORMAT>` | Output format: `array` (default) emits a JSON array of findings; `object` emits `{"findings": [...]}` with no other top-level fields. Applies to stdout and `--output`. |
 | `-h, --help` | Print help and exit with code 0. |
 
 ## 3. Example
@@ -262,7 +265,15 @@ An ELF symbol scan (a small binary defining `MD5_Init`) produced:
 
 ## 4. Output format
 
-The scanner always emits a JSON array. When there are matches, each element has the following fields (all fields are always present except `layer_id` and `offset`, which are omitted when absent):
+By default (`--format array`) the scanner emits a JSON array. With `--format object` it emits a single JSON object whose only top-level field is `findings`, holding the same array:
+
+```json
+{
+  "findings": []
+}
+```
+
+The object wrapper is the extension point for additional top-level fields in a future output schema. In both formats, when there are matches each finding has the following fields (all fields are always present except `layer_id` and `offset`, which are omitted when absent):
 
 | Field | Meaning |
 | --- | --- |
@@ -298,7 +309,7 @@ Real JSON example from the classic layer scan in Section 3:
 ]
 ```
 
-When no findings match, the output is `[]`. With `--output`, the same JSON is written to the file and a status line like `[ok] 2 findings written to /tmp/cbom-demo/findings.json` is written to stderr.
+When no findings match, the output is `[]` with `--format array` and `{"findings": []}` with `--format object`. With `--output`, the same JSON for the selected format is written to the file and a status line like `[ok] 2 findings written to /tmp/cbom-demo/findings.json` is written to stderr.
 
 ## 5. Signature database
 
@@ -420,7 +431,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 
 Observed results:
 
-- `cargo test`: **20 unit tests + 29 CLI tests = 49 passed**, 0 failed, exit 0.
+- `cargo test`: **20 unit tests + 34 CLI tests = 54 passed**, 0 failed, exit 0.
 - `cargo fmt --all -- --check`: exit 0.
 - `cargo clippy --all-targets --all-features -- -D warnings`: exit 0.
 
@@ -432,4 +443,4 @@ Observed results:
 - **Measured 64 MiB scan:** on this WSL/Linux setup, a 64 MiB file with the AES S-box at `0x3FFF000` was scanned with the bundled `signatures.json` (offset reported as `"0x3FFF000"`, exit 0):
   - `cargo run --release`: **4.16 s and 5.17 s** wall time on two warm runs (Cargo freshness check/startup accounted for about 3.2–4.0 s of that).
   - `target/release/binary-signature-engine` directly: **0.89 s and 0.91 s** wall time (first run 1.04 s).
-- **Measured test suite:** the new CLI tests include the 64 MiB scan and a directory with 2,000 small files; all 29 CLI tests completed in **5.57 s** during `cargo test` (debug profile).
+- **Measured test suite:** the CLI tests include the 64 MiB scan, a directory with 2,000 small files, and the output-format tests; all 34 CLI tests completed in **8.91 s** during `cargo test` (debug profile).

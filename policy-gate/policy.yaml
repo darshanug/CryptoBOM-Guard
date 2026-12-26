@@ -1,7 +1,23 @@
-﻿# Policy Gate
-# Banned/deprecated cryptographic algorithms. The gate fails PRs that introduce these in changed files.
+# CryptoBOM-Guard policy gate configuration.
+#
+# The gate fails pull requests that introduce banned/deprecated cryptography in
+# changed files. Rules support plain substring matching ("patterns") and precise
+# regular expressions ("regex"). All paths are repository-relative POSIX globs;
+# in Python's fnmatch a "*" also matches "/".
 
 version: 1
+
+# Non-executable documentation, evidence reports and detector definitions that
+# intentionally contain deprecated algorithm names. Without these exclusions the
+# gate would flag a PR that *documents* a migration, which is a false positive.
+exclude_paths:
+  - "*.md"
+  - "docs/*"
+  - "reports/*"
+  - "policy-gate/policy.yaml"
+  - "binary-scanner/signatures.json"
+  - "binary-scanner/src/main.rs"
+
 banned_algorithms:
   - id: MD5
     patterns: ["MD5", "md5", "MessageDigest.getInstance(\"MD5\")", "hashlib.md5", "crypto/md5"]
@@ -16,7 +32,12 @@ banned_algorithms:
     message: "SHA-1 is deprecated and vulnerable to collision attacks."
 
   - id: DES
-    patterns: ["DES", "EVP_des_cbc", "DESede", "TripleDES", "3DES"]
+    # Short algorithm names need word boundaries: a plain "DES" substring would
+    # also match "DESCRIPTION", "MODES" and "NODES" (false positives). The regex
+    # keeps real usages such as DES_encrypt, DES/ECB, 3DES, DESede and TripleDES.
+    regex:
+      - '(?<![A-Za-z0-9])(?:3DES|DES3|DESede|TripleDES|DES)(?![A-Za-z0-9])'
+    patterns: ["EVP_des_cbc", "des_cbc", "des_ede3", "des3"]
     severity: high
     replacement: "AES-256-GCM"
     message: "DES/3DES are deprecated; use AES-256-GCM."
@@ -45,6 +66,26 @@ allowlist:
     algorithm: "RC4"
     justification: "Intentional vulnerable test fixtures for scanner validation; not production code."
 
+  - file: "schema-validation/schemas/*"
+    algorithm: "MD5"
+    justification: "Unmodified official CycloneDX schema files that only name algorithms as data, not code that uses them."
+
+  - file: "schema-validation/schemas/*"
+    algorithm: "SHA1"
+    justification: "Unmodified official CycloneDX schema files that only name algorithms as data, not code that uses them."
+
+  - file: "schema-validation/schemas/*"
+    algorithm: "DES"
+    justification: "Unmodified official CycloneDX schema files that only name algorithms as data, not code that uses them."
+
+  - file: "schema-validation/schemas/*"
+    algorithm: "RC4"
+    justification: "Unmodified official CycloneDX schema files that only name algorithms as data, not code that uses them."
+
+  - file: "binary-scanner/examples/*"
+    algorithm: "MD5"
+    justification: "Example scanner outputs and fixture generator intentionally demonstrate MD5_Init symbol detection; not production code."
+
   - file: "policy-gate/test_policy_gate.py"
     algorithm: "MD5"
     justification: "Intentional MD5 references in automated unit tests for policy gate validation."
@@ -52,3 +93,11 @@ allowlist:
   - file: "policy-gate/test_policy_gate.py"
     algorithm: "SHA1"
     justification: "Intentional SHA1 references in automated unit tests for policy gate validation."
+
+  - file: "policy-gate/test_policy_gate.py"
+    algorithm: "DES"
+    justification: "Intentional DES/3DES references in automated unit tests for policy gate validation."
+
+  - file: "policy-gate/test_policy_gate.py"
+    algorithm: "RC4"
+    justification: "Intentional RC4 references in automated unit tests for policy gate validation."

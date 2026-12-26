@@ -1,0 +1,12 @@
+[
+  {
+    "source_type": "binary",
+    "file_path": "examples/fixtures/md5-init.elf",
+    "matched_signature": "OPENSSL_MD5_INIT",
+    "algorithm": "MD5",
+    "severity": "high",
+    "confidence": "high",
+    "evidence": "symbol/import matched: MD5_Init",
+    "scanner": "binary-signature-engine"
+  }
+]

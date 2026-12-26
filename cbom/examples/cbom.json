@@ -1,0 +1,150 @@
+{
+    "bomFormat": "CycloneDX",
+    "specVersion": "1.6",
+    "serialNumber": "urn:uuid:658ba8a6-8729-4b50-ba0c-6e85149b6b6c",
+    "version": 1,
+    "metadata": {
+        "timestamp": "2026-12-22T17:08:05.436428+00:00",
+        "tools": {
+            "components": [
+                {
+                    "type": "application",
+                    "name": "CryptoBOM-Guard",
+                    "version": "0.1.0"
+                }
+            ]
+        }
+    },
+    "components": [
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "c4891e72-dcbf-4928-8254-144479e6db4a",
+            "name": "RSA",
+            "cryptoProperties": {
+                "assetType": "algorithm"
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "static"
+                },
+                {
+                    "name": "cryptobom-guard:file",
+                    "value": "app.py"
+                },
+                {
+                    "name": "cryptobom-guard:line",
+                    "value": "15"
+                },
+                {
+                    "name": "cryptobom-guard:library",
+                    "value": "cryptography"
+                },
+                {
+                    "name": "cryptobom-guard:key_size",
+                    "value": "2048"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "unknown"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "payment-service"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:evidence",
+                    "value": "RSA key generation detected"
+                },
+                {
+                    "name": "cryptobom-guard:risk_score",
+                    "value": "85"
+                }
+            ]
+        },
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "2c6a10c5-f702-4159-9957-4f15da854cef",
+            "name": "MD5",
+            "cryptoProperties": {
+                "assetType": "algorithm"
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "binary"
+                },
+                {
+                    "name": "cryptobom-guard:file",
+                    "value": "sample.exe"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "unknown"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "legacy-service"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:evidence",
+                    "value": "MD5 signature detected in binary"
+                },
+                {
+                    "name": "cryptobom-guard:risk_score",
+                    "value": "95"
+                }
+            ]
+        },
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "35ddc6ae-d313-44dc-9f5c-7bb5e4b17058",
+            "name": "AES",
+            "cryptoProperties": {
+                "assetType": "algorithm"
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "tls"
+                },
+                {
+                    "name": "cryptobom-guard:host",
+                    "value": "example.com:443"
+                },
+                {
+                    "name": "cryptobom-guard:key_size",
+                    "value": "256"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "unknown"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "web-service"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:evidence",
+                    "value": "AES detected in TLS handshake"
+                },
+                {
+                    "name": "cryptobom-guard:risk_score",
+                    "value": "10"
+                }
+            ]
+        }
+    ]
+}

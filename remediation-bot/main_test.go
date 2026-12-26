@@ -116,8 +116,24 @@ func TestBuildConfiguration(t *testing.T) {
 
 	result := buildConfiguration(finding, remediation, apacheTemplate)
 
-	if !strings.Contains(result, "ECDHE+AESGCM") {
-		t.Error("Apache weak-cipher remediation was not applied")
+	approvedCiphers := []string{
+		"ECDHE-ECDSA-AES128-GCM-SHA256",
+		"ECDHE-RSA-AES128-GCM-SHA256",
+		"ECDHE-ECDSA-AES256-GCM-SHA384",
+		"ECDHE-RSA-AES256-GCM-SHA384",
+		"TLS_AES_128_GCM_SHA256",
+		"TLS_AES_256_GCM_SHA384",
+		"TLS_CHACHA20_POLY1305_SHA256",
+	}
+
+	for _, cipher := range approvedCiphers {
+		if !strings.Contains(result, cipher) {
+			t.Errorf("Apache configuration missing approved cipher %s", cipher)
+		}
+	}
+
+	if strings.Contains(result, "SSLCipherSuite HIGH:") {
+		t.Error("Apache configuration still uses the broad HIGH cipher policy")
 	}
 
 	if !strings.Contains(result, "X25519MLKEM768") {

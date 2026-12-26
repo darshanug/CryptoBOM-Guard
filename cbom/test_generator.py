@@ -56,8 +56,6 @@ class TestGenerator(unittest.TestCase):
         self.assertEqual(len(refs), len(set(refs)))
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
 
     def test_tool_name(self):
         cbom = generate_cbom(self.findings)
@@ -77,3 +75,43 @@ if __name__ == "__main__":
         cbom = generate_cbom(self.findings)
 
         self.assertIn("timestamp", cbom["metadata"])
+
+    def test_algorithm_asset_type(self):
+        cbom = generate_cbom(self.findings)
+
+        self.assertEqual(
+            cbom["components"][0]["cryptoProperties"]["assetType"],
+            "algorithm"
+        )
+
+    def test_tls_protocol_asset_type(self):
+        finding = self.findings[0].copy()
+        finding["algorithm"] = "TLS 1.0"
+
+        cbom = generate_cbom([finding])
+
+        self.assertEqual(
+            cbom["components"][0]["cryptoProperties"]["assetType"],
+            "protocol"
+        )
+
+    def test_mixed_asset_types(self):
+        tls_finding = self.findings[0].copy()
+        tls_finding["algorithm"] = "TLS 1.3"
+
+        cbom = generate_cbom(
+            self.findings + [tls_finding]
+        )
+
+        asset_types = [
+            component["cryptoProperties"]["assetType"]
+            for component in cbom["components"]
+        ]
+
+        self.assertEqual(
+            asset_types,
+            ["algorithm", "protocol"]
+        )
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

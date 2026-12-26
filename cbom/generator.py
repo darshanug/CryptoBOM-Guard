@@ -1,18 +1,27 @@
-import json
+﻿import json
 import uuid
 from datetime import datetime, timezone
+from processor import classify_algorithm
 
 
 def generate_cbom(findings):
     components = []
 
     for finding in findings:
+        category = classify_algorithm(finding["algorithm"])
+
+        asset_type = (
+            "protocol"
+            if category == "protocol"
+            else "algorithm"
+        )
+
         component = {
             "type": "cryptographic-asset",
             "bom-ref": str(uuid.uuid4()),
             "name": finding["algorithm"],
             "cryptoProperties": {
-                "assetType": "algorithm"
+                "assetType": asset_type
             },
             "properties": []
         }
@@ -21,7 +30,7 @@ def generate_cbom(findings):
             "source", "file", "host", "line",
             "library", "key_size", "severity",
             "service", "repository", "evidence",
-            "risk_score"
+            "risk_score", "language", "rule_id", "category"
         ]:
             if finding.get(field) is not None:
                 component["properties"].append({

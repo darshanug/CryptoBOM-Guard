@@ -1,0 +1,36 @@
+{
+  "findings": [
+    {
+      "id": "BAD-001",
+      "service": "python",
+      "host": "example.com",
+      "port": 443,
+      "issue": "Weak TLS",
+      "severity": "high"
+    },
+    {
+      "id": "BAD-002",
+      "service": "nginx",
+      "host": "example.com",
+      "port": 443,
+      "issue": "TLS 1.0 enabled",
+      "severity": "unknown"
+    },
+    {
+      "id": "BAD-003",
+      "service": "apache",
+      "host": "",
+      "port": 443,
+      "issue": "Weak cipher",
+      "severity": "medium"
+    },
+    {
+      "id": "BAD-004",
+      "service": "go",
+      "host": "example.com",
+      "port": 443,
+      "issue": "",
+      "severity": "high"
+    }
+  ]
+}

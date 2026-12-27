@@ -1665,3 +1665,118 @@ fn cli_output_file_with_object_format_writes_findings_wrapper() {
     assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
     assert_eq!(findings[0]["offset"], "0x10");
 }
+
+fn fixture_finding_keys(findings: &[serde_json::Value]) -> Vec<(String, String)> {
+    let mut keys: Vec<(String, String)> = findings
+        .iter()
+        .map(|finding| {
+            let matched_signature = finding["matched_signature"]
+                .as_str()
+                .expect("matched_signature must be a string")
+                .to_string();
+            let location = match finding.get("layer_id").and_then(|value| value.as_str()) {
+                Some(layer_id) => format!("layer:{layer_id}"),
+                None => format!(
+                    "path:{}",
+                    normalized(
+                        finding["file_path"]
+                            .as_str()
+                            .expect("file_path must be a string")
+                    )
+                ),
+            };
+            (matched_signature, location)
+        })
+        .collect();
+    keys.sort();
+    keys
+}
+
+fn checked_in_fixture_expectations(file_name: &str) -> Vec<(String, String)> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../samples/mock-repo/binary_fixtures")
+        .join(file_name);
+    let raw = fs::read_to_string(&path)
+        .unwrap_or_else(|err| panic!("failed to read {}: {err}", path.display()));
+    let findings: Vec<serde_json::Value> = serde_json::from_str(&raw)
+        .unwrap_or_else(|err| panic!("failed to parse {}: {err}", path.display()));
+    fixture_finding_keys(&findings)
+}
+
+#[test]
+fn cli_scans_checked_in_binary_and_container_fixtures() {
+    let scanner_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let fixture_input = "../samples/mock-repo/binary_fixtures";
+    let scans = [
+        (
+            fixture_input.to_string(),
+            "expected_findings_binary_fixtures.json",
+        ),
+        (
+            format!("{fixture_input}/weak_image_classic.tar"),
+            "expected_findings_weak_image_classic.json",
+        ),
+        (
+            format!("{fixture_input}/weak_image_oci.tar"),
+            "expected_findings_weak_image_oci.json",
+        ),
+    ];
+
+    let mut directory_findings = Vec::new();
+    for (index, (input, expected_file)) in scans.iter().enumerate() {
+        let output = run_scanner(
+            scanner_dir,
+            &["--input", input, "--signatures", "signatures.json"],
+        );
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "scan of {input} failed; stderr: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            output.stderr.is_empty(),
+            "scan of {input} emitted stderr: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+
+        let findings = parse_findings(&output);
+        assert_eq!(
+            fixture_finding_keys(&findings),
+            checked_in_fixture_expectations(expected_file),
+            "scan of {input} did not match {expected_file}"
+        );
+        if index == 0 {
+            directory_findings = findings;
+        }
+    }
+
+    let stripped: Vec<&serde_json::Value> = directory_findings
+        .iter()
+        .filter(|finding| {
+            finding["file_path"]
+                .as_str()
+                .map(|path| normalized(path).ends_with("stripped_service.elf"))
+                .unwrap_or(false)
+        })
+        .collect();
+    assert_eq!(
+        stripped.len(),
+        3,
+        "stripped ELF must report exactly its three constants: {stripped:?}"
+    );
+    assert!(
+        stripped.iter().all(|finding| {
+            finding.get("layer_id").is_none()
+                && finding["evidence"]
+                    .as_str()
+                    .map(|evidence| evidence.starts_with("matched constant bytes "))
+                    .unwrap_or(false)
+                && !finding["matched_signature"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .starts_with("OPENSSL_")
+        }),
+        "stripped ELF must report only constant findings and no symbol findings: {stripped:?}"
+    );
+}

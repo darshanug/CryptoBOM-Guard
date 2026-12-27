@@ -25,3 +25,41 @@ One row per intentionally planted weak algorithm, protocol version, or cipher va
 | `samples/mock-repo/go_service/weak_tls.go` | 8 | `tls.Config.MinVersion: tls.VersionTLS10` (TLS 1.0) | TLS 1.0 is deprecated by RFC 8996 and relies on legacy CBC/RC4 cipher suites and weak MAC constructions with known attacks (for example BEAST); set `MinVersion` to `tls.VersionTLS12` or `tls.VersionTLS13`. |
 
 **Total planted weaknesses: 19** (Python 4, Java 4, Go 3, C++ 3, `tls.conf` 5).
+
+## Binary and container fixtures
+
+`binary_fixtures/build_fixtures.py` deterministically generates `weak_service.elf` (ELF constants plus four OpenSSL symbol definitions), `stripped_service.elf` (the same constants with no symbol table), `weak_image_classic.tar` (`layer_a/layer.tar` containing `weak_service.elf`), and `weak_image_oci.tar` (OCI layout with one gzip layer containing `weak_service.elf`). The fixtures are never executed.
+
+The rows below list every finding produced by the scanner's genuine outputs, using the exact `file_path`, `layer_id`, `matched_signature`, and `algorithm` values. They were scanned from `binary-scanner/` with `cargo run --release -- --signatures signatures.json`; directory-scan paths therefore start with `../samples/mock-repo/binary_fixtures/`. Blank layers are direct binary file findings; `layer_a` is reported for `expected_findings_weak_image_classic.json`; and `1a77f6c71cf1` is the first 12 hex characters of the OCI layer digest reported in `expected_findings_weak_image_oci.json`.
+
+| File | Layer | Signature or symbol | Algorithm |
+|---|---|---|---|
+| `../samples/mock-repo/binary_fixtures/stripped_service.elf` |  | `AES_SBOX_63_7C_77_7B` | AES |
+| `../samples/mock-repo/binary_fixtures/stripped_service.elf` |  | `SHA1_INIT_H0` | SHA-1 |
+| `../samples/mock-repo/binary_fixtures/stripped_service.elf` |  | `RSA_OID_1_2_840_113549_1_1_1` | RSA |
+| `../samples/mock-repo/binary_fixtures/weak_image_classic.tar` |  | `AES_SBOX_63_7C_77_7B` | AES |
+| `../samples/mock-repo/binary_fixtures/weak_image_classic.tar` |  | `SHA1_INIT_H0` | SHA-1 |
+| `../samples/mock-repo/binary_fixtures/weak_image_classic.tar` |  | `RSA_OID_1_2_840_113549_1_1_1` | RSA |
+| `../samples/mock-repo/binary_fixtures/weak_service.elf` |  | `AES_SBOX_63_7C_77_7B` | AES |
+| `../samples/mock-repo/binary_fixtures/weak_service.elf` |  | `SHA1_INIT_H0` | SHA-1 |
+| `../samples/mock-repo/binary_fixtures/weak_service.elf` |  | `RSA_OID_1_2_840_113549_1_1_1` | RSA |
+| `../samples/mock-repo/binary_fixtures/weak_service.elf` |  | `OPENSSL_MD5_INIT` | MD5 |
+| `../samples/mock-repo/binary_fixtures/weak_service.elf` |  | `OPENSSL_SHA1_INIT` | SHA-1 |
+| `../samples/mock-repo/binary_fixtures/weak_service.elf` |  | `OPENSSL_EVP_DES_CBC` | DES |
+| `../samples/mock-repo/binary_fixtures/weak_service.elf` |  | `OPENSSL_RSA_GENERATE_KEY` | RSA |
+| `weak_service.elf` | `layer_a` | `AES_SBOX_63_7C_77_7B` | AES |
+| `weak_service.elf` | `layer_a` | `SHA1_INIT_H0` | SHA-1 |
+| `weak_service.elf` | `layer_a` | `RSA_OID_1_2_840_113549_1_1_1` | RSA |
+| `weak_service.elf` | `layer_a` | `OPENSSL_MD5_INIT` | MD5 |
+| `weak_service.elf` | `layer_a` | `OPENSSL_SHA1_INIT` | SHA-1 |
+| `weak_service.elf` | `layer_a` | `OPENSSL_EVP_DES_CBC` | DES |
+| `weak_service.elf` | `layer_a` | `OPENSSL_RSA_GENERATE_KEY` | RSA |
+| `weak_service.elf` | `1a77f6c71cf1` | `AES_SBOX_63_7C_77_7B` | AES |
+| `weak_service.elf` | `1a77f6c71cf1` | `SHA1_INIT_H0` | SHA-1 |
+| `weak_service.elf` | `1a77f6c71cf1` | `RSA_OID_1_2_840_113549_1_1_1` | RSA |
+| `weak_service.elf` | `1a77f6c71cf1` | `OPENSSL_MD5_INIT` | MD5 |
+| `weak_service.elf` | `1a77f6c71cf1` | `OPENSSL_SHA1_INIT` | SHA-1 |
+| `weak_service.elf` | `1a77f6c71cf1` | `OPENSSL_EVP_DES_CBC` | DES |
+| `weak_service.elf` | `1a77f6c71cf1` | `OPENSSL_RSA_GENERATE_KEY` | RSA |
+
+**Total binary and container fixture findings: 27** (13 from the `binary_fixtures/` directory scan, 7 from `weak_image_classic.tar`, and 7 from `weak_image_oci.tar`; source weaknesses remain 19).

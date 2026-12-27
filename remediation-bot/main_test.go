@@ -291,3 +291,63 @@ func intPointer(value int) *int {
 func stringPointer(value string) *string {
 	return &value
 }
+
+// TestServiceRemediationMatrix verifies legacy-protocol and weak-cipher
+// remediation output for every supported service.
+func TestServiceRemediationMatrix(t *testing.T) {
+	templates := map[string]string{
+		"nginx":  nginxTemplate,
+		"apache": apacheTemplate,
+		"go":     goTemplate,
+		"java":   javaTemplate,
+	}
+
+	tests := []struct {
+		name       string
+		service    string
+		issue      string
+		expected   string
+		configMark string
+	}{
+		{"Nginx legacy TLS", "nginx", "TLS 1.0 protocol detected", "legacy_protocol", "ssl_protocols TLSv1.2 TLSv1.3"},
+		{"Apache legacy TLS", "apache", "TLS 1.0 protocol detected", "legacy_protocol", "SSLProtocol -all +TLSv1.2 +TLSv1.3"},
+		{"Go legacy TLS", "go", "TLS 1.0 protocol detected", "legacy_protocol", "MinVersion: tls.VersionTLS12"},
+		{"Java legacy TLS", "java", "TLS 1.0 protocol detected", "legacy_protocol", "TLSv1.3"},
+		{"Nginx weak cipher", "nginx", "RC4 weak cipher detected", "weak_cipher", "ssl_ciphers"},
+		{"Apache weak cipher", "apache", "3DES weak cipher detected", "weak_cipher", "SSLCipherSuite TLSv1.2"},
+		{"Go weak cipher", "go", "RC4 weak cipher detected", "weak_cipher", "CipherSuites"},
+		{"Java weak cipher", "java", "3DES weak cipher detected", "weak_cipher", "setCipherSuites"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			finding := Finding{
+				Service: test.service,
+				Host:    "test.example.com",
+				Port:    443,
+				Issue:   test.issue,
+			}
+
+			remediation, err := determineRemediation(finding)
+			if err != nil {
+				t.Fatalf("remediation classification failed: %v", err)
+			}
+
+			if remediation.Type != test.expected {
+				t.Fatalf("expected remediation %q, got %q",
+					test.expected, remediation.Type)
+			}
+
+			config := buildConfiguration(
+				finding,
+				remediation,
+				templates[test.service],
+			)
+
+			if !strings.Contains(config, test.configMark) {
+				t.Errorf("generated %s configuration is missing %q",
+					test.service, test.configMark)
+			}
+		})
+	}
+}

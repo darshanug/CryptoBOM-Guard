@@ -1,0 +1,11 @@
+{
+  "file_path": "binary_path",
+  "layer_id": "layer_id",
+  "offset": "offset",
+  "matched_signature": "matched_signature",
+  "algorithm": "algorithm",
+  "severity": "severity",
+  "confidence": "confidence",
+  "evidence": "evidence",
+  "scanner": "scanner"
+}

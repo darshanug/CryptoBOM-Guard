@@ -20,7 +20,7 @@ The commands and outputs in this guide were run from the `binary-scanner/` direc
   - **OCI layout (Docker 29):** If the extracted archive has `index.json` and `blobs/sha256/`, the scanner parses `index.json`, follows the manifest blob(s) to their layer digests in order, and scans each layer blob. Gzip-compressed layers are detected by their `1f 8b` magic bytes and decompressed with `flate2`; uncompressed tar layers are read directly. Each finding's `layer_id` is the first 12 hex characters of the layer digest.
   - **Classic layer layout:** If the archive contains `layer.tar` files (e.g. `layer_a/layer.tar`), each layer is scanned separately and the finding's `layer_id` is taken from the layer's parent directory name.
   - If neither an OCI layout nor layer tars are found, the archive is treated as a plain tar: scanned files are reported with `source_type: "container_layer"` and `layer_id: "tar"`.
-  - Archive entries and link targets are validated before extraction; unsafe paths are skipped with a warning (see Section 7).
+  - Archive entries and link targets are validated before extraction; unsafe paths are skipped with a warning (see Section 8).
   - OCI layers are bounded to prevent decompression bombs: 1 GiB of decompressed data per layer, 100,000 entries per layer, and 500,000 entries total across the OCI archive. Exceeding a limit, a corrupt gzip layer, a missing blob, or a bad `index.json` prints a warning and skips the affected layer/archive while continuing with exit 0.
 - **File size limit and warnings**
   - Files larger than 512 MiB are skipped before being read, with a warning; use `--max-file-size <BYTES>` to change the limit (`0` disables it).
@@ -28,7 +28,8 @@ The commands and outputs in this guide were run from the `binary-scanner/` direc
 - **JSON output**
   - Writes a pretty-printed JSON array of findings to stdout, or to a file with `--output`.
   - With `--format object`, wraps the findings as `{"findings": [...]}` instead (the default remains `--format array`).
-  - Emits `[]` (or `{"findings": []}` with `--format object`) when nothing matched and exits successfully.
+  - With `--format cbom`, wraps and reshapes findings using a configurable field mapping (see Section 5).
+  - Emits `[]` (or `{"findings": []}` with `--format object`, or `{"findings": []}` plus optional metadata with `--format cbom`) when nothing matched and exits successfully.
 
 ## 2. Build and run
 
@@ -78,7 +79,8 @@ Options:
   -s, --signatures <SIGNATURES>  Signature database JSON [default: signatures.json]
   -o, --output <OUTPUT>          Output JSON file (defaults to stdout when omitted)
       --max-file-size <BYTES>    Maximum file size in bytes to scan (0 = no limit) [default: 536870912]
-      --format <FORMAT>          Output format: array or object wrapper [default: array] [possible values: array, object]
+      --format <FORMAT>          Output format: array, object, or CBOM export [default: array] [possible values: array, object, cbom]
+      --field-map <FILE>         JSON field mapping file for --format cbom
   -h, --help                     Print help
 ```
 
@@ -88,7 +90,8 @@ Options:
 | `-s, --signatures <SIGNATURES>` | Path to the signature database JSON. Defaults to `signatures.json`. |
 | `-o, --output <OUTPUT>` | Write pretty-printed JSON findings to this file instead of stdout; status is printed to stderr. |
 | `--max-file-size <BYTES>` | Maximum size of a file to scan in bytes. Defaults to `536870912` (512 MiB); files above the limit are skipped with a warning and never read. `0` disables the limit. |
-| `--format <FORMAT>` | Output format: `array` (default) emits a JSON array of findings; `object` emits `{"findings": [...]}` with no other top-level fields. Applies to stdout and `--output`. |
+| `--format <FORMAT>` | Output format: `array` (default) emits a JSON array of findings; `object` emits `{"findings": [...]}` with no other top-level fields; `cbom` emits `{"findings": [...]}` with each finding reshaped by the field mapping and optional metadata. Applies to stdout and `--output`. |
+| `--field-map <FILE>` | JSON field mapping file for `--format cbom`. Uses the built-in default mapping when omitted; only valid with `--format cbom`. |
 | `-h, --help` | Print help and exit with code 0. |
 
 ## 3. Example
@@ -309,9 +312,58 @@ Real JSON example from the classic layer scan in Section 3:
 ]
 ```
 
-When no findings match, the output is `[]` with `--format array` and `{"findings": []}` with `--format object`. With `--output`, the same JSON for the selected format is written to the file and a status line like `[ok] 2 findings written to /tmp/cbom-demo/findings.json` is written to stderr.
+When no findings match, the output is `[]` with `--format array`, `{"findings": []}` with `--format object`, and `{"findings": []}` plus any configured metadata with `--format cbom`. With `--output`, the same JSON for the selected format is written to the file and a status line like `[ok] 2 findings written to /tmp/cbom-demo/findings.json` is written to stderr.
 
-## 5. Signature database
+## 5. CBOM export
+
+`--format cbom` emits `{"findings": [...]}` like `--format object`, but each finding is renamed and reshaped through a field mapping. The default `--format array` and `--format object` outputs are unchanged. When `--field-map <FILE>` is omitted, the built-in default mapping is used; `--field-map` is accepted only with `--format cbom`.
+
+> **Assumption:** The built-in default output names below follow the project task sheet names (binary path, layer ID, offset, matched signature, algorithm, plus severity, confidence, evidence, and scanner under their current names). These names remain an assumption until the team agrees on the final CBOM format. The mapping is centralized in `default_field_map()`/`map_finding()` in `src/main.rs`, or can be overridden per run with `--field-map`.
+
+| Scanner field | Default CBOM output field |
+| --- | --- |
+| `file_path` | `binary_path` |
+| `layer_id` | `layer_id` |
+| `offset` | `offset` |
+| `matched_signature` | `matched_signature` |
+| `algorithm` | `algorithm` |
+| `severity` | `severity` |
+| `confidence` | `confidence` |
+| `evidence` | `evidence` |
+| `scanner` | `scanner` |
+
+`source_type` is not part of the built-in default mapping, but it can be added explicitly in a field-map file. Missing optional fields such as `layer_id` on plain files or `offset` on symbol findings are omitted by default.
+
+A field-map file is a JSON object mapping scanner field names to output field names. The recognized scanner fields are `source_type`, `file_path`, `layer_id`, `offset`, `matched_signature`, `algorithm`, `severity`, `confidence`, `evidence`, and `scanner`. Any other scanner field name is an error (exit 1, with a message naming the unknown field). The file may also contain:
+
+- `"constants": { ... }`: a JSON object whose fields are added to every finding.
+- `"metadata": { ... }`: a JSON object whose fields are added at the top level next to `"findings"`.
+- `"null_if_missing": true`: emit `null` for mapped optional fields that are absent. The default is `false`, which omits them.
+
+Example custom mapping:
+
+```json
+{
+  "file_path": "binary_path",
+  "layer_id": "layer_id",
+  "offset": "offset",
+  "matched_signature": "matched_signature",
+  "algorithm": "algorithm",
+  "severity": "severity",
+  "confidence": "confidence",
+  "evidence": "evidence",
+  "scanner": "scanner",
+  "constants": {"producer": "binary-scanner"},
+  "metadata": {"schema": "cbom-export", "version": 1},
+  "null_if_missing": true
+}
+```
+
+With `--format cbom` and this map, each finding gets the renamed fields plus `"producer": "binary-scanner"`, missing optional fields become `null`, and the top-level object has `"schema"` and `"version"` alongside `"findings"`.
+
+Checked-in sample outputs and the default map file are in `examples/cbom/`; `examples/cbom/README.md` contains the exact commands that generated them.
+
+## 6. Signature database
 
 The signature database is a JSON object with a required `signatures` array and an optional `symbols` array (treated as empty if omitted). A UTF-8 BOM at the start of the JSON file is accepted. Missing files, invalid UTF-8, invalid JSON, or missing required fields cause an error.
 
@@ -371,12 +423,12 @@ ELF symbol entries use the `symbols` array:
 
 All four fields (`id`, `algorithm`, `symbol`, `severity`) are required for symbol entries. A non-empty `symbol` matches when an ELF symbol name is equal to it or contains it as a substring.
 
-## 6. Exit codes
+## 7. Exit codes
 
 | Exit code | Meaning |
 | --- | --- |
 | `0` | Successful scan, including `[]` results, `--help`, and archives where unsafe entries or corrupt/missing OCI layers were skipped with warnings. |
-| `1` | Runtime error: missing input, unreadable/missing/malformed signature database, output write failure, or archive extraction failure. Errors are printed to stderr and stdout is empty. |
+| `1` | Runtime error: missing input, unreadable/missing/malformed signature database, invalid/unreadable `--field-map`, output write failure, or archive extraction failure. Errors are printed to stderr and stdout is empty. |
 | `2` | CLI usage error from argument parsing, such as an unknown flag or missing required `--input`. |
 
 Observed runs confirming these codes:
@@ -400,7 +452,7 @@ error: the following required arguments were not provided:
 -> exit 2
 ```
 
-## 7. Security notes
+## 8. Security notes
 
 - **Unsafe tar entries are skipped.** Before extraction, every outer and layer entry path is validated. Empty paths, NUL bytes, backslashes, absolute paths, Windows drive/UNC prefixes, and any `..` parent-directory components are rejected. `.` components are ignored. Rejected entries print a warning to stderr and scanning continues with the remaining safe entries; the process still exits 0.
   - Outer/plain tar warning prefix: `[warn] skipping unsafe tar entry: <path>`
@@ -419,7 +471,7 @@ error: the following required arguments were not provided:
 - **Text and empty files are skipped** by the binary heuristic before scanning. Malformed or empty hex patterns in the database are ignored without affecting valid signatures.
 - **Temporary workspaces** for tar extraction are created under the system temp directory and removed automatically on success or failure.
 
-## 8. Running tests
+## 9. Running tests
 
 Run from `binary-scanner/`:
 
@@ -431,11 +483,11 @@ cargo clippy --all-targets --all-features -- -D warnings
 
 Observed results:
 
-- `cargo test`: **20 unit tests + 34 CLI tests = 54 passed**, 0 failed, exit 0.
+- `cargo test`: **20 unit tests + 40 CLI tests = 60 passed**, 0 failed, exit 0.
 - `cargo fmt --all -- --check`: exit 0.
 - `cargo clippy --all-targets --all-features -- -D warnings`: exit 0.
 
-## 9. Limits and performance
+## 10. Limits and performance
 
 - **File size:** default limit is **512 MiB** (`536870912` bytes) per file, configurable with `--max-file-size <BYTES>`; `0` means no limit. Oversized files are skipped using metadata before opening and print `[warn] skipping <path>: file size <n> exceeds --max-file-size limit of <limit> bytes`. Files under the limit are still read fully into memory, so worst-case memory use for one file is the configured limit (about 512 MiB by default).
 - **File count and traversal:** directory and archive entries are scanned sequentially; symlinks are not followed. There is no entry cap for plain directory scans, while OCI layers remain capped at 100,000 entries per layer and 500,000 total. Unreadable files or directories print `[warn] skipping <path>: <error>` and scanning continues.
@@ -443,4 +495,4 @@ Observed results:
 - **Measured 64 MiB scan:** on this WSL/Linux setup, a 64 MiB file with the AES S-box at `0x3FFF000` was scanned with the bundled `signatures.json` (offset reported as `"0x3FFF000"`, exit 0):
   - `cargo run --release`: **4.16 s and 5.17 s** wall time on two warm runs (Cargo freshness check/startup accounted for about 3.2–4.0 s of that).
   - `target/release/binary-signature-engine` directly: **0.89 s and 0.91 s** wall time (first run 1.04 s).
-- **Measured test suite:** the CLI tests include the 64 MiB scan, a directory with 2,000 small files, and the output-format tests; all 34 CLI tests completed in **8.91 s** during `cargo test` (debug profile).
+- **Measured test suite:** the CLI tests include the 64 MiB scan, a directory with 2,000 small files, and the output-format tests; all 40 CLI tests completed in **6.03 s** during `cargo test` (debug profile).

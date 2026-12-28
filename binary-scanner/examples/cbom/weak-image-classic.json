@@ -1,0 +1,77 @@
+{
+  "findings": [
+    {
+      "algorithm": "AES",
+      "binary_path": "weak_service.elf",
+      "confidence": "high",
+      "evidence": "matched constant bytes 637c777bf26b6fc5",
+      "layer_id": "layer_a",
+      "matched_signature": "AES_SBOX_63_7C_77_7B",
+      "offset": "0x40",
+      "scanner": "binary-signature-engine",
+      "severity": "info"
+    },
+    {
+      "algorithm": "SHA-1",
+      "binary_path": "weak_service.elf",
+      "confidence": "high",
+      "evidence": "matched constant bytes 67452301",
+      "layer_id": "layer_a",
+      "matched_signature": "SHA1_INIT_H0",
+      "offset": "0x48",
+      "scanner": "binary-signature-engine",
+      "severity": "high"
+    },
+    {
+      "algorithm": "RSA",
+      "binary_path": "weak_service.elf",
+      "confidence": "high",
+      "evidence": "matched constant bytes 2a864886f70d010101",
+      "layer_id": "layer_a",
+      "matched_signature": "RSA_OID_1_2_840_113549_1_1_1",
+      "offset": "0x4C",
+      "scanner": "binary-signature-engine",
+      "severity": "warning"
+    },
+    {
+      "algorithm": "MD5",
+      "binary_path": "weak_service.elf",
+      "confidence": "high",
+      "evidence": "symbol/import matched: MD5_Init",
+      "layer_id": "layer_a",
+      "matched_signature": "OPENSSL_MD5_INIT",
+      "scanner": "binary-signature-engine",
+      "severity": "high"
+    },
+    {
+      "algorithm": "SHA-1",
+      "binary_path": "weak_service.elf",
+      "confidence": "high",
+      "evidence": "symbol/import matched: SHA1_Init",
+      "layer_id": "layer_a",
+      "matched_signature": "OPENSSL_SHA1_INIT",
+      "scanner": "binary-signature-engine",
+      "severity": "high"
+    },
+    {
+      "algorithm": "DES",
+      "binary_path": "weak_service.elf",
+      "confidence": "high",
+      "evidence": "symbol/import matched: EVP_des_cbc",
+      "layer_id": "layer_a",
+      "matched_signature": "OPENSSL_EVP_DES_CBC",
+      "scanner": "binary-signature-engine",
+      "severity": "high"
+    },
+    {
+      "algorithm": "RSA",
+      "binary_path": "weak_service.elf",
+      "confidence": "high",
+      "evidence": "symbol/import matched: RSA_generate_key",
+      "layer_id": "layer_a",
+      "matched_signature": "OPENSSL_RSA_GENERATE_KEY",
+      "scanner": "binary-signature-engine",
+      "severity": "warning"
+    }
+  ]
+}

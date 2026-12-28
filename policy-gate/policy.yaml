@@ -86,6 +86,14 @@ allowlist:
     algorithm: "MD5"
     justification: "Example scanner outputs and fixture generator intentionally demonstrate MD5_Init symbol detection; not production code."
 
+  - file: "binary-scanner/examples/cbom/*"
+    algorithm: "SHA1"
+    justification: "Generated CBOM example outputs for the checked-in mock-repo fixtures intentionally report SHA-1 detections; not production code."
+
+  - file: "binary-scanner/examples/cbom/*"
+    algorithm: "DES"
+    justification: "Generated CBOM example outputs for the checked-in mock-repo fixtures intentionally report DES detections; not production code."
+
   - file: "policy-gate/test_policy_gate.py"
     algorithm: "MD5"
     justification: "Intentional MD5 references in automated unit tests for policy gate validation."

@@ -3,7 +3,8 @@ use clap::Parser;
 use flate2::read::GzDecoder;
 use goblin::Object;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use serde_json::{Map, Value};
+use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
@@ -36,15 +37,20 @@ struct Args {
     #[arg(long, default_value_t = DEFAULT_MAX_FILE_SIZE, value_name = "BYTES")]
     max_file_size: u64,
 
-    /// Output format: array or object wrapper
+    /// Output format: array, object, or CBOM export
     #[arg(long, value_enum, default_value = "array")]
     format: OutputFormat,
+
+    /// JSON field mapping file for --format cbom
+    #[arg(long, value_name = "FILE")]
+    field_map: Option<PathBuf>,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, clap::ValueEnum)]
 enum OutputFormat {
     Array,
     Object,
+    Cbom,
 }
 
 // Top-level object wrapper for --format object. Add new optional top-level
@@ -55,10 +61,184 @@ struct ObjectOutput<'a> {
     findings: &'a [Finding],
 }
 
-fn render_output(findings: &[Finding], format: OutputFormat) -> Result<String> {
+const SCANNER_FIELDS: &[&str] = &[
+    "source_type",
+    "file_path",
+    "layer_id",
+    "offset",
+    "matched_signature",
+    "algorithm",
+    "severity",
+    "confidence",
+    "evidence",
+    "scanner",
+];
+
+#[derive(Debug)]
+struct FieldMap {
+    fields: BTreeMap<String, String>,
+    constants: Map<String, Value>,
+    metadata: Map<String, Value>,
+    null_if_missing: bool,
+}
+
+// These default CBOM output names are an assumption until the team agrees on
+// the final format. Keep the mapping here so it can change independently of
+// the scanner.
+fn default_field_map() -> FieldMap {
+    let fields = [
+        ("file_path", "binary_path"),
+        ("layer_id", "layer_id"),
+        ("offset", "offset"),
+        ("matched_signature", "matched_signature"),
+        ("algorithm", "algorithm"),
+        ("severity", "severity"),
+        ("confidence", "confidence"),
+        ("evidence", "evidence"),
+        ("scanner", "scanner"),
+    ]
+    .into_iter()
+    .map(|(scanner_field, output_field)| (scanner_field.to_string(), output_field.to_string()))
+    .collect();
+    FieldMap {
+        fields,
+        constants: Map::new(),
+        metadata: Map::new(),
+        null_if_missing: false,
+    }
+}
+
+fn load_field_map(path: Option<&Path>) -> Result<FieldMap> {
+    let Some(path) = path else {
+        return Ok(default_field_map());
+    };
+    let raw = fs::read_to_string(path)
+        .with_context(|| format!("reading field map {}", path.display()))?;
+    let raw = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    let document: Value = serde_json::from_str(raw)
+        .with_context(|| format!("parsing field map {}", path.display()))?;
+    let object = document
+        .as_object()
+        .with_context(|| format!("field map {} must be a JSON object", path.display()))?;
+
+    let mut map = FieldMap {
+        fields: BTreeMap::new(),
+        constants: Map::new(),
+        metadata: Map::new(),
+        null_if_missing: false,
+    };
+    for (key, value) in object {
+        match key.as_str() {
+            "constants" => {
+                map.constants = value
+                    .as_object()
+                    .with_context(|| {
+                        format!(
+                            "field map {}: 'constants' must be a JSON object",
+                            path.display()
+                        )
+                    })?
+                    .clone();
+            }
+            "metadata" => {
+                map.metadata = value
+                    .as_object()
+                    .with_context(|| {
+                        format!(
+                            "field map {}: 'metadata' must be a JSON object",
+                            path.display()
+                        )
+                    })?
+                    .clone();
+            }
+            "null_if_missing" => {
+                map.null_if_missing = value.as_bool().with_context(|| {
+                    format!(
+                        "field map {}: 'null_if_missing' must be true or false",
+                        path.display()
+                    )
+                })?;
+            }
+            field => {
+                if !SCANNER_FIELDS.contains(&field) {
+                    anyhow::bail!(
+                        "unknown scanner field '{}' in field map {} (valid fields: {})",
+                        field,
+                        path.display(),
+                        SCANNER_FIELDS.join(", ")
+                    );
+                }
+                let output_field = value.as_str().with_context(|| {
+                    format!(
+                        "field map {}: mapping for '{}' must be a string output field name",
+                        path.display(),
+                        field
+                    )
+                })?;
+                if output_field.is_empty() {
+                    anyhow::bail!(
+                        "field map {}: mapping for '{}' must not be empty",
+                        path.display(),
+                        field
+                    );
+                }
+                map.fields
+                    .insert(field.to_string(), output_field.to_string());
+            }
+        }
+    }
+    if map.metadata.contains_key("findings") {
+        anyhow::bail!(
+            "field map {}: metadata must not define reserved top-level key 'findings'",
+            path.display()
+        );
+    }
+    Ok(map)
+}
+
+// Reshape one finding according to the configured field mapping.
+fn map_finding(finding: &Finding, map: &FieldMap) -> Result<Value> {
+    let source = serde_json::to_value(finding)?;
+    let mut output = Map::new();
+    for (scanner_field, output_field) in &map.fields {
+        match source.get(scanner_field) {
+            Some(value) => {
+                output.insert(output_field.clone(), value.clone());
+            }
+            None if map.null_if_missing => {
+                output.insert(output_field.clone(), Value::Null);
+            }
+            None => {}
+        }
+    }
+    for (key, value) in &map.constants {
+        output.insert(key.clone(), value.clone());
+    }
+    Ok(Value::Object(output))
+}
+
+fn render_cbom_output(findings: &[Finding], map: &FieldMap) -> Result<String> {
+    let mapped = findings
+        .iter()
+        .map(|finding| map_finding(finding, map))
+        .collect::<Result<Vec<_>>>()?;
+    let mut output = map.metadata.clone();
+    output.insert("findings".to_string(), Value::Array(mapped));
+    Ok(serde_json::to_string_pretty(&Value::Object(output))?)
+}
+
+fn render_output(
+    findings: &[Finding],
+    format: OutputFormat,
+    field_map: Option<&FieldMap>,
+) -> Result<String> {
     match format {
         OutputFormat::Array => Ok(serde_json::to_string_pretty(findings)?),
         OutputFormat::Object => Ok(serde_json::to_string_pretty(&ObjectOutput { findings })?),
+        OutputFormat::Cbom => {
+            let field_map = field_map.context("missing CBOM field map")?;
+            render_cbom_output(findings, field_map)
+        }
     }
 }
 
@@ -1013,6 +1193,13 @@ fn scan_oci_layer_blob(
 
 fn main() -> Result<()> {
     let args = Args::parse();
+    let field_map = match args.format {
+        OutputFormat::Cbom => Some(load_field_map(args.field_map.as_deref())?),
+        _ if args.field_map.is_some() => {
+            anyhow::bail!("--field-map can only be used with --format cbom")
+        }
+        _ => None,
+    };
     let db = load_db(&args.signatures)?;
     let mut findings: Vec<Finding> = Vec::new();
 
@@ -1036,7 +1223,7 @@ fn main() -> Result<()> {
         scan_dir(input, &db, &mut findings, args.max_file_size);
     }
 
-    let json = render_output(&findings, args.format)?;
+    let json = render_output(&findings, args.format, field_map.as_ref())?;
     if let Some(out_path) = args.output {
         fs::write(&out_path, &json).with_context(|| format!("write {}", out_path.display()))?;
         eprintln!(

@@ -6,9 +6,22 @@ from processor import classify_algorithm
 
 def generate_cbom(findings):
     components = []
+    observations = []
 
     for finding in findings:
         category = classify_algorithm(finding["algorithm"])
+
+        algorithm = finding["algorithm"].strip().upper()
+
+        if (
+            category in {"informational", "configuration", "unknown"}
+            or algorithm == "TLS<1.2 / SSLV3"
+        ):
+            observations.append({
+                "name": "cryptobom-guard:observation",
+                "value": json.dumps(finding, sort_keys=True)
+            })
+            continue
 
         asset_type = (
             "protocol"
@@ -57,6 +70,7 @@ def generate_cbom(findings):
         "version": 1,
         "metadata": {
             "timestamp": datetime.now(timezone.utc).isoformat(),
+            "properties": observations,
             "tools": {
                 "components": [
                     {

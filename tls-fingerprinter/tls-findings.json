@@ -8,7 +8,19 @@
             "algorithm": "AES",
             "library": null,
             "key_size": 128,
-            "severity": "unknown"
+            "severity": "unknown",
+            "protocol": "TLS 1.2",
+            "cipher_suite": "TLS_RSA_WITH_AES_128_CBC_SHA",
+            "key_exchange": "RSA",
+            "encryption_algorithm": "AES-128-CBC",
+            "mac_algorithm": "SHA-1",
+            "certificate_subject": "CN=localhost",
+            "certificate_issuer": "CN=localhost",
+            "certificate_not_before": "2026-12-19T06:13:27Z",
+            "certificate_not_after": "2026-12-20T06:13:27Z",
+            "certificate_signature_algorithm": "SHA256-RSA",
+            "certificate_public_key_algorithm": "RSA",
+            "certificate_public_key_size": 2048
         }
     ]
 }

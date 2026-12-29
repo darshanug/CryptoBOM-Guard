@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rsa"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -107,14 +108,27 @@ func captureLive(device string) {
 }
 
 type TLSFinding struct {
-	Source    string  `json:"source"`
-	File      *string `json:"file"`
-	Host      *string `json:"host"`
-	Line      *int    `json:"line"`
-	Algorithm string  `json:"algorithm"`
-	Library   *string `json:"library"`
-	KeySize   *int    `json:"key_size"`
-	Severity  string  `json:"severity"`
+	Source                        string   `json:"source"`
+	File                          *string  `json:"file"`
+	Host                          *string  `json:"host"`
+	Line                          *int     `json:"line"`
+	Algorithm                     string   `json:"algorithm"`
+	Library                       *string  `json:"library"`
+	KeySize                       *int     `json:"key_size"`
+	Severity                      string   `json:"severity"`
+	Protocol                      string   `json:"protocol,omitempty"`
+	CipherSuite                   string   `json:"cipher_suite,omitempty"`
+	KeyExchange                   string   `json:"key_exchange,omitempty"`
+	EncryptionAlgorithm           string   `json:"encryption_algorithm,omitempty"`
+	MACAlgorithm                  string   `json:"mac_algorithm,omitempty"`
+	CertificateSubject            string   `json:"certificate_subject,omitempty"`
+	CertificateIssuer             string   `json:"certificate_issuer,omitempty"`
+	CertificateDNSNames           []string `json:"certificate_dns_names,omitempty"`
+	CertificateNotBefore          string   `json:"certificate_not_before,omitempty"`
+	CertificateNotAfter           string   `json:"certificate_not_after,omitempty"`
+	CertificateSignatureAlgorithm string   `json:"certificate_signature_algorithm,omitempty"`
+	CertificatePublicKeyAlgorithm string   `json:"certificate_public_key_algorithm,omitempty"`
+	CertificatePublicKeySize      *int     `json:"certificate_public_key_size,omitempty"`
 }
 
 type packetStats struct {
@@ -169,21 +183,37 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 			cipher, cipherSuiteName(cipher))
 
 		if host, exists := stats.hosts[key]; exists {
-			algorithm, keySize, ok := classifyCipherSuite(cipherSuiteName(cipher))
+			suiteName := cipherSuiteName(cipher)
+			algorithm, keySize, ok := classifyCipherSuite(suiteName)
+
 			if ok {
-				hostWithPort := net.JoinHostPort(host, fmt.Sprintf("%d", tcp.SrcPort))
+				keyExchange, encryption, mac := cipherSuiteDetails(suiteName)
+				hostWithPort := net.JoinHostPort(
+					host,
+					fmt.Sprintf("%d", tcp.SrcPort),
+				)
+
 				stats.findings = append(stats.findings, TLSFinding{
-					Source:    "tls",
-					File:      nil,
-					Host:      &hostWithPort,
-					Line:      nil,
-					Algorithm: algorithm,
-					Library:   nil,
-					KeySize:   &keySize,
-					Severity:  "unknown",
+					Source:              "tls",
+					File:                nil,
+					Host:                &hostWithPort,
+					Line:                nil,
+					Algorithm:           algorithm,
+					Library:             nil,
+					KeySize:             &keySize,
+					Severity:            "unknown",
+					Protocol:            tlsVersionName(negotiated),
+					CipherSuite:         suiteName,
+					KeyExchange:         keyExchange,
+					EncryptionAlgorithm: encryption,
+					MACAlgorithm:        mac,
 				})
 			}
 		}
+	}
+
+	if cert, err := parseCertificateFromTLSRecords(payload); err == nil {
+		attachCertificateToFinding(stats, key, tcp.SrcPort, cert)
 	}
 
 	if len(payload) < 5 {
@@ -342,6 +372,60 @@ func classifyCipherSuite(name string) (string, int, bool) {
 		return "AES", 128, true
 	}
 	return "", 0, false
+}
+
+func cipherSuiteDetails(name string) (string, string, string) {
+	switch name {
+	case "TLS_RSA_WITH_AES_128_CBC_SHA":
+		return "RSA", "AES-128-CBC", "SHA-1"
+
+	case "TLS_RSA_WITH_AES_256_CBC_SHA":
+		return "RSA", "AES-256-CBC", "SHA-1"
+
+	case "TLS_RSA_WITH_AES_128_CBC_SHA256":
+		return "RSA", "AES-128-CBC", "SHA-256"
+
+	case "TLS_RSA_WITH_AES_256_CBC_SHA256":
+		return "RSA", "AES-256-CBC", "SHA-256"
+
+	case "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA":
+		return "ECDHE", "AES-128-CBC", "SHA-1"
+
+	case "TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA":
+		return "ECDHE", "AES-256-CBC", "SHA-1"
+
+	case "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256":
+		return "ECDHE", "AES-128-GCM", ""
+
+	case "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384":
+		return "ECDHE", "AES-256-GCM", ""
+
+	case "TLS_AES_128_GCM_SHA256":
+		return "", "AES-128-GCM", ""
+
+	case "TLS_AES_256_GCM_SHA384":
+		return "Negotiated separately", "AES-256-GCM", ""
+
+	case "TLS_CHACHA20_POLY1305_SHA256":
+		return "Negotiated separately", "CHACHA20-POLY1305", ""
+	}
+
+	return "Unknown", "Unknown", ""
+}
+
+func tlsVersionName(version uint16) string {
+	switch version {
+	case 0x0301:
+		return "TLS 1.0"
+	case 0x0302:
+		return "TLS 1.1"
+	case 0x0303:
+		return "TLS 1.2"
+	case 0x0304:
+		return "TLS 1.3"
+	default:
+		return fmt.Sprintf("Unknown (0x%04x)", version)
+	}
 }
 
 func cipherSuiteName(id uint16) string {
@@ -567,6 +651,128 @@ func parseServerHello(payload []byte) (bool, uint16, uint16, uint16) {
 	}
 
 	return true, legacyVersion, cipherSuite, negotiatedVersion
+}
+
+func parseCertificateFromTLSRecords(payload []byte) (*x509.Certificate, error) {
+	offset := 0
+
+	for offset+5 <= len(payload) {
+		if payload[offset] != 22 {
+			break
+		}
+
+		recordLength := int(binary.BigEndian.Uint16(payload[offset+3 : offset+5]))
+		recordEnd := offset + 5 + recordLength
+
+		if recordEnd > len(payload) {
+			break
+		}
+
+		record := payload[offset+5 : recordEnd]
+
+		for pos := 0; pos+4 <= len(record); {
+			msgType := record[pos]
+			msgLength := int(record[pos+1])<<16 |
+				int(record[pos+2])<<8 |
+				int(record[pos+3])
+
+			msgEnd := pos + 4 + msgLength
+			if msgEnd > len(record) {
+				break
+			}
+
+			if msgType == 11 {
+				body := record[pos+4 : msgEnd]
+
+				if len(body) < 6 {
+					return nil, fmt.Errorf("invalid certificate message")
+				}
+
+				listLength := int(body[0])<<16 |
+					int(body[1])<<8 |
+					int(body[2])
+
+				if listLength > len(body)-3 {
+					return nil, fmt.Errorf("invalid certificate list length")
+				}
+
+				if listLength < 3 {
+					return nil, fmt.Errorf("empty certificate list")
+				}
+
+				certLength := int(body[3])<<16 |
+					int(body[4])<<8 |
+					int(body[5])
+
+				if certLength == 0 || certLength > listLength-3 {
+					return nil, fmt.Errorf("invalid certificate length")
+				}
+
+				return x509.ParseCertificate(body[6 : 6+certLength])
+			}
+
+			pos = msgEnd
+		}
+
+		offset = recordEnd
+	}
+
+	return nil, fmt.Errorf("certificate handshake not found")
+}
+
+func attachCertificateToFinding(
+	stats *packetStats,
+	key string,
+	serverPort layers.TCPPort,
+	cert *x509.Certificate,
+) {
+	host, exists := stats.hosts[key]
+	if !exists {
+		return
+	}
+
+	hostWithPort := net.JoinHostPort(
+		host,
+		fmt.Sprintf("%d", serverPort),
+	)
+
+	var publicKeySize int
+
+	switch key := cert.PublicKey.(type) {
+	case *rsa.PublicKey:
+		publicKeySize = key.N.BitLen()
+
+	case *ecdsa.PublicKey:
+		publicKeySize = key.Curve.Params().BitSize
+
+	case ed25519.PublicKey:
+		publicKeySize = len(key) * 8
+	}
+
+	for i := len(stats.findings) - 1; i >= 0; i-- {
+		finding := &stats.findings[i]
+
+		if finding.Host == nil || *finding.Host != hostWithPort {
+			continue
+		}
+
+		finding.CertificateSubject = cert.Subject.String()
+		finding.CertificateIssuer = cert.Issuer.String()
+		finding.CertificateDNSNames = cert.DNSNames
+		finding.CertificateNotBefore = cert.NotBefore.Format(time.RFC3339)
+		finding.CertificateNotAfter = cert.NotAfter.Format(time.RFC3339)
+		finding.CertificateSignatureAlgorithm = cert.SignatureAlgorithm.String()
+		finding.CertificatePublicKeyAlgorithm = cert.PublicKeyAlgorithm.String()
+		finding.CertificatePublicKeySize = &publicKeySize
+
+		fmt.Println("\nCertificate extracted from PCAP!")
+		fmt.Println("Subject:", finding.CertificateSubject)
+		fmt.Println("Issuer:", finding.CertificateIssuer)
+		fmt.Println("Public Key Algorithm:", finding.CertificatePublicKeyAlgorithm)
+		fmt.Println("Public Key Size:", publicKeySize)
+
+		return
+	}
 }
 
 func inspectCertificate(host string) {

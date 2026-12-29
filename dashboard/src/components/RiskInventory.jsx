@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import AssetEvidence from "./AssetEvidence.jsx";
 
 function RiskInventory({ assets }) {
     const [search, setSearch] = useState("");
@@ -15,6 +16,11 @@ function RiskInventory({ assets }) {
             asset.file,
             asset.host,
             asset.repository,
+            asset.protocol,
+            asset.cipherSuite,
+            asset.keyExchange,
+            asset.matchedSignature,
+            asset.certificateIssuer,
             asset.evidence
         ]
             .filter(Boolean)
@@ -149,7 +155,10 @@ function RiskInventory({ assets }) {
                                         ? `:${asset.line}`
                                         : ""}
                                 </td>
-                                <td>{asset.evidence ?? "N/A"}</td>
+                                <td>
+                                    {asset.evidence ?? "N/A"}
+                                    <AssetEvidence asset={asset} />
+                                </td>
                             </tr>
                         ))}
                     </tbody>

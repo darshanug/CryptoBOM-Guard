@@ -568,3 +568,30 @@ footer {
         height: 320px;
     }
 }
+
+.asset-evidence {
+    margin-top: 10px;
+    min-width: 180px;
+}
+
+.asset-evidence summary {
+    cursor: pointer;
+    color: #60a5fa;
+    font-size: 0.85rem;
+}
+
+.asset-evidence dl {
+    margin: 10px 0;
+}
+
+.asset-evidence dt {
+    font-size: 0.75rem;
+    font-weight: 600;
+    opacity: 0.8;
+}
+
+.asset-evidence dd {
+    margin: 3px 0 10px;
+    overflow-wrap: anywhere;
+    font-size: 0.85rem;
+}

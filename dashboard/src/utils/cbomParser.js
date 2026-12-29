@@ -134,6 +134,98 @@ export function parseCBOM(cbom) {
                 getProperty(component, "evidence")
             ),
 
+            sourceType: toText(
+                getProperty(component, "source_type")
+            ),
+
+            binaryPath: toText(
+                getProperty(component, "binary_path")
+            ),
+
+            layerId: toText(
+                getProperty(component, "layer_id")
+            ),
+
+            offset: toText(
+                getProperty(component, "offset")
+            ),
+
+            matchedSignature: toText(
+                getProperty(component, "matched_signature")
+            ),
+
+            confidence: toText(
+                getProperty(component, "confidence")
+            ),
+
+            scanner: toText(
+                getProperty(component, "scanner")
+            ),
+
+            originalSeverity: toText(
+                getProperty(component, "original_severity")
+            ),
+
+            protocol: toText(
+                getProperty(component, "protocol")
+            ),
+
+            cipherSuite: toText(
+                getProperty(component, "cipher_suite")
+            ),
+
+            keyExchange: toText(
+                getProperty(component, "key_exchange")
+            ),
+
+            encryptionAlgorithm: toText(
+                getProperty(component, "encryption_algorithm")
+            ),
+
+            macAlgorithm: toText(
+                getProperty(component, "mac_algorithm")
+            ),
+
+            certificateSubject: toText(
+                getProperty(component, "certificate_subject")
+            ),
+
+            certificateIssuer: toText(
+                getProperty(component, "certificate_issuer")
+            ),
+
+            certificateNotBefore: toText(
+                getProperty(component, "certificate_not_before")
+            ),
+
+            certificateNotAfter: toText(
+                getProperty(component, "certificate_not_after")
+            ),
+
+            certificateSignatureAlgorithm: toText(
+                getProperty(component, "certificate_signature_algorithm")
+            ),
+
+            certificatePublicKeyAlgorithm: toText(
+                getProperty(component, "certificate_public_key_algorithm")
+            ),
+
+            language: toText(
+                getProperty(component, "language")
+            ),
+
+            ruleId: toText(
+                getProperty(component, "rule_id")
+            ),
+
+            category: toText(
+                getProperty(component, "category")
+            ),
+
+            certificatePublicKeySize: toPositiveInteger(
+                getProperty(component, "certificate_public_key_size")
+            ),
+
             riskScore: toRiskScore(
                 getProperty(component, "risk_score")
             ),

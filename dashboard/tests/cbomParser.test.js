@@ -214,3 +214,115 @@ test("rejects boolean risk score", () => {
 
     assert.equal(assets[0].riskScore, null);
 });
+
+test("preserves TLS protocol and cipher suite", () => {
+    const [asset] = parseCBOM(createCBOM([
+        {
+            name: "cryptobom-guard:protocol",
+            value: "TLS 1.2"
+        },
+        {
+            name: "cryptobom-guard:cipher_suite",
+            value: "TLS_RSA_WITH_AES_128_CBC_SHA"
+        }
+    ]));
+
+    assert.equal(asset.protocol, "TLS 1.2");
+    assert.equal(
+        asset.cipherSuite,
+        "TLS_RSA_WITH_AES_128_CBC_SHA"
+    );
+});
+
+test("preserves TLS cryptographic algorithms", () => {
+    const [asset] = parseCBOM(createCBOM([
+        {
+            name: "cryptobom-guard:key_exchange",
+            value: "RSA"
+        },
+        {
+            name: "cryptobom-guard:encryption_algorithm",
+            value: "AES-128-CBC"
+        },
+        {
+            name: "cryptobom-guard:mac_algorithm",
+            value: "SHA-1"
+        }
+    ]));
+
+    assert.equal(asset.keyExchange, "RSA");
+    assert.equal(asset.encryptionAlgorithm, "AES-128-CBC");
+    assert.equal(asset.macAlgorithm, "SHA-1");
+});
+
+test("preserves certificate public key metadata", () => {
+    const [asset] = parseCBOM(createCBOM([
+        {
+            name: "cryptobom-guard:certificate_public_key_algorithm",
+            value: "RSA"
+        },
+        {
+            name: "cryptobom-guard:certificate_public_key_size",
+            value: "2048"
+        }
+    ]));
+
+    assert.equal(asset.certificatePublicKeyAlgorithm, "RSA");
+    assert.equal(asset.certificatePublicKeySize, 2048);
+});
+
+test("preserves binary signature evidence", () => {
+    const [asset] = parseCBOM(createCBOM([
+        {
+            name: "cryptobom-guard:offset",
+            value: "0x40"
+        },
+        {
+            name: "cryptobom-guard:matched_signature",
+            value: "AES_SBOX_63_7C_77_7B"
+        },
+        {
+            name: "cryptobom-guard:confidence",
+            value: "high"
+        }
+    ]));
+
+    assert.equal(asset.offset, "0x40");
+    assert.equal(asset.matchedSignature, "AES_SBOX_63_7C_77_7B");
+    assert.equal(asset.confidence, "high");
+});
+
+test("preserves original scanner severity", () => {
+    const [asset] = parseCBOM(createCBOM([
+        {
+            name: "cryptobom-guard:severity",
+            value: "unknown"
+        },
+        {
+            name: "cryptobom-guard:original_severity",
+            value: "warning"
+        }
+    ]));
+
+    assert.equal(asset.severity, "unknown");
+    assert.equal(asset.originalSeverity, "warning");
+});
+
+test("missing extended metadata remains null", () => {
+    const [asset] = parseCBOM(createCBOM());
+
+    assert.equal(asset.protocol, null);
+    assert.equal(asset.confidence, null);
+    assert.equal(asset.certificatePublicKeySize, null);
+});
+
+test("rejects invalid certificate key size", () => {
+    const [asset] = parseCBOM(createCBOM([
+        {
+            name: "cryptobom-guard:certificate_public_key_size",
+            value: "-2048"
+        }
+    ]));
+
+    assert.equal(asset.certificatePublicKeySize, null);
+});

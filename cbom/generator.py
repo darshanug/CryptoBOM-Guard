@@ -1,4 +1,4 @@
-﻿import json
+import json
 import uuid
 from datetime import datetime, timezone
 from processor import classify_algorithm
@@ -30,7 +30,17 @@ def generate_cbom(findings):
             "source", "file", "host", "line",
             "library", "key_size", "severity",
             "service", "repository", "evidence",
-            "risk_score", "language", "rule_id", "category"
+            "risk_score", "language", "rule_id", "category",
+            "binary_path", "source_type", "layer_id",
+            "offset", "matched_signature", "confidence",
+            "scanner", "protocol", "cipher_suite",
+            "key_exchange", "encryption_algorithm",
+            "mac_algorithm", "certificate_subject",
+            "certificate_issuer", "certificate_not_before",
+            "certificate_not_after",
+            "certificate_signature_algorithm",
+            "certificate_public_key_algorithm",
+            "certificate_public_key_size"
         ]:
             if finding.get(field) is not None:
                 component["properties"].append({

@@ -1,3 +1,5 @@
+from risk_metadata import validate_risk_metadata
+
 REQUIRED_FIELDS = {
     "source", "file", "host", "line",
     "algorithm", "library", "key_size", "severity"
@@ -63,5 +65,10 @@ def validate_finding(finding):
             return False, "Risk score must be a number."
         if not 0 <= risk_score <= 100:
             return False, "Risk score must be between 0 and 100."
+
+    risk_errors = validate_risk_metadata(finding)
+
+    if risk_errors:
+        return False, "; ".join(risk_errors)
 
     return True, "Valid finding"

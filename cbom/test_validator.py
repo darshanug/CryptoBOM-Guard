@@ -80,5 +80,55 @@ class TestValidator(unittest.TestCase):
         self.assertTrue(valid)
 
 
+    def test_valid_quantum_metadata(self):
+        finding = {
+            **self.finding,
+            "risk_score": 88,
+            "risk_level": "critical",
+            "quantum_classification": "shor-vulnerable",
+            "quantum_exposure_score": 85,
+            "risk_methodology": "cryptobom-risk-v1"
+        }
+
+        valid, message = validate_finding(finding)
+        self.assertTrue(valid, message)
+
+    def test_invalid_quantum_classification(self):
+        finding = {
+            **self.finding,
+            "quantum_classification": "invalid"
+        }
+
+        valid, message = validate_finding(finding)
+        self.assertFalse(valid)
+
+    def test_invalid_quantum_exposure(self):
+        finding = {
+            **self.finding,
+            "quantum_exposure_score": 150
+        }
+
+        valid, message = validate_finding(finding)
+        self.assertFalse(valid)
+
+    def test_invalid_risk_level(self):
+        finding = {
+            **self.finding,
+            "risk_level": "invalid"
+        }
+
+        valid, message = validate_finding(finding)
+        self.assertFalse(valid)
+
+    def test_invalid_risk_methodology(self):
+        finding = {
+            **self.finding,
+            "risk_methodology": ""
+        }
+
+        valid, message = validate_finding(finding)
+        self.assertFalse(valid)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -33,7 +33,7 @@ def generate_cbom(findings):
             "risk_score", "language", "rule_id", "category",
             "binary_path", "source_type", "layer_id",
             "offset", "matched_signature", "confidence",
-            "scanner", "protocol", "cipher_suite",
+            "scanner", "original_severity", "protocol", "cipher_suite",
             "key_exchange", "encryption_algorithm",
             "mac_algorithm", "certificate_subject",
             "certificate_issuer", "certificate_not_before",

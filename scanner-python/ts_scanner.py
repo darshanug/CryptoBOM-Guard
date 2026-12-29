@@ -20,6 +20,7 @@ import tree_sitter_python
 from tree_sitter import Language, Parser
 
 from rules import RULES, LIBRARY, WEAK
+from risk_scoring import score_report
 
 __version__ = "0.1.0"
 
@@ -173,6 +174,7 @@ def main():
         "total_findings": len(findings),
         "findings": findings,
     }
+    report = score_report(report)
     text = json.dumps(report, indent=2)
     if args.out:
         Path(args.out).write_text(text, encoding="utf-8")

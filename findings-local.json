@@ -16,7 +16,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "java-import",
-      "evidence": "import javax.crypto.Cipher;"
+      "evidence": "import javax.crypto.Cipher;",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -30,7 +34,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "java-import",
-      "evidence": "import java.security.MessageDigest;"
+      "evidence": "import java.security.MessageDigest;",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -44,7 +52,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "java-import",
-      "evidence": "import java.security.KeyPairGenerator;"
+      "evidence": "import java.security.KeyPairGenerator;",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -58,7 +70,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "java-import",
-      "evidence": "import javax.net.ssl.SSLContext;"
+      "evidence": "import javax.net.ssl.SSLContext;",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -72,7 +88,11 @@
       "category": "broken",
       "severity": "critical",
       "rule_id": "java-des",
-      "evidence": "Cipher des = Cipher.getInstance(\"DES/ECB/PKCS5Padding\");"
+      "evidence": "Cipher des = Cipher.getInstance(\"DES/ECB/PKCS5Padding\");",
+      "risk_score": 95,
+      "risk_level": "critical",
+      "quantum_classification": "grover-impacted",
+      "quantum_exposure_score": 30
     },
     {
       "source": "static",
@@ -86,7 +106,11 @@
       "category": "broken",
       "severity": "high",
       "rule_id": "java-3des",
-      "evidence": "Cipher tdes = Cipher.getInstance(\"DESede/CBC/PKCS5Padding\");"
+      "evidence": "Cipher tdes = Cipher.getInstance(\"DESede/CBC/PKCS5Padding\");",
+      "risk_score": 80,
+      "risk_level": "critical",
+      "quantum_classification": "grover-impacted",
+      "quantum_exposure_score": 30
     },
     {
       "source": "static",
@@ -100,7 +124,11 @@
       "category": "weak-config",
       "severity": "high",
       "rule_id": "java-aes-ecb",
-      "evidence": "Cipher aes = Cipher.getInstance(\"AES/ECB/PKCS5Padding\");"
+      "evidence": "Cipher aes = Cipher.getInstance(\"AES/ECB/PKCS5Padding\");",
+      "risk_score": 80,
+      "risk_level": "critical",
+      "quantum_classification": "grover-impacted",
+      "quantum_exposure_score": 30
     },
     {
       "source": "static",
@@ -114,7 +142,11 @@
       "category": "broken",
       "severity": "high",
       "rule_id": "java-md5",
-      "evidence": "MessageDigest md5 = MessageDigest.getInstance(\"MD5\");"
+      "evidence": "MessageDigest md5 = MessageDigest.getInstance(\"MD5\");",
+      "risk_score": 80,
+      "risk_level": "critical",
+      "quantum_classification": "grover-impacted",
+      "quantum_exposure_score": 30
     },
     {
       "source": "static",
@@ -128,7 +160,11 @@
       "category": "broken",
       "severity": "high",
       "rule_id": "java-sha1",
-      "evidence": "MessageDigest sha1 = MessageDigest.getInstance(\"SHA-1\");"
+      "evidence": "MessageDigest sha1 = MessageDigest.getInstance(\"SHA-1\");",
+      "risk_score": 80,
+      "risk_level": "critical",
+      "quantum_classification": "grover-impacted",
+      "quantum_exposure_score": 30
     },
     {
       "source": "static",
@@ -142,7 +178,11 @@
       "category": "quantum-vulnerable",
       "severity": "medium",
       "rule_id": "java-rsa",
-      "evidence": "KeyPairGenerator kpg = KeyPairGenerator.getInstance(\"RSA\");"
+      "evidence": "KeyPairGenerator kpg = KeyPairGenerator.getInstance(\"RSA\");",
+      "risk_score": 68,
+      "risk_level": "high",
+      "quantum_classification": "shor-vulnerable",
+      "quantum_exposure_score": 85
     },
     {
       "source": "static",
@@ -156,7 +196,11 @@
       "category": "weak-config",
       "severity": "high",
       "rule_id": "java-keysize",
-      "evidence": "kpg.initialize(1024);"
+      "evidence": "kpg.initialize(1024);",
+      "risk_score": 75,
+      "risk_level": "high",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -170,7 +214,11 @@
       "category": "quantum-vulnerable",
       "severity": "medium",
       "rule_id": "java-ec",
-      "evidence": "KeyPairGenerator ec = KeyPairGenerator.getInstance(\"EC\");"
+      "evidence": "KeyPairGenerator ec = KeyPairGenerator.getInstance(\"EC\");",
+      "risk_score": 68,
+      "risk_level": "high",
+      "quantum_classification": "shor-vulnerable",
+      "quantum_exposure_score": 85
     },
     {
       "source": "static",
@@ -184,7 +232,11 @@
       "category": "weak-config",
       "severity": "high",
       "rule_id": "java-old-tls",
-      "evidence": "SSLContext ctx = SSLContext.getInstance(\"TLSv1\");"
+      "evidence": "SSLContext ctx = SSLContext.getInstance(\"TLSv1\");",
+      "risk_score": 75,
+      "risk_level": "high",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -198,7 +250,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "cpp-import",
-      "evidence": "#include <openssl/md5.h>"
+      "evidence": "#include <openssl/md5.h>",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -212,7 +268,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "cpp-import",
-      "evidence": "#include <openssl/des.h>"
+      "evidence": "#include <openssl/des.h>",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -226,7 +286,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "cpp-import",
-      "evidence": "#include <openssl/rsa.h>"
+      "evidence": "#include <openssl/rsa.h>",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -240,7 +304,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "cpp-import",
-      "evidence": "#include <openssl/evp.h>"
+      "evidence": "#include <openssl/evp.h>",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -254,7 +322,11 @@
       "category": "broken",
       "severity": "high",
       "rule_id": "cpp-md5",
-      "evidence": "MD5((const unsigned char*)\"data\", 4, out);"
+      "evidence": "MD5((const unsigned char*)\"data\", 4, out);",
+      "risk_score": 80,
+      "risk_level": "critical",
+      "quantum_classification": "grover-impacted",
+      "quantum_exposure_score": 30
     },
     {
       "source": "static",
@@ -268,7 +340,11 @@
       "category": "broken",
       "severity": "critical",
       "rule_id": "cpp-des",
-      "evidence": "const EVP_CIPHER *c = EVP_des_cbc();"
+      "evidence": "const EVP_CIPHER *c = EVP_des_cbc();",
+      "risk_score": 95,
+      "risk_level": "critical",
+      "quantum_classification": "grover-impacted",
+      "quantum_exposure_score": 30
     },
     {
       "source": "static",
@@ -282,7 +358,11 @@
       "category": "weak-config",
       "severity": "high",
       "rule_id": "cpp-aes-ecb",
-      "evidence": "const EVP_CIPHER *a = EVP_aes_128_ecb();"
+      "evidence": "const EVP_CIPHER *a = EVP_aes_128_ecb();",
+      "risk_score": 80,
+      "risk_level": "critical",
+      "quantum_classification": "grover-impacted",
+      "quantum_exposure_score": 30
     },
     {
       "source": "static",
@@ -296,7 +376,11 @@
       "category": "quantum-vulnerable",
       "severity": "high",
       "rule_id": "cpp-rsa",
-      "evidence": "RSA_generate_key_ex(rsa, 1024, e, NULL);"
+      "evidence": "RSA_generate_key_ex(rsa, 1024, e, NULL);",
+      "risk_score": 88,
+      "risk_level": "critical",
+      "quantum_classification": "shor-vulnerable",
+      "quantum_exposure_score": 85
     },
     {
       "source": "static",
@@ -310,7 +394,11 @@
       "category": "broken",
       "severity": "high",
       "rule_id": "cpp-sha1",
-      "evidence": "SHA1((const unsigned char*)\"data\", 4, out);"
+      "evidence": "SHA1((const unsigned char*)\"data\", 4, out);",
+      "risk_score": 80,
+      "risk_level": "critical",
+      "quantum_classification": "grover-impacted",
+      "quantum_exposure_score": 30
     },
     {
       "source": "static",
@@ -324,7 +412,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "go-import",
-      "evidence": "\"crypto/des\""
+      "evidence": "\"crypto/des\"",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -338,7 +430,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "go-import",
-      "evidence": "\"crypto/ecdsa\""
+      "evidence": "\"crypto/ecdsa\"",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -352,7 +448,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "go-import",
-      "evidence": "\"crypto/elliptic\""
+      "evidence": "\"crypto/elliptic\"",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -366,7 +466,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "go-import",
-      "evidence": "\"crypto/md5\""
+      "evidence": "\"crypto/md5\"",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -380,7 +484,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "go-import",
-      "evidence": "\"crypto/rand\""
+      "evidence": "\"crypto/rand\"",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -394,7 +502,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "go-import",
-      "evidence": "\"crypto/rsa\""
+      "evidence": "\"crypto/rsa\"",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -408,7 +520,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "go-import",
-      "evidence": "\"crypto/sha1\""
+      "evidence": "\"crypto/sha1\"",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -422,7 +538,11 @@
       "category": "broken",
       "severity": "high",
       "rule_id": "go-md5",
-      "evidence": "_ = md5.New()"
+      "evidence": "_ = md5.New()",
+      "risk_score": 80,
+      "risk_level": "critical",
+      "quantum_classification": "grover-impacted",
+      "quantum_exposure_score": 30
     },
     {
       "source": "static",
@@ -436,7 +556,11 @@
       "category": "broken",
       "severity": "high",
       "rule_id": "go-sha1",
-      "evidence": "_ = sha1.Sum([]byte(\"x\"))"
+      "evidence": "_ = sha1.Sum([]byte(\"x\"))",
+      "risk_score": 80,
+      "risk_level": "critical",
+      "quantum_classification": "grover-impacted",
+      "quantum_exposure_score": 30
     },
     {
       "source": "static",
@@ -450,7 +574,11 @@
       "category": "broken",
       "severity": "critical",
       "rule_id": "go-des",
-      "evidence": "_, _ = des.NewCipher([]byte(\"12345678\"))"
+      "evidence": "_, _ = des.NewCipher([]byte(\"12345678\"))",
+      "risk_score": 95,
+      "risk_level": "critical",
+      "quantum_classification": "grover-impacted",
+      "quantum_exposure_score": 30
     },
     {
       "source": "static",
@@ -464,7 +592,11 @@
       "category": "quantum-vulnerable",
       "severity": "high",
       "rule_id": "go-rsa",
-      "evidence": "_, _ = rsa.GenerateKey(rand.Reader, 1024)"
+      "evidence": "_, _ = rsa.GenerateKey(rand.Reader, 1024)",
+      "risk_score": 88,
+      "risk_level": "critical",
+      "quantum_classification": "shor-vulnerable",
+      "quantum_exposure_score": 85
     },
     {
       "source": "static",
@@ -478,7 +610,11 @@
       "category": "quantum-vulnerable",
       "severity": "medium",
       "rule_id": "go-ecdsa",
-      "evidence": "_, _ = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)"
+      "evidence": "_, _ = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)",
+      "risk_score": 68,
+      "risk_level": "high",
+      "quantum_classification": "shor-vulnerable",
+      "quantum_exposure_score": 85
     },
     {
       "source": "static",
@@ -492,7 +628,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "py-import",
-      "evidence": "import hashlib"
+      "evidence": "import hashlib",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -506,7 +646,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "py-import",
-      "evidence": "import ssl"
+      "evidence": "import ssl",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -520,7 +664,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "py-import",
-      "evidence": "from Crypto.Cipher import DES, AES"
+      "evidence": "from Crypto.Cipher import DES, AES",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -534,7 +682,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "py-import",
-      "evidence": "from Crypto.PublicKey import RSA"
+      "evidence": "from Crypto.PublicKey import RSA",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -548,7 +700,11 @@
       "category": "library-import",
       "severity": "info",
       "rule_id": "py-import",
-      "evidence": "from cryptography.hazmat.primitives.asymmetric import rsa, ec"
+      "evidence": "from cryptography.hazmat.primitives.asymmetric import rsa, ec",
+      "risk_score": 10,
+      "risk_level": "info",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     },
     {
       "source": "static",
@@ -562,7 +718,11 @@
       "category": "broken",
       "severity": "high",
       "rule_id": "py-md5",
-      "evidence": "return hashlib.md5(data).hexdigest()"
+      "evidence": "return hashlib.md5(data).hexdigest()",
+      "risk_score": 80,
+      "risk_level": "critical",
+      "quantum_classification": "grover-impacted",
+      "quantum_exposure_score": 30
     },
     {
       "source": "static",
@@ -576,7 +736,11 @@
       "category": "broken",
       "severity": "high",
       "rule_id": "py-sha1",
-      "evidence": "return hashlib.sha1(data).hexdigest()"
+      "evidence": "return hashlib.sha1(data).hexdigest()",
+      "risk_score": 80,
+      "risk_level": "critical",
+      "quantum_classification": "grover-impacted",
+      "quantum_exposure_score": 30
     },
     {
       "source": "static",
@@ -590,7 +754,11 @@
       "category": "broken",
       "severity": "critical",
       "rule_id": "py-des",
-      "evidence": "return DES.new(key, DES.MODE_ECB)"
+      "evidence": "return DES.new(key, DES.MODE_ECB)",
+      "risk_score": 95,
+      "risk_level": "critical",
+      "quantum_classification": "grover-impacted",
+      "quantum_exposure_score": 30
     },
     {
       "source": "static",
@@ -604,7 +772,11 @@
       "category": "weak-config",
       "severity": "high",
       "rule_id": "py-aes-ecb",
-      "evidence": "return AES.new(key, AES.MODE_ECB)"
+      "evidence": "return AES.new(key, AES.MODE_ECB)",
+      "risk_score": 80,
+      "risk_level": "critical",
+      "quantum_classification": "grover-impacted",
+      "quantum_exposure_score": 30
     },
     {
       "source": "static",
@@ -618,7 +790,11 @@
       "category": "quantum-vulnerable",
       "severity": "high",
       "rule_id": "py-rsa",
-      "evidence": "return RSA.generate(1024)"
+      "evidence": "return RSA.generate(1024)",
+      "risk_score": 88,
+      "risk_level": "critical",
+      "quantum_classification": "shor-vulnerable",
+      "quantum_exposure_score": 85
     },
     {
       "source": "static",
@@ -632,7 +808,11 @@
       "category": "quantum-vulnerable",
       "severity": "medium",
       "rule_id": "py-rsa-cryptography",
-      "evidence": "return rsa.generate_private_key(public_exponent=65537, key_size=2048)"
+      "evidence": "return rsa.generate_private_key(public_exponent=65537, key_size=2048)",
+      "risk_score": 68,
+      "risk_level": "high",
+      "quantum_classification": "shor-vulnerable",
+      "quantum_exposure_score": 85
     },
     {
       "source": "static",
@@ -646,7 +826,11 @@
       "category": "quantum-vulnerable",
       "severity": "medium",
       "rule_id": "py-ec",
-      "evidence": "return ec.generate_private_key(ec.SECP256R1())"
+      "evidence": "return ec.generate_private_key(ec.SECP256R1())",
+      "risk_score": 68,
+      "risk_level": "high",
+      "quantum_classification": "shor-vulnerable",
+      "quantum_exposure_score": 85
     },
     {
       "source": "static",
@@ -660,7 +844,15 @@
       "category": "weak-config",
       "severity": "high",
       "rule_id": "py-old-tls",
-      "evidence": "return ssl.SSLContext(ssl.PROTOCOL_TLSv1)"
+      "evidence": "return ssl.SSLContext(ssl.PROTOCOL_TLSv1)",
+      "risk_score": 75,
+      "risk_level": "high",
+      "quantum_classification": "not-assessed",
+      "quantum_exposure_score": null
     }
-  ]
+  ],
+  "risk_scoring": {
+    "methodology": "cryptobom-risk-v1",
+    "version": "1.0"
+  }
 }

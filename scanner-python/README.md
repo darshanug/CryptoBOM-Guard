@@ -14,6 +14,24 @@ cryptographic imports, algorithm calls and key sizes as JSON.
 Static source-code findings use `source: "static"` and include `host: null`
 to match the shared findings format consumed by the CBOM engine.
 
+Every emitted finding is also enriched by the deterministic `cryptobom-risk-v1`
+scoring method. The report includes `risk_scoring.methodology` and
+`risk_scoring.version`. Each finding retains its common fields and adds:
+
+- `risk_score`: integer from 0 to 100; severity base (critical 90, high 75,
+  medium 55, low 30, info 10) plus 15% of the quantum exposure component,
+  rounded and capped at 100.
+- `risk_level`: critical (80+), high (60–79), medium (35–59), low (15–34),
+  or info (0–14).
+- `quantum_classification`: `shor-vulnerable` for public-key algorithms
+  vulnerable to Shor's algorithm, `grover-impacted` for recognized symmetric
+  ciphers and hashes, or `not-assessed` when the finding does not identify an
+  algorithm to classify.
+- `quantum_exposure_score`: 85 for Shor-vulnerable public-key findings, 30 for
+  Grover-impacted symmetric/hash findings, and `null` when not assessed. These
+  are triage weights, not cryptographic strength estimates or a migration
+  guarantee. The source finding severity remains the scanner's original value.
+
 ## Test
     python -m unittest test_scanner -v
 

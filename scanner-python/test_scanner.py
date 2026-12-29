@@ -1,6 +1,7 @@
 """Run with:  python -m unittest test_scanner -v"""
 import unittest
 from ts_scanner import scan_path
+from risk_scoring import score_finding, score_report
 
 
 class TestSamples(unittest.TestCase):
@@ -52,6 +53,38 @@ class TestSamples(unittest.TestCase):
                 self.assertTrue(finding["category"])
                 self.assertTrue(finding["rule_id"])
                 self.assertTrue(finding["language"])
+
+    def test_scoring_marks_public_key_as_shor_vulnerable(self):
+        finding = {"algorithm": "RSA", "severity": "medium", "category": "quantum-vulnerable"}
+        scored = score_finding(finding)
+        self.assertEqual(scored["quantum_classification"], "shor-vulnerable")
+        self.assertEqual(scored["quantum_exposure_score"], 85)
+        self.assertEqual(scored["risk_score"], 68)
+        self.assertEqual(scored["risk_level"], "high")
+        self.assertNotIn("risk_score", finding)
+
+    def test_scoring_marks_symmetric_and_hash_findings_as_grover_impacted(self):
+        scored = score_finding({"algorithm": "AES-ECB", "severity": "high"})
+        self.assertEqual(scored["quantum_classification"], "grover-impacted")
+        self.assertEqual(scored["quantum_exposure_score"], 30)
+        self.assertEqual(scored["risk_score"], 80)
+        self.assertEqual(scored["risk_level"], "critical")
+
+    def test_scoring_leaves_unclassified_library_findings_unassessed(self):
+        scored = score_finding({"algorithm": "(library import)", "severity": "info", "category": "library-import"})
+        self.assertEqual(scored["quantum_classification"], "not-assessed")
+        self.assertIsNone(scored["quantum_exposure_score"])
+        self.assertEqual(scored["risk_score"], 10)
+
+    def test_scored_report_preserves_findings_and_adds_methodology(self):
+        original = {"total_findings": 1, "findings": [{"source": "static", "host": None,
+                    "algorithm": "RSA", "severity": "medium", "category": "quantum-vulnerable",
+                    "evidence": "RSA.generate(2048)", "rule_id": "py-rsa", "language": "python"}]}
+        scored = score_report(original)
+        self.assertEqual(scored["risk_scoring"]["methodology"], "cryptobom-risk-v1")
+        self.assertEqual(scored["findings"][0]["evidence"], original["findings"][0]["evidence"])
+        self.assertEqual(scored["findings"][0]["quantum_classification"], "shor-vulnerable")
+        self.assertNotIn("risk_scoring", original)
 
 
 if __name__ == "__main__":

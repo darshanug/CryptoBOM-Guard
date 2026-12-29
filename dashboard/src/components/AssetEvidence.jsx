@@ -1,4 +1,8 @@
 const fields = [
+    ["Calculated risk level", "riskLevel"],
+    ["Quantum classification", "quantumClassification"],
+    ["Quantum exposure score (0-100)", "quantumExposureScore"],
+    ["Risk methodology", "riskMethodology"],
     ["Language", "language"],
     ["Rule ID", "ruleId"],
     ["Category", "category"],
@@ -38,7 +42,7 @@ function AssetEvidence({ asset }) {
 
     return (
         <details className="asset-evidence">
-            <summary>Extended scanner evidence</summary>
+            <summary>Scanner and risk evidence</summary>
 
             <dl>
                 {available.map(([label, key]) => (

@@ -21,6 +21,9 @@ function RiskInventory({ assets }) {
             asset.keyExchange,
             asset.matchedSignature,
             asset.certificateIssuer,
+            asset.riskLevel,
+            asset.quantumClassification,
+            asset.riskMethodology,
             asset.evidence
         ]
             .filter(Boolean)
@@ -76,7 +79,7 @@ function RiskInventory({ assets }) {
                 <input
                     type="search"
                     aria-label="Search assets"
-                    placeholder="Search algorithm, service, evidence..."
+                    placeholder="Search algorithm, quantum classification, evidence..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                 />
@@ -148,7 +151,14 @@ function RiskInventory({ assets }) {
                                 <td>{asset.source ?? "N/A"}</td>
                                 <td>{asset.keySize ?? "N/A"}</td>
                                 <td>{asset.severity}</td>
-                                <td>{asset.riskScore ?? "N/A"}</td>
+                                <td>
+                                    {asset.riskScore ?? "N/A"}
+                                    {asset.riskLevel && (
+                                        <div>
+                                            <small>{asset.riskLevel}</small>
+                                        </div>
+                                    )}
+                                </td>
                                 <td>
                                     {asset.file ?? asset.host ?? "N/A"}
                                     {asset.line !== null

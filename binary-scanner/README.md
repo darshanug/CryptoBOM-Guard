@@ -90,8 +90,8 @@ Options:
 | `-s, --signatures <SIGNATURES>` | Path to the signature database JSON. Defaults to `signatures.json`. |
 | `-o, --output <OUTPUT>` | Write pretty-printed JSON findings to this file instead of stdout; status is printed to stderr. |
 | `--max-file-size <BYTES>` | Maximum size of a file to scan in bytes. Defaults to `536870912` (512 MiB); files above the limit are skipped with a warning and never read. `0` disables the limit. |
-| `--format <FORMAT>` | Output format: `array` (default) emits a JSON array of findings; `object` emits `{"findings": [...]}` with no other top-level fields; `cbom` emits `{"findings": [...]}` with each finding reshaped by the field mapping and optional metadata. Applies to stdout and `--output`. |
-| `--field-map <FILE>` | JSON field mapping file for `--format cbom`. Uses the built-in default mapping when omitted; only valid with `--format cbom`. |
+| `--format <FORMAT>` | Output format: `array` (default) emits a JSON array of findings; `object` emits `{"findings": [...]}` with no other top-level fields; `cbom` emits `{"findings": [...]}` in the team common findings contract, with each finding shaped by the default field mapping or a `--field-map` override and optional metadata. Applies to stdout and `--output`. |
+| `--field-map <FILE>` | JSON field mapping file for `--format cbom`, applied on top of the built-in default mapping. Uses the built-in default mapping when omitted; only valid with `--format cbom`. |
 | `-h, --help` | Print help and exit with code 0. |
 
 ## 3. Example
@@ -316,52 +316,63 @@ When no findings match, the output is `[]` with `--format array`, `{"findings": 
 
 ## 5. CBOM export
 
-`--format cbom` emits `{"findings": [...]}` like `--format object`, but each finding is renamed and reshaped through a field mapping. The default `--format array` and `--format object` outputs are unchanged. When `--field-map <FILE>` is omitted, the built-in default mapping is used; `--field-map` is accepted only with `--format cbom`.
+`--format cbom` emits `{"findings": [...]}` like `--format object`, but each finding follows the CBOM engine's common findings contract from `team/feature/cbom-engine` (`docs/findings-format.md` and `cbom/validator.py`). The default `--format array` and `--format object` outputs are unchanged. When `--field-map <FILE>` is omitted, the built-in default mapping is used; `--field-map` is accepted only with `--format cbom`.
 
-> **Assumption:** The built-in default output names below follow the project task sheet names (binary path, layer ID, offset, matched signature, algorithm, plus severity, confidence, evidence, and scanner under their current names). These names remain an assumption until the team agrees on the final CBOM format. The mapping is centralized in `default_field_map()`/`map_finding()` in `src/main.rs`, or can be overridden per run with `--field-map`.
+By default every CBOM finding contains all eight required contract fields (`source`, `file`, `host`, `line`, `algorithm`, `library`, `key_size`, `severity`) plus the scanner's pass-through fields:
 
-| Scanner field | Default CBOM output field |
+| Scanner value | Default CBOM output |
 | --- | --- |
-| `file_path` | `binary_path` |
-| `layer_id` | `layer_id` |
-| `offset` | `offset` |
+| `file_path` | `file`: the path that was scanned |
+| `layer_id` | `layer_id`: kept when present; omitted for plain files |
+| `offset` | `offset`: omitted when absent, such as for ELF symbol findings |
 | `matched_signature` | `matched_signature` |
 | `algorithm` | `algorithm` |
-| `severity` | `severity` |
+| `severity` | `severity`, normalized through a value map (see below) |
 | `confidence` | `confidence` |
 | `evidence` | `evidence` |
 | `scanner` | `scanner` |
+| constant | `source`: `"binary"` |
+| constant | `host`: `null` |
+| constant | `line`: `null` |
+| constant | `library`: `null` |
+| constant | `key_size`: `null` |
 
-`source_type` is not part of the built-in default mapping, but it can be added explicitly in a field-map file. Missing optional fields such as `layer_id` on plain files or `offset` on symbol findings are omitted by default.
+The default severity value map is: `info` → `info`, `warning` → `medium`, `high` → `high`, and any other severity value → `unknown`. This guarantees the emitted severity is one of the contract's accepted values (`critical`, `high`, `medium`, `low`, `info`, `unknown`). Missing optional fields are omitted unless `null_if_missing` is enabled. `source_type` is not part of the built-in default mapping, but it can be added explicitly in a field-map file. The team validator accepts additional fields, so pass-through fields such as `layer_id`, `offset`, `matched_signature`, `confidence`, and `scanner` are retained alongside the required contract fields.
 
-A field-map file is a JSON object mapping scanner field names to output field names. The recognized scanner fields are `source_type`, `file_path`, `layer_id`, `offset`, `matched_signature`, `algorithm`, `severity`, `confidence`, `evidence`, and `scanner`. Any other scanner field name is an error (exit 1, with a message naming the unknown field). The file may also contain:
+A field-map file is a JSON object applied **on top of** the built-in default mapping: scanner fields and settings not mentioned keep their default behavior. Scanner field entries map a recognized scanner field name to an output field name, overriding the default output name for that field. The recognized scanner fields are `source_type`, `file_path`, `layer_id`, `offset`, `matched_signature`, `algorithm`, `severity`, `confidence`, `evidence`, and `scanner`. Any other scanner field name is an error (exit 1, with a message naming the unknown field). The file may also contain:
 
-- `"constants": { ... }`: a JSON object whose fields are added to every finding.
+- `"constants": { ... }`: a JSON object whose fields are added to every finding; entries override matching default constants.
 - `"metadata": { ... }`: a JSON object whose fields are added at the top level next to `"findings"`.
+- `"value_maps": { "<scanner field>": { "original": "mapped", ... } }`: a JSON object whose keys are recognized scanner fields and whose values are JSON objects mapping string values to replacement JSON values. Entries are merged into the default value maps, so overriding one severity (for example `warning`) keeps the other default mappings, including the `"*"` fallback that maps any other severity to `unknown`.
 - `"null_if_missing": true`: emit `null` for mapped optional fields that are absent. The default is `false`, which omits them.
 
-Example custom mapping:
+Example value-map override (this file can contain only the override and still emit the full default CBOM contract):
+
+```json
+{
+  "value_maps": {
+    "severity": {"warning": "medium"}
+  }
+}
+```
+
+Example custom mapping combining renames, constants, metadata, a value-map override, and nullable optional fields:
 
 ```json
 {
   "file_path": "binary_path",
-  "layer_id": "layer_id",
-  "offset": "offset",
-  "matched_signature": "matched_signature",
-  "algorithm": "algorithm",
-  "severity": "severity",
-  "confidence": "confidence",
-  "evidence": "evidence",
-  "scanner": "scanner",
   "constants": {"producer": "binary-scanner"},
   "metadata": {"schema": "cbom-export", "version": 1},
+  "value_maps": {
+    "severity": {"warning": "low", "high": "critical"}
+  },
   "null_if_missing": true
 }
 ```
 
-With `--format cbom` and this map, each finding gets the renamed fields plus `"producer": "binary-scanner"`, missing optional fields become `null`, and the top-level object has `"schema"` and `"version"` alongside `"findings"`.
+With `--format cbom` and this map, the scanned path is emitted as `"binary_path"` instead of `"file"`, the other default fields and constants are retained, `"producer": "binary-scanner"` is added, missing optional fields such as `layer_id` become `null`, `warning`/`high` severities become `low`/`critical` while the remaining default severity mappings still apply, and the top-level object has `"schema"` and `"version"` alongside `"findings"`.
 
-Checked-in sample outputs and the default map file are in `examples/cbom/`; `examples/cbom/README.md` contains the exact commands that generated them.
+Checked-in sample outputs, `default-map.json` (which mirrors the complete built-in default, including constants and the severity value map), and the stdlib-only helper `check_with_team_validator.py` are in `examples/cbom/`; `examples/cbom/README.md` contains the exact commands that generated them and how to validate them with a checkout of `team/feature/cbom-engine`.
 
 ## 6. Signature database
 
@@ -483,7 +494,8 @@ cargo clippy --all-targets --all-features -- -D warnings
 
 Observed results:
 
-- `cargo test`: **20 unit tests + 40 CLI tests = 60 passed**, 0 failed, exit 0.
+- `cargo test`: **23 unit tests + 48 CLI tests = 71 passed**, 0 failed, exit 0.
+- `cargo check`: exit 0.
 - `cargo fmt --all -- --check`: exit 0.
 - `cargo clippy --all-targets --all-features -- -D warnings`: exit 0.
 
@@ -495,4 +507,4 @@ Observed results:
 - **Measured 64 MiB scan:** on this WSL/Linux setup, a 64 MiB file with the AES S-box at `0x3FFF000` was scanned with the bundled `signatures.json` (offset reported as `"0x3FFF000"`, exit 0):
   - `cargo run --release`: **4.16 s and 5.17 s** wall time on two warm runs (Cargo freshness check/startup accounted for about 3.2–4.0 s of that).
   - `target/release/binary-signature-engine` directly: **0.89 s and 0.91 s** wall time (first run 1.04 s).
-- **Measured test suite:** the CLI tests include the 64 MiB scan, a directory with 2,000 small files, and the output-format tests; all 40 CLI tests completed in **6.03 s** during `cargo test` (debug profile).
+- **Measured test suite:** the CLI tests include the 64 MiB scan, a directory with 2,000 small files, and the output-format tests; all 48 CLI tests completed in **4.21 s** during `cargo test` (debug profile).

@@ -1822,16 +1822,26 @@ fn cli_cbom_format_uses_default_field_map() {
         keys,
         [
             "algorithm",
-            "binary_path",
             "confidence",
             "evidence",
+            "file",
+            "host",
+            "key_size",
+            "library",
+            "line",
             "matched_signature",
             "offset",
             "scanner",
-            "severity"
+            "severity",
+            "source"
         ]
     );
-    assert_eq!(finding["binary_path"], "sample.bin");
+    assert_eq!(finding["source"], "binary");
+    assert_eq!(finding["file"], "sample.bin");
+    assert!(finding["host"].is_null());
+    assert!(finding["line"].is_null());
+    assert!(finding["library"].is_null());
+    assert!(finding["key_size"].is_null());
     assert_eq!(finding["offset"], "0x10");
     assert_eq!(finding["matched_signature"], "TEST_AES_SBOX");
     assert_eq!(finding["algorithm"], "AES");
@@ -1843,6 +1853,7 @@ fn cli_cbom_format_uses_default_field_map() {
     );
     assert_eq!(finding["scanner"], "binary-signature-engine");
     assert!(!finding.contains_key("layer_id"));
+    assert!(!finding.contains_key("binary_path"));
     assert!(!finding.contains_key("file_path"));
     assert!(!finding.contains_key("source_type"));
 }
@@ -1908,21 +1919,44 @@ fn cli_cbom_custom_field_map_renames_adds_constants_and_metadata() {
             "algorithm",
             "binary_path",
             "byte_offset",
+            "confidence",
+            "evidence",
+            "host",
+            "key_size",
             "layer",
+            "library",
+            "line",
             "producer",
             "reviewed",
-            "signature"
+            "scanner",
+            "severity",
+            "signature",
+            "source"
         ]
     );
     assert_eq!(finding["binary_path"], "sample.bin");
     assert_eq!(finding["byte_offset"], "0x10");
     assert_eq!(finding["signature"], "TEST_AES_SBOX");
     assert_eq!(finding["algorithm"], "AES");
+    assert_eq!(finding["severity"], "info");
+    assert_eq!(finding["confidence"], "high");
+    assert_eq!(
+        finding["evidence"],
+        "matched constant bytes 637c777bf26b6fc5"
+    );
+    assert_eq!(finding["scanner"], "binary-signature-engine");
+    assert_eq!(finding["source"], "binary");
+    assert!(finding["host"].is_null());
+    assert!(finding["line"].is_null());
+    assert!(finding["library"].is_null());
+    assert!(finding["key_size"].is_null());
     assert_eq!(finding["producer"], "binary-scanner");
     assert_eq!(finding["reviewed"], false);
     assert!(finding["layer"].is_null());
+    assert!(!finding.contains_key("file"));
     assert!(!finding.contains_key("offset"));
     assert!(!finding.contains_key("matched_signature"));
+    assert!(!finding.contains_key("layer_id"));
 }
 
 #[test]
@@ -2033,7 +2067,577 @@ fn cli_cbom_output_file_writes_mapped_findings() {
         .as_array()
         .expect("CBOM output must contain a findings array");
     assert_eq!(findings.len(), 1);
-    assert_eq!(findings[0]["binary_path"], "sample.bin");
+    assert_eq!(findings[0]["source"], "binary");
+    assert_eq!(findings[0]["file"], "sample.bin");
     assert_eq!(findings[0]["offset"], "0x10");
     assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
+}
+
+fn mixed_payload() -> Vec<u8> {
+    let mut payload = vec![0xFFu8; 8];
+    payload.extend_from_slice(&hex::decode("637c777bf26b6fc5").unwrap());
+    payload.extend_from_slice(&[0u8; 8]);
+    payload.extend_from_slice(&hex::decode("6a09e667").unwrap());
+    payload.extend_from_slice(&[0u8; 8]);
+    payload.extend_from_slice(&hex::decode("2a864886f70d010101").unwrap());
+    payload
+}
+
+#[test]
+fn cli_cbom_default_contract_maps_fields_nulls_and_severity() {
+    let dir = TempDir::new("cbom-contract");
+    write_db(dir.path());
+    fs::write(dir.path().join("sample.bin"), mixed_payload()).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &[
+            "--input",
+            "sample.bin",
+            "--signatures",
+            "signatures.json",
+            "--format",
+            "cbom",
+        ],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(output.stderr.is_empty());
+
+    let parsed = parse_json_output(&output);
+    let root = parsed.as_object().expect("CBOM output must be an object");
+    assert_eq!(root.len(), 1);
+    let findings = root["findings"]
+        .as_array()
+        .expect("CBOM output must contain a findings array");
+    assert_eq!(findings.len(), 3);
+    let expected = [
+        (
+            "TEST_AES_SBOX",
+            "AES",
+            "info",
+            "0x8",
+            "matched constant bytes 637c777bf26b6fc5",
+        ),
+        (
+            "TEST_SHA256_H0",
+            "SHA-256",
+            "high",
+            "0x18",
+            "matched constant bytes 6a09e667",
+        ),
+        (
+            "TEST_RSA_OID",
+            "RSA",
+            "medium",
+            "0x24",
+            "matched constant bytes 2a864886f70d010101",
+        ),
+    ];
+    for (matched_signature, algorithm, severity, offset, evidence) in expected {
+        let finding = findings
+            .iter()
+            .find(|finding| finding["matched_signature"] == matched_signature)
+            .unwrap_or_else(|| panic!("missing {matched_signature}: {findings:?}"));
+        let object = finding.as_object().expect("finding must be an object");
+        let mut keys: Vec<&str> = object.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            [
+                "algorithm",
+                "confidence",
+                "evidence",
+                "file",
+                "host",
+                "key_size",
+                "library",
+                "line",
+                "matched_signature",
+                "offset",
+                "scanner",
+                "severity",
+                "source"
+            ],
+            "unexpected keys for {matched_signature}"
+        );
+        assert_eq!(finding["source"], "binary");
+        assert_eq!(finding["file"], "sample.bin");
+        assert!(finding["host"].is_null());
+        assert!(finding["line"].is_null());
+        assert!(finding["library"].is_null());
+        assert!(finding["key_size"].is_null());
+        assert_eq!(finding["algorithm"], algorithm);
+        assert_eq!(finding["severity"], severity);
+        assert_eq!(finding["offset"], offset);
+        assert_eq!(finding["matched_signature"], matched_signature);
+        assert_eq!(finding["confidence"], "high");
+        assert_eq!(finding["evidence"], evidence);
+        assert_eq!(finding["scanner"], "binary-signature-engine");
+    }
+}
+
+#[test]
+fn cli_cbom_default_preserves_layer_id_for_archive_findings() {
+    let dir = TempDir::new("cbom-layer");
+    write_db(dir.path());
+    let inner = build_tar(&[("usr/lib/liba.so", &aes_payload_at(8))]);
+    let outer = build_tar(&[("layer_a/layer.tar", inner.as_slice())]);
+    fs::write(dir.path().join("layers.tar"), outer).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &[
+            "--input",
+            "layers.tar",
+            "--signatures",
+            "signatures.json",
+            "--format",
+            "cbom",
+        ],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(output.stderr.is_empty());
+
+    let parsed = parse_json_output(&output);
+    let root = parsed.as_object().expect("CBOM output must be an object");
+    assert_eq!(root.len(), 1);
+    let findings = root["findings"]
+        .as_array()
+        .expect("CBOM output must contain a findings array");
+    assert_eq!(findings.len(), 1);
+    let finding = findings[0]
+        .as_object()
+        .expect("each CBOM finding must be an object");
+    let mut keys: Vec<&str> = finding.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "algorithm",
+            "confidence",
+            "evidence",
+            "file",
+            "host",
+            "key_size",
+            "layer_id",
+            "library",
+            "line",
+            "matched_signature",
+            "offset",
+            "scanner",
+            "severity",
+            "source"
+        ]
+    );
+    assert_eq!(finding["source"], "binary");
+    assert_eq!(finding["file"], "usr/lib/liba.so");
+    assert_eq!(finding["layer_id"], "layer_a");
+    assert_eq!(finding["algorithm"], "AES");
+    assert_eq!(finding["severity"], "info");
+    assert_eq!(finding["offset"], "0x8");
+    assert_eq!(finding["matched_signature"], "TEST_AES_SBOX");
+    assert!(finding["host"].is_null());
+    assert!(finding["line"].is_null());
+    assert!(finding["library"].is_null());
+    assert!(finding["key_size"].is_null());
+}
+
+#[test]
+fn cli_cbom_default_omits_absent_offset_for_symbol_findings() {
+    let scanner_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let output = run_scanner(
+        scanner_dir,
+        &[
+            "--input",
+            "../samples/mock-repo/binary_fixtures/weak_service.elf",
+            "--signatures",
+            "signatures.json",
+            "--format",
+            "cbom",
+        ],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        output.stderr.is_empty(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let parsed = parse_json_output(&output);
+    let findings = parsed["findings"]
+        .as_array()
+        .expect("CBOM output must contain a findings array");
+    let symbol = findings
+        .iter()
+        .find(|finding| {
+            finding["matched_signature"]
+                .as_str()
+                .map(|signature| signature.starts_with("OPENSSL_"))
+                .unwrap_or(false)
+        })
+        .unwrap_or_else(|| panic!("expected a symbol finding: {findings:?}"));
+    let object = symbol.as_object().expect("finding must be an object");
+    assert!(!object.contains_key("offset"));
+    assert!(!object.contains_key("layer_id"));
+    assert_eq!(symbol["source"], "binary");
+    assert!(symbol["file"]
+        .as_str()
+        .unwrap_or_default()
+        .replace('\\', "/")
+        .ends_with("weak_service.elf"));
+    assert!(symbol["host"].is_null());
+    assert!(symbol["line"].is_null());
+    assert!(symbol["library"].is_null());
+    assert!(symbol["key_size"].is_null());
+    assert!(matches!(
+        symbol["severity"].as_str(),
+        Some("info" | "medium" | "high")
+    ));
+    assert!(symbol["evidence"]
+        .as_str()
+        .unwrap_or_default()
+        .starts_with("symbol/import matched: "));
+    assert_eq!(symbol["confidence"], "high");
+    assert_eq!(symbol["scanner"], "binary-signature-engine");
+}
+
+#[test]
+fn cli_cbom_value_maps_apply_on_top_of_default() {
+    let dir = TempDir::new("cbom-value-map");
+    write_db(dir.path());
+    fs::write(dir.path().join("sample.bin"), mixed_payload()).unwrap();
+    fs::write(
+        dir.path().join("field-map.json"),
+        r#"{
+            "value_maps": {
+                "severity": {"warning": "low", "high": "critical"},
+                "algorithm": {"AES": "AES-CBC"}
+            }
+        }"#,
+    )
+    .unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &[
+            "--input",
+            "sample.bin",
+            "--signatures",
+            "signatures.json",
+            "--format",
+            "cbom",
+            "--field-map",
+            "field-map.json",
+        ],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(output.stderr.is_empty());
+
+    let parsed = parse_json_output(&output);
+    let root = parsed.as_object().expect("CBOM output must be an object");
+    assert_eq!(root.len(), 1);
+    let findings = root["findings"]
+        .as_array()
+        .expect("CBOM output must contain a findings array");
+    assert_eq!(findings.len(), 3);
+    let by_signature = |signature: &str| {
+        findings
+            .iter()
+            .find(|finding| finding["matched_signature"] == signature)
+            .unwrap_or_else(|| panic!("missing {signature}: {findings:?}"))
+    };
+
+    let aes = by_signature("TEST_AES_SBOX");
+    assert_eq!(aes["source"], "binary");
+    assert_eq!(aes["file"], "sample.bin");
+    assert_eq!(aes["algorithm"], "AES-CBC");
+    assert_eq!(aes["severity"], "info");
+    assert!(aes["host"].is_null());
+    assert!(aes["line"].is_null());
+    assert!(aes["library"].is_null());
+    assert!(aes["key_size"].is_null());
+
+    let sha = by_signature("TEST_SHA256_H0");
+    assert_eq!(sha["algorithm"], "SHA-256");
+    assert_eq!(sha["severity"], "critical");
+
+    let rsa = by_signature("TEST_RSA_OID");
+    assert_eq!(rsa["algorithm"], "RSA");
+    assert_eq!(rsa["severity"], "low");
+    assert_eq!(rsa["offset"], "0x24");
+}
+
+#[test]
+fn cli_cbom_default_severity_maps_unrecognized_values_to_unknown() {
+    let dir = TempDir::new("cbom-unknown-severity");
+    fs::write(
+        dir.path().join("signatures.json"),
+        r#"{
+            "signatures": [
+                {"id":"ODD_AES","algorithm":"AES","type":"constant","pattern_hex":"637c777bf26b6fc5","severity":"critical","description":"x"},
+                {"id":"ODD_SHA","algorithm":"SHA-256","type":"constant","pattern_hex":"6a09e667","severity":"medium","description":"x"}
+            ],
+            "symbols": []
+        }"#,
+    )
+    .unwrap();
+    let mut payload = vec![0xFFu8; 8];
+    payload.extend_from_slice(&hex::decode("637c777bf26b6fc5").unwrap());
+    payload.extend_from_slice(&[0u8; 8]);
+    payload.extend_from_slice(&hex::decode("6a09e667").unwrap());
+    fs::write(dir.path().join("sample.bin"), payload).unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &[
+            "--input",
+            "sample.bin",
+            "--signatures",
+            "signatures.json",
+            "--format",
+            "cbom",
+        ],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(output.stderr.is_empty());
+
+    let parsed = parse_json_output(&output);
+    let findings = parsed["findings"]
+        .as_array()
+        .expect("CBOM output must contain a findings array");
+    assert_eq!(findings.len(), 2);
+    for finding in findings {
+        assert_eq!(finding["severity"], "unknown");
+        assert_eq!(finding["source"], "binary");
+    }
+}
+
+#[test]
+fn cli_cbom_field_map_overrides_and_merges_with_default() {
+    let dir = TempDir::new("cbom-overlay");
+    write_db(dir.path());
+    fs::write(dir.path().join("sample.bin"), aes_payload_at(16)).unwrap();
+    fs::write(
+        dir.path().join("field-map.json"),
+        r#"{
+            "file_path": "binary_path",
+            "constants": {"source": "custom-binary", "producer": "scanner-test"},
+            "metadata": {"schema": "cbom-override"},
+            "null_if_missing": true
+        }"#,
+    )
+    .unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &[
+            "--input",
+            "sample.bin",
+            "--signatures",
+            "signatures.json",
+            "--format",
+            "cbom",
+            "--field-map",
+            "field-map.json",
+        ],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(output.stderr.is_empty());
+
+    let parsed = parse_json_output(&output);
+    let root = parsed.as_object().expect("CBOM output must be an object");
+    assert_eq!(root.len(), 2);
+    assert_eq!(root["schema"], "cbom-override");
+    let findings = root["findings"]
+        .as_array()
+        .expect("CBOM output must contain a findings array");
+    assert_eq!(findings.len(), 1);
+    let finding = findings[0]
+        .as_object()
+        .expect("each CBOM finding must be an object");
+    let mut keys: Vec<&str> = finding.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "algorithm",
+            "binary_path",
+            "confidence",
+            "evidence",
+            "host",
+            "key_size",
+            "layer_id",
+            "library",
+            "line",
+            "matched_signature",
+            "offset",
+            "producer",
+            "scanner",
+            "severity",
+            "source"
+        ]
+    );
+    assert_eq!(finding["source"], "custom-binary");
+    assert_eq!(finding["producer"], "scanner-test");
+    assert_eq!(finding["binary_path"], "sample.bin");
+    assert!(finding["host"].is_null());
+    assert!(finding["line"].is_null());
+    assert!(finding["library"].is_null());
+    assert!(finding["key_size"].is_null());
+    assert!(finding["layer_id"].is_null());
+    assert_eq!(finding["algorithm"], "AES");
+    assert_eq!(finding["severity"], "info");
+    assert_eq!(finding["offset"], "0x10");
+    assert_eq!(finding["matched_signature"], "TEST_AES_SBOX");
+    assert_eq!(finding["confidence"], "high");
+    assert_eq!(
+        finding["evidence"],
+        "matched constant bytes 637c777bf26b6fc5"
+    );
+    assert_eq!(finding["scanner"], "binary-signature-engine");
+    assert!(!finding.contains_key("file"));
+}
+
+#[test]
+fn cli_cbom_invalid_value_maps_exits_one_with_clear_message() {
+    let dir = TempDir::new("cbom-invalid-value-map");
+    write_db(dir.path());
+    fs::write(dir.path().join("sample.bin"), aes_payload_at(16)).unwrap();
+    fs::write(
+        dir.path().join("unknown-field-map.json"),
+        r#"{"value_maps":{"not_a_scanner_field":{"x":"y"}}}"#,
+    )
+    .unwrap();
+
+    let output = run_scanner(
+        dir.path(),
+        &[
+            "--input",
+            "sample.bin",
+            "--signatures",
+            "signatures.json",
+            "--format",
+            "cbom",
+            "--field-map",
+            "unknown-field-map.json",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("unknown scanner field 'not_a_scanner_field'"),
+        "stderr: {stderr}"
+    );
+    assert!(stderr.contains("value_maps"), "stderr: {stderr}");
+
+    fs::write(
+        dir.path().join("bad-shape-map.json"),
+        r#"{"value_maps":{"severity":"medium"}}"#,
+    )
+    .unwrap();
+    let output = run_scanner(
+        dir.path(),
+        &[
+            "--input",
+            "sample.bin",
+            "--signatures",
+            "signatures.json",
+            "--format",
+            "cbom",
+            "--field-map",
+            "bad-shape-map.json",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("value_maps for 'severity' must be a JSON object"),
+        "stderr: {stderr}"
+    );
+}
+
+#[test]
+fn cli_cbom_example_default_map_matches_built_in_default() {
+    let dir = TempDir::new("cbom-default-map-file");
+    write_db(dir.path());
+    fs::write(dir.path().join("sample.bin"), mixed_payload()).unwrap();
+
+    let default_output = run_scanner(
+        dir.path(),
+        &[
+            "--input",
+            "sample.bin",
+            "--signatures",
+            "signatures.json",
+            "--format",
+            "cbom",
+        ],
+    );
+    assert_eq!(
+        default_output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&default_output.stderr)
+    );
+    assert!(default_output.stderr.is_empty());
+
+    let map_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/cbom/default-map.json");
+    let map_arg = map_path.to_string_lossy().into_owned();
+    let mapped_output = run_scanner(
+        dir.path(),
+        &[
+            "--input",
+            "sample.bin",
+            "--signatures",
+            "signatures.json",
+            "--format",
+            "cbom",
+            "--field-map",
+            &map_arg,
+        ],
+    );
+    assert_eq!(
+        mapped_output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&mapped_output.stderr)
+    );
+    assert!(mapped_output.stderr.is_empty());
+
+    assert_eq!(
+        parse_json_output(&default_output),
+        parse_json_output(&mapped_output)
+    );
 }

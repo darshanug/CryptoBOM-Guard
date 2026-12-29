@@ -79,15 +79,30 @@ struct FieldMap {
     fields: BTreeMap<String, String>,
     constants: Map<String, Value>,
     metadata: Map<String, Value>,
+    value_maps: BTreeMap<String, BTreeMap<String, Value>>,
     null_if_missing: bool,
 }
 
-// These default CBOM output names are an assumption until the team agrees on
-// the final format. Keep the mapping here so it can change independently of
-// the scanner.
+fn default_severity_value_map() -> BTreeMap<String, Value> {
+    [
+        ("info", "info"),
+        ("warning", "medium"),
+        ("high", "high"),
+        ("*", "unknown"),
+    ]
+    .into_iter()
+    .map(|(input, output)| (input.to_string(), Value::String(output.to_string())))
+    .collect()
+}
+
+// The default CBOM output follows the CBOM engine's common findings contract
+// (team/feature/cbom-engine docs/findings-format.md): binary findings always
+// include the eight required fields, with constants/nullable fields filled in
+// and severity normalized to the contract's allowed values. Keep the mapping
+// here so it can change independently of the scanner.
 fn default_field_map() -> FieldMap {
     let fields = [
-        ("file_path", "binary_path"),
+        ("file_path", "file"),
         ("layer_id", "layer_id"),
         ("offset", "offset"),
         ("matched_signature", "matched_signature"),
@@ -100,10 +115,19 @@ fn default_field_map() -> FieldMap {
     .into_iter()
     .map(|(scanner_field, output_field)| (scanner_field.to_string(), output_field.to_string()))
     .collect();
+    let mut constants = Map::new();
+    constants.insert("source".to_string(), Value::String("binary".to_string()));
+    constants.insert("host".to_string(), Value::Null);
+    constants.insert("line".to_string(), Value::Null);
+    constants.insert("library".to_string(), Value::Null);
+    constants.insert("key_size".to_string(), Value::Null);
+    let mut value_maps = BTreeMap::new();
+    value_maps.insert("severity".to_string(), default_severity_value_map());
     FieldMap {
         fields,
-        constants: Map::new(),
+        constants,
         metadata: Map::new(),
+        value_maps,
         null_if_missing: false,
     }
 }
@@ -121,35 +145,34 @@ fn load_field_map(path: Option<&Path>) -> Result<FieldMap> {
         .as_object()
         .with_context(|| format!("field map {} must be a JSON object", path.display()))?;
 
-    let mut map = FieldMap {
-        fields: BTreeMap::new(),
-        constants: Map::new(),
-        metadata: Map::new(),
-        null_if_missing: false,
-    };
+    // A field-map file is applied on top of the built-in defaults: unspecified
+    // settings keep their default values, while listed entries override them.
+    let mut map = default_field_map();
     for (key, value) in object {
         match key.as_str() {
             "constants" => {
-                map.constants = value
-                    .as_object()
-                    .with_context(|| {
-                        format!(
-                            "field map {}: 'constants' must be a JSON object",
-                            path.display()
-                        )
-                    })?
-                    .clone();
+                let constants = value.as_object().with_context(|| {
+                    format!(
+                        "field map {}: 'constants' must be a JSON object",
+                        path.display()
+                    )
+                })?;
+                for (constant_key, constant_value) in constants {
+                    map.constants
+                        .insert(constant_key.clone(), constant_value.clone());
+                }
             }
             "metadata" => {
-                map.metadata = value
-                    .as_object()
-                    .with_context(|| {
-                        format!(
-                            "field map {}: 'metadata' must be a JSON object",
-                            path.display()
-                        )
-                    })?
-                    .clone();
+                let metadata = value.as_object().with_context(|| {
+                    format!(
+                        "field map {}: 'metadata' must be a JSON object",
+                        path.display()
+                    )
+                })?;
+                for (metadata_key, metadata_value) in metadata {
+                    map.metadata
+                        .insert(metadata_key.clone(), metadata_value.clone());
+                }
             }
             "null_if_missing" => {
                 map.null_if_missing = value.as_bool().with_context(|| {
@@ -158,6 +181,35 @@ fn load_field_map(path: Option<&Path>) -> Result<FieldMap> {
                         path.display()
                     )
                 })?;
+            }
+            "value_maps" => {
+                let value_maps = value.as_object().with_context(|| {
+                    format!(
+                        "field map {}: 'value_maps' must be a JSON object",
+                        path.display()
+                    )
+                })?;
+                for (field, rules) in value_maps {
+                    if !SCANNER_FIELDS.contains(&field.as_str()) {
+                        anyhow::bail!(
+                            "unknown scanner field '{}' in field map {} value_maps (valid fields: {})",
+                            field,
+                            path.display(),
+                            SCANNER_FIELDS.join(", ")
+                        );
+                    }
+                    let rules = rules.as_object().with_context(|| {
+                        format!(
+                            "field map {}: value_maps for '{}' must be a JSON object",
+                            path.display(),
+                            field
+                        )
+                    })?;
+                    let target = map.value_maps.entry(field.clone()).or_default();
+                    for (from, to) in rules {
+                        target.insert(from.clone(), to.clone());
+                    }
+                }
             }
             field => {
                 if !SCANNER_FIELDS.contains(&field) {
@@ -196,6 +248,17 @@ fn load_field_map(path: Option<&Path>) -> Result<FieldMap> {
     Ok(map)
 }
 
+fn map_value(scanner_field: &str, value: &Value, map: &FieldMap) -> Value {
+    if let Some(text) = value.as_str() {
+        if let Some(rules) = map.value_maps.get(scanner_field) {
+            if let Some(mapped) = rules.get(text).or_else(|| rules.get("*")) {
+                return mapped.clone();
+            }
+        }
+    }
+    value.clone()
+}
+
 // Reshape one finding according to the configured field mapping.
 fn map_finding(finding: &Finding, map: &FieldMap) -> Result<Value> {
     let source = serde_json::to_value(finding)?;
@@ -203,7 +266,7 @@ fn map_finding(finding: &Finding, map: &FieldMap) -> Result<Value> {
     for (scanner_field, output_field) in &map.fields {
         match source.get(scanner_field) {
             Some(value) => {
-                output.insert(output_field.clone(), value.clone());
+                output.insert(output_field.clone(), map_value(scanner_field, value, map));
             }
             None if map.null_if_missing => {
                 output.insert(output_field.clone(), Value::Null);
@@ -1815,5 +1878,105 @@ mod tests {
             format!("{err:#}").contains("entry limit 1 exceeded"),
             "unexpected error: {err:#}"
         );
+    }
+
+    fn cbom_test_finding() -> Finding {
+        Finding {
+            source_type: "binary".to_string(),
+            file_path: "sample.bin".to_string(),
+            layer_id: None,
+            offset: Some("0x10".to_string()),
+            matched_signature: "TEST_SIG".to_string(),
+            algorithm: "AES".to_string(),
+            severity: "info".to_string(),
+            confidence: "high".to_string(),
+            evidence: "matched constant bytes 637c777bf26b6fc5".to_string(),
+            scanner: "binary-signature-engine".to_string(),
+        }
+    }
+
+    #[test]
+    fn default_cbom_map_emits_contract_fields_and_nullable_values() {
+        let map = default_field_map();
+        let mapped = map_finding(&cbom_test_finding(), &map).unwrap();
+        let object = mapped.as_object().unwrap();
+        let mut keys: Vec<&str> = object.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            [
+                "algorithm",
+                "confidence",
+                "evidence",
+                "file",
+                "host",
+                "key_size",
+                "library",
+                "line",
+                "matched_signature",
+                "offset",
+                "scanner",
+                "severity",
+                "source"
+            ]
+        );
+        assert_eq!(object["source"], "binary");
+        assert_eq!(object["file"], "sample.bin");
+        assert_eq!(object["host"], Value::Null);
+        assert_eq!(object["line"], Value::Null);
+        assert_eq!(object["library"], Value::Null);
+        assert_eq!(object["key_size"], Value::Null);
+        assert_eq!(object["algorithm"], "AES");
+        assert_eq!(object["severity"], "info");
+        assert_eq!(object["offset"], "0x10");
+        assert_eq!(object["matched_signature"], "TEST_SIG");
+        assert_eq!(object["confidence"], "high");
+        assert_eq!(
+            object["evidence"],
+            "matched constant bytes 637c777bf26b6fc5"
+        );
+        assert_eq!(object["scanner"], "binary-signature-engine");
+    }
+
+    #[test]
+    fn default_cbom_map_omits_absent_optional_fields_and_keeps_layer_id() {
+        let map = default_field_map();
+        let mut finding = cbom_test_finding();
+        finding.offset = None;
+        let mapped = map_finding(&finding, &map).unwrap();
+        assert!(mapped.get("offset").is_none());
+        assert!(mapped.get("layer_id").is_none());
+
+        finding.layer_id = Some("layer_a".to_string());
+        let mapped = map_finding(&finding, &map).unwrap();
+        assert_eq!(mapped["layer_id"], "layer_a");
+        assert!(mapped.get("offset").is_none());
+    }
+
+    #[test]
+    fn default_cbom_map_normalizes_all_severities() {
+        let map = default_field_map();
+        for (input, expected) in [
+            ("info", "info"),
+            ("warning", "medium"),
+            ("high", "high"),
+            ("critical", "unknown"),
+            ("medium", "unknown"),
+            ("low", "unknown"),
+            ("unknown", "unknown"),
+            ("something-else", "unknown"),
+        ] {
+            let mut finding = cbom_test_finding();
+            finding.severity = input.to_string();
+            let mapped = map_finding(&finding, &map).unwrap();
+            assert_eq!(mapped["severity"], expected, "input severity: {input}");
+            assert!(
+                matches!(
+                    expected,
+                    "critical" | "high" | "medium" | "low" | "info" | "unknown"
+                ),
+                "unexpected mapped severity: {expected}"
+            );
+        }
     }
 }

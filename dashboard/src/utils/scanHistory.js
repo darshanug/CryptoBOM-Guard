@@ -1,3 +1,4 @@
+import { calculateQuantumMetrics } from "./quantumMetrics.js";
 
 import { calculateRiskMetrics } from "./riskMetrics.js";
 
@@ -23,7 +24,8 @@ export function createSnapshot(assets, timestamp) {
         totalAssets: assets.length,
         scoredAssets: scoredAssets.length,
         averageRisk,
-        readiness: metrics.readiness
+        readiness: metrics.readiness,
+        quantumCoverage: calculateQuantumMetrics(assets).coverage,
     };
 }
 

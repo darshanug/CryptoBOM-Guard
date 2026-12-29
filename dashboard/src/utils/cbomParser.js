@@ -230,6 +230,22 @@ export function parseCBOM(cbom) {
                 getProperty(component, "risk_score")
             ),
 
+            riskLevel: toText(
+                getProperty(component, "risk_level")
+            ),
+
+            quantumClassification: toText(
+                getProperty(component, "quantum_classification")
+            ),
+
+            quantumExposureScore: toRiskScore(
+                getProperty(component, "quantum_exposure_score")
+            ),
+
+            riskMethodology: toText(
+                getProperty(component, "risk_methodology")
+            ),
+
             recommendation: toText(
                 getProperty(component, "recommendation")
             )

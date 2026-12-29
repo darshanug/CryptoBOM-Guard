@@ -51,8 +51,8 @@ function RiskTrend({ history }) {
                         Average Risk Score
                     </option>
 
-                    <option value="readiness">
-                        Quantum Readiness
+                    <option value="quantumCoverage">
+                        Quantum Assessment Coverage
                     </option>
                 </select>
             </div>
@@ -69,7 +69,7 @@ function RiskTrend({ history }) {
                     Latest value:{" "}
                     {Number.isFinite(latest?.[metric])
                         ? latest[metric].toFixed(1) +
-                            (metric === "readiness" ? "%" : "")
+                            (metric === "quantumCoverage" ? "%" : "")
                         : "N/A"}
                 </span>
             </div>

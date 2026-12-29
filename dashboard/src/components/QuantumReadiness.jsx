@@ -1,47 +1,43 @@
-
-import { calculateRiskMetrics } from "../utils/riskMetrics.js";
+﻿import { calculateQuantumMetrics } from "../utils/quantumMetrics.js";
 
 function QuantumReadiness({ assets }) {
-    const metrics = calculateRiskMetrics(assets);
+    const metrics = calculateQuantumMetrics(assets);
 
     const categories = [
         {
-            label: "Quantum Safe",
-            value: metrics.safe,
-            color: "#22c55e"
-        },
-        {
-            label: "Vulnerable",
-            value: metrics.vulnerable,
-            color: "#f59e0b"
-        },
-        {
-            label: "Broken",
-            value: metrics.broken,
+            label: "Shor-vulnerable",
+            value: metrics.shorVulnerable,
             color: "#ef4444"
         },
         {
+            label: "Grover-impacted",
+            value: metrics.groverImpacted,
+            color: "#f59e0b"
+        },
+        {
+            label: "Not assessed",
+            value: metrics.notAssessed,
+            color: "#64748b"
+        },
+        {
             label: "Unclassified",
-            value: metrics.unknown,
+            value: metrics.unclassified,
             color: "#94a3b8"
         }
     ];
 
     const circumference = 2 * Math.PI * 65;
 
-    const progress =
-        ((metrics.readiness ?? 0) / 100) * circumference;
-
     return (
         <section className="readiness-panel">
-            <h2>Post-Quantum Readiness</h2>
+            <h2>Quantum Exposure Assessment</h2>
 
             <div className="readiness-content">
                 <svg
                     viewBox="0 0 160 160"
                     className="readiness-ring"
                     role="img"
-                    aria-label="Quantum readiness score"
+                    aria-label="Quantum exposure classification coverage"
                 >
                     <circle
                         cx="80"
@@ -52,28 +48,51 @@ function QuantumReadiness({ assets }) {
                         strokeWidth="13"
                     />
 
-                    <circle
-                        cx="80"
-                        cy="80"
-                        r="65"
-                        fill="none"
-                        stroke="#22c55e"
-                        strokeWidth="13"
-                        strokeDasharray={`${progress} ${circumference}`}
-                        transform="rotate(-90 80 80)"
-                    />
+                    {categories.map((category, index) => {
+                        const previous = categories
+                            .slice(0, index)
+                            .reduce(
+                                (sum, item) => sum + item.value,
+                                0
+                            );
+
+                        const length = metrics.total
+                            ? category.value / metrics.total *
+                              circumference
+                            : 0;
+
+                        const offset = metrics.total
+                            ? previous / metrics.total *
+                              circumference
+                            : 0;
+
+                        return (
+                            <circle
+                                key={category.label}
+                                cx="80"
+                                cy="80"
+                                r="65"
+                                fill="none"
+                                stroke={category.color}
+                                strokeWidth="13"
+                                strokeDasharray={`${length} ${circumference}`}
+                                strokeDashoffset={-offset}
+                                transform="rotate(-90 80 80)"
+                            />
+                        );
+                    })}
 
                     <text
                         x="80"
                         y="80"
                         textAnchor="middle"
                         fill="#e2e8f0"
-                        fontSize="26"
+                        fontSize="24"
                         fontWeight="bold"
                     >
-                        {metrics.readiness === null
+                        {metrics.coverage === null
                             ? "N/A"
-                            : `${metrics.readiness.toFixed(1)}%`}
+                            : `${metrics.coverage.toFixed(1)}%`}
                     </text>
 
                     <text
@@ -83,12 +102,12 @@ function QuantumReadiness({ assets }) {
                         fill="#94a3b8"
                         fontSize="11"
                     >
-                        Readiness
+                        Coverage
                     </text>
                 </svg>
 
                 <div className="readiness-categories">
-                    {categories.map((category) => (
+                    {categories.map(category => (
                         <div
                             className="readiness-category"
                             key={category.label}
@@ -99,9 +118,7 @@ function QuantumReadiness({ assets }) {
                                     background: category.color
                                 }}
                             />
-
                             <span>{category.label}</span>
-
                             <strong>{category.value}</strong>
                         </div>
                     ))}
@@ -109,25 +126,17 @@ function QuantumReadiness({ assets }) {
             </div>
 
             <p>
-                Classification coverage:{" "}
+                Assessed asset entries:{" "}
                 <strong>
-                    {metrics.coverage === null
-                        ? "N/A"
-                        : `${metrics.coverage.toFixed(1)}%`}
+                    {metrics.assessed}/{metrics.total}
                 </strong>
             </p>
 
-            {metrics.unknown > 0 && (
-                <p className="readiness-notice">
-                    Awaiting verified risk classification data.
-                    Overall readiness is unavailable until all
-                    assets are classified.
-                </p>
-            )}
-
-            {metrics.total === 0 && (
-                <p>No cryptographic assets available.</p>
-            )}
+            <p className="readiness-notice">
+                Classification coverage measures assessment
+                completeness, not quantum safety.
+                Overall quantum readiness is not established.
+            </p>
         </section>
     );
 }

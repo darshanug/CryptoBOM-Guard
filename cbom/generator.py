@@ -43,7 +43,7 @@ def generate_cbom(findings):
             "source", "file", "host", "line",
             "library", "key_size", "severity",
             "service", "repository", "evidence",
-            "risk_score", "language", "rule_id", "category",
+            "risk_score", "risk_level", "quantum_classification", "quantum_exposure_score", "risk_methodology", "language", "rule_id", "category",
             "binary_path", "source_type", "layer_id",
             "offset", "matched_signature", "confidence",
             "scanner", "original_severity", "protocol", "cipher_suite",

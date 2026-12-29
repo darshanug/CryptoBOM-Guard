@@ -5,11 +5,13 @@ import RiskInventory from "./components/RiskInventory.jsx";
 import QuantumReadiness from "./components/QuantumReadiness.jsx";
 import RemediationPanel from "./components/RemediationPanel.jsx";
 import "./App.css";
+import ScannerObservations from "./components/ScannerObservations.jsx";
 import RiskTrend from "./components/RiskTrend.jsx";
 
 function App() {
     const {
         assets,
+        observations,
         loading,
         error,
         lastUpdated,
@@ -31,7 +33,15 @@ function App() {
 
     const metrics = [
         {
-            label: "Total Crypto Assets",
+            label: "Total Findings",
+            value: assets.length + observations.length
+        },
+        {
+            label: "Scanner Observations",
+            value: observations.length
+        },
+        {
+            label: "Crypto Asset Entries",
             value: assets.length
         },
         {
@@ -71,7 +81,7 @@ function App() {
                 </p>
 
                 <span className="data-label">
-                    Sample CBOM
+                    Loaded CBOM Snapshot
                 </span>
 
                 <div className="refresh-status">
@@ -121,6 +131,7 @@ function App() {
             <DependencyGraph assets={assets} />
 
             <RiskInventory assets={assets} />
+            <ScannerObservations observations={observations} />
             <RemediationPanel assets={assets} />
 
             <footer>

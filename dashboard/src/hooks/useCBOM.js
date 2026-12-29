@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { parseCBOM } from "../utils/cbomParser.js";
+import { parseObservations } from "../utils/observationParser.js";
 import {
     createSnapshot,
     appendSnapshot
@@ -8,6 +9,7 @@ import {
 
 export function useCBOM(refreshInterval = 5000) {
     const [assets, setAssets] = useState([]);
+    const [observations, setObservations] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [lastUpdated, setLastUpdated] = useState(null);
@@ -41,10 +43,12 @@ export function useCBOM(refreshInterval = 5000) {
                 if (content !== previousContent) {
                     const data = JSON.parse(content);
                     const parsedAssets = parseCBOM(data);
+                    const parsedObservations = parseObservations(data);
 
                     const now = new Date();
 
 setAssets(parsedAssets);
+                    setObservations(parsedObservations);
 setLastUpdated(now);
 
 const snapshot = createSnapshot(
@@ -90,6 +94,7 @@ setHistory((previous) =>
 
     return {
         assets,
+        observations,
         loading,
         error,
         lastUpdated,

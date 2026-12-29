@@ -1,4 +1,4 @@
-﻿import json
+import json
 import uuid
 from datetime import datetime, timezone
 from processor import classify_algorithm
@@ -6,9 +6,22 @@ from processor import classify_algorithm
 
 def generate_cbom(findings):
     components = []
+    observations = []
 
     for finding in findings:
         category = classify_algorithm(finding["algorithm"])
+
+        algorithm = finding["algorithm"].strip().upper()
+
+        if (
+            category in {"informational", "configuration", "unknown"}
+            or algorithm == "TLS<1.2 / SSLV3"
+        ):
+            observations.append({
+                "name": "cryptobom-guard:observation",
+                "value": json.dumps(finding, sort_keys=True)
+            })
+            continue
 
         asset_type = (
             "protocol"
@@ -30,7 +43,17 @@ def generate_cbom(findings):
             "source", "file", "host", "line",
             "library", "key_size", "severity",
             "service", "repository", "evidence",
-            "risk_score", "language", "rule_id", "category"
+            "risk_score", "language", "rule_id", "category",
+            "binary_path", "source_type", "layer_id",
+            "offset", "matched_signature", "confidence",
+            "scanner", "original_severity", "protocol", "cipher_suite",
+            "key_exchange", "encryption_algorithm",
+            "mac_algorithm", "certificate_subject",
+            "certificate_issuer", "certificate_not_before",
+            "certificate_not_after",
+            "certificate_signature_algorithm",
+            "certificate_public_key_algorithm",
+            "certificate_public_key_size"
         ]:
             if finding.get(field) is not None:
                 component["properties"].append({
@@ -47,6 +70,7 @@ def generate_cbom(findings):
         "version": 1,
         "metadata": {
             "timestamp": datetime.now(timezone.utc).isoformat(),
+            "properties": observations,
             "tools": {
                 "components": [
                     {

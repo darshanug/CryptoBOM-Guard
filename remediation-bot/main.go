@@ -67,14 +67,18 @@ func normalizeFindings(report *FindingReport) {
 			finding.ID = fmt.Sprintf("COMMON-%03d", i+1)
 		}
 
-		// Extract the port from a TLS host such as example.com:443.
+		// Extract or strip the port from a TLS host such as example.com:443 or 127.0.0.1:8444.
 		// This is metadata extraction, not service identification.
-		if finding.Port == 0 && finding.Source == "tls" && finding.Host != "" {
+		if finding.Source == "tls" && finding.Host != "" {
 			if host, port, err := net.SplitHostPort(finding.Host); err == nil {
 				if parsedPort, parseErr := strconv.Atoi(port); parseErr == nil &&
 					parsedPort >= 1 && parsedPort <= 65535 {
-					finding.Host = strings.Trim(host, "[]")
-					finding.Port = parsedPort
+					if finding.Port == 0 {
+						finding.Host = strings.Trim(host, "[]")
+						finding.Port = parsedPort
+					} else if finding.Port == parsedPort {
+						finding.Host = strings.Trim(host, "[]")
+					}
 				}
 			}
 		}

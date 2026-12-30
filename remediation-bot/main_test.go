@@ -39,6 +39,35 @@ func TestValidateFinding(t *testing.T) {
 	}
 }
 
+func TestNormalizeTLSStripsMatchingHostPort(t *testing.T) {
+	report := FindingReport{
+		Findings: []Finding{
+			{
+				ID:       "TLS-127-0-0-1-8444-002F",
+				Source:   "tls",
+				Service:  "nginx",
+				Host:     "127.0.0.1:8444",
+				Port:     8444,
+				Issue:    "TLS 1.0 enabled",
+				Severity: "unknown",
+			},
+		},
+	}
+
+	normalizeFindings(&report)
+	got := report.Findings[0]
+
+	if got.Host != "127.0.0.1" {
+		t.Fatalf("expected normalized host 127.0.0.1, got %q", got.Host)
+	}
+	if got.Port != 8444 {
+		t.Fatalf("expected port 8444, got %d", got.Port)
+	}
+	if err := validateFinding(got); err != nil {
+		t.Fatalf("expected normalized TLS finding to validate, got %v", err)
+	}
+}
+
 func TestDetermineRemediation(t *testing.T) {
 	tests := []struct {
 		name     string

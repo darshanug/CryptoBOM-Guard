@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 from validator import validate_finding
+from remediation_mapper import merge_recommendations
 from generator import generate_cbom, save_cbom
 from processor import remove_duplicates, summarize_algorithms
 
@@ -53,6 +54,12 @@ def main():
         help="Scanner JSON input files"
     )
 
+    parser.add_argument(
+        "--recommendations",
+        type=Path,
+        help="Structured remediation recommendation report"
+    )
+
     args = parser.parse_args()
     input_files = args.inputs or [INPUT_FILE]
 
@@ -92,6 +99,14 @@ def main():
 
         print(f"Duplicate Findings Removed: {duplicate_count}")
         print(f"Unique Findings: {len(unique_findings)}")
+
+        if args.recommendations:
+            with args.recommendations.open(encoding="utf-8-sig") as file:
+                recommendations = json.load(file)
+            unique_findings = merge_recommendations(
+                unique_findings, recommendations
+            )
+            print("Remediation recommendations processed.")
 
         # Classify cryptographic algorithms
         summary = summarize_algorithms(unique_findings)

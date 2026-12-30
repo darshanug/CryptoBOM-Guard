@@ -19,15 +19,17 @@ attestation.
 
 ## Method and metadata
 
-- Risk scores remain 0–100 under `cryptobom-risk-v1`; the original `risk_score`,
-  `risk_level`, `quantum_classification`, and `quantum_exposure_score` fields
-  are preserved.
+- Risk scores remain 0–100 under `cryptobom-risk-v1` with formula marker
+  `cryptobom-risk-v2` (sensitivity, retention, exact token matching, mixed-TLS
+  authentication checks, distinct `AES-128` vs `AES-256` Grover exposure
+  margins, invalid key-size rejection, and per-service aggregation).
 - The separate `quantum_status` field uses `safe`, `vulnerable`, `broken`, or
   `unknown`, identified by `risk_scoring.quantum_status_methodology` set to
   `cryptobom-status-v1`.
 - `unknown` is the default when evidence does not meet the documented criteria.
 - Binary findings can be passed as a JSON array or report object to
   `scanner-python/risk_scoring.py`; TLS and AST reports use the same scorer.
+  UTF-8 BOM JSON inputs are supported.
 
 See [scanner-python/README.md](../scanner-python/README.md) for the full scoring
 and status classification rules.

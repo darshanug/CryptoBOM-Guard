@@ -265,3 +265,23 @@ are simulation evidence, not an actual GitHub pull request.
 
 The documentation merge conflict was resolved by retaining
 the updated discovery audit supplied by Member 3.
+
+## 11. Official 19-Case Mock-Repository Discovery Audit (`fix/final-audit-corrections`)
+
+Date: 30 December 2026 (baseline `0effc5f`)
+
+Scanned `samples/mock-repo` (`8` source files, `40` total findings) against `samples/mock-repo/ANSWER_KEY.md` (**19** planted source/config weaknesses):
+
+| Category | Count | Details |
+|---|---:|---|
+| Automated AST active-usage detections | 13 | Python 4/4 (`MD5`, `SHA-1`, `RSA-1024`, `RC4` via `algorithms.ARC4`), Java 4/4 (`MD5`, `SHA-1`, `DES`, `RSA-1024`), Go 3/3 (`MD5`, `SHA-1`, `TLS<1.2 / SSLv3` via `tls.Config.MinVersion: tls.VersionTLS10`), C++ 2/2 (`MD5`, `SHA-1`) |
+| Automated AST header/library presence only | 1 | `cpp_service/legacy_crypto.cpp:3` (`#include <openssl/des.h>` reported as `category: "library-import"`, not active `DES` usage) |
+| Manually verified config tokens (non-AST) | 5 | `samples/mock-repo/configs/tls.conf`: `TLSv1`, `TLSv1.1`, `DES-CBC3-SHA`, `RC4-SHA`, `MD5` (verified by direct config inspection; `samples/*` is excluded by `policy-gate/policy.yaml`) |
+| Missed active source-code calls | 0 | All 13 active source-code weaknesses detected |
+| **Total accounted for** | **19** | **13 automated active + 1 header presence + 5 manual config** |
+
+Additional checks:
+- `scanner-python/samples/` planted-weakness check: **27/27** non-import detections + **20** library imports (**47** total).
+- Independent 71-case AST audit (`%TEMP%\CryptoBOM-Independent-Audit`): **71/71 pass** (baseline: 37 pass / 34 fail).
+- `binary_fixtures/build_fixtures.py` produced 7 additional `SHA-256` inventory detections.
+- Fresh `policy-gate`: **74/74**, `scanner-python`: **60/60**, `remediation-bot`: **25/25**.

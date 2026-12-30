@@ -135,8 +135,9 @@ without claiming unverified capabilities.
 Use the published risk-enriched combined CBOM for the
 dashboard demonstration.
 
-The baseline contains 61 findings, 43 cryptographic asset
-entries and 23 scanner observations.
+The updated `fix/final-audit-corrections` dataset contains
+141 findings (0 invalid) and 94 CycloneDX 1.6 components
+(prior `0effc5f` baseline: 61 findings, 43 assets, 23 observations).
 
 ### Automated Remediation
 
@@ -166,16 +167,16 @@ See [Real-World Testing](real-world-testing/README.md).
 
 ### Recorded Automated Tests
 
-462 passing tests across separate module test runs,
-counting Go top-level tests and the Windows binary suite.
+509 passing tests across separate module test runs
+(prior `0effc5f` baseline: 462), counting Go top-level tests
+and the Windows binary suite.
 
 ### Remaining Acceptance Gaps
 
-- Data sensitivity and retention-based risk scoring.
-- Complete service ownership and criticality mapping.
-- Live remediation PR verification.
-- AST scanner output reuse in the policy gate.
+- Live remediation PR verification (mocked/dry-run verified only).
 - Required CI branch protection verification.
-- Complete automated discovery answer-key coverage.
+- Authoritative production service ownership, Tier-0 criticality, sensitivity and retention metadata (demo entries are explicitly labelled `[DEMO]`).
+- Manual live browser screenshot capture of the updated dashboard.
+- Full automated coverage of non-AST config/struct-literal mock-repo entries (11/19 automated AST detections; 8 out-of-scope entries documented).
 
 Present these limitations transparently during the review.

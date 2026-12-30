@@ -156,3 +156,47 @@ Windows binary scanner tests.
 
 Passing automated tests does not establish complete project
 requirements coverage or production security.
+
+## Phase 4 Audit Corrections & Final Verification (fix/final-audit-corrections)
+
+Date: 30 December 2026 (baseline `0effc5f`)
+
+### Key Corrections Completed
+
+- **AST Scanner (Python/Tree-sitter, disclosed deviation from originally proposed Rust AST)**:
+  - Fixed Java `KeyPairGenerator` regex escaping regression in `_java_generator_bindings`.
+  - Captured Java `RSA-2048` and `RSA-4096` key sizes as `quantum-vulnerable` inventory (`java-keysize-inventory`) while keeping `< 2048` as `weak-config` (`java-keysize`).
+  - Added receiver validation for all Java `getInstance` rules, import-alias resolution (Python/Go), scoped variable-to-literal resolution (Python/Java/Go) with reassignment/shadowing protection, and inventory/PQC rules (`SHA-256`, `SHA-512`, `AES-GCM`, `AES-CBC`, Go `AES`, `X25519`, `ML-KEM`).
+  - Independent 71-case audit: **71/71 pass (0 fail)** (up from baseline 37 pass / 34 fail).
+- **Risk Scoring (`cryptobom-risk-v2` formula marker)**:
+  - Integrated `data_sensitivity` and `retention_years` adjustments (leaving unknown values `unknown`), exact token matching (eliminating `UNIVERSAL`/`RSA` substring false positives), mixed-TLS classical auth exposure detection (`ML-KEM-768` + `RSA` cert → `shor-vulnerable`), invalid key-size detection (`key_size_status="invalid"`), malformed-report `ValueError` rejection, UTF-8 BOM CLI support (`utf-8-sig`), and per-service risk aggregation with `risk_reason` explanations.
+  - Distinct AES Grover exposure margins: `AES-128` (`quantum_exposure_score=50`, `risk_score=38`, `medium`, `vulnerable`) vs `AES-256` (`quantum_exposure_score=10`, `risk_score=32`, `low`, `unknown`).
+- **CI/CD Policy Gate (`policy-gate/policy_gate.py`)**:
+  - Integrated Tree-sitter AST scanning directly into changed-file and `--staged` enforcement, plus optional `--ast-findings <json>`, honoring `allowlist` mandatory justifications, exclusions, deduplication, and exit codes (`0`/`1`/`2`).
+- **CBOM Engine & Dashboard**:
+  - Added `X25519`, `X448`, `ED25519`, `ED448`, `ML-KEM-*`, `ML-DSA-*`, and hybrid groups to `cbom/processor.py`.
+  - Added `hybrid-pq` and `post-quantum` to `cbom/risk_metadata.py`.
+  - Forwarded `risk_formula_version`, `risk_reason`, `data_sensitivity`, and `retention_years` through `cbom/generator.py` and `dashboard/src/utils/cbomParser.js`.
+  - Surfaced `riskLevel`, `driverAlgorithm`, and `driverReason` in `serviceRisks.js` / `TopRiskyServices.jsx`.
+  - Added `hybrid-pq` and `post-quantum` to `quantumMetrics.js` and `QuantumReadiness.jsx` chart, legend, counts, and coverage calculations.
+
+### Updated Consolidated Test Counts
+
+| Module | Passed | Failed |
+|---|---:|---:|
+| CBOM engine (`cbom`) | 162 | 0 |
+| React dashboard (`dashboard`) | 102 | 0 |
+| Policy gate (`policy-gate`, incl. 6 AST integration tests) | 74 | 0 |
+| Rust binary scanner (`binary-scanner`, Windows) | 67 | 0 |
+| AST scanner & risk scoring (`scanner-python`) | 60 | 0 |
+| Remediation bot (`remediation-bot`, Go) | 25 | 0 |
+| Independent schema validation (`schema-validation`) | 12 | 0 |
+| TLS fingerprinter (`tls-fingerprinter`, Go) | 7 | 0 |
+| **Total** | **509** | **0** |
+
+### Fresh 3-Scanner Pipeline & External Blockers
+
+- Fresh pipeline generated **141 findings** (`ast_samples=47`, `ast_audit=86`, `binary=5`, `tls=1` from `weak-tls-lab/tls10.pcap`, `demo=2` controlled acceptance fixtures), **0 invalid**, **94 CycloneDX 1.6 components**, `89/94` with `risk_formula_version` (remaining 5 are child native asset components).
+- Both CycloneDX 1.6 validators (`cbom/schemas/bom-1.6.schema.json` and `schema-validation/validate_cbom.py`) returned **OK**.
+- Remediation bot dry-run generated Nginx hardening preview for `DEMO-VULN-001` (`TLS 1.0 enabled`) and skipped `DEMO-SAFE-001` (`ML-KEM-768`).
+- **Remaining external/non-local blockers**: Live GitHub PR creation (mocked verification only) and repository branch-protection enforcement remain pending authorization; final team ownership metadata, demo rehearsal, and slides remain pending.

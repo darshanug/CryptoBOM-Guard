@@ -276,26 +276,37 @@ validated CBOM and dashboard evidence.
 
 ## Recorded Module Verification Results
 
-Verification date: 30 December 2026.
+Verification date: 30 December 2026 (`fix/final-audit-corrections`, baseline `0effc5f`).
 
 | Module | Passed tests |
 |---|---:|
-| AST scanner and risk scoring | 23 |
+| AST scanner and risk scoring (`scanner-python`, Python/Tree-sitter*) | 60 |
 | Binary scanner (Windows) | 67 |
-| TLS fingerprinter | 7 |
-| Remediation engine | 24 |
-| CBOM engine | 162 |
-| React dashboard | 99 |
-| CI/CD policy gate | 68 |
-| Independent schema validation | 12 |
-| Total | 462 |
+| TLS fingerprinter (Go) | 7 |
+| Remediation engine (Go) | 25 |
+| CBOM engine (`cbom`) | 162 |
+| React dashboard (`dashboard`) | 102 |
+| CI/CD policy gate (`policy-gate`, incl. 6 AST integration tests) | 74 |
+| Independent schema validation (`schema-validation`) | 12 |
+| Total | 509 |
+
+*\*Disclosed deviation: the AST scanner is implemented with Python and Tree-sitter rather than the originally proposed Rust AST.*
 
 These results were collected across separate module test runs.
-Go counts represent top-level tests.
+Go counts represent top-level tests. The prior baseline total at
+`0effc5f` was 462 passing tests.
 
 Member 2 additionally reported 72 passing Linux binary scanner
 tests, including five Unix-specific tests. These are not added
 to the Windows total.
+
+### Final Audit Corrections Summary
+
+- **Independent 71-case AST audit**: 71/71 pass (up from baseline 37 pass / 34 fail).
+- **Risk scoring (`cryptobom-risk-v2` formula marker)**: sensitivity, retention, exact token matching, mixed-TLS authentication exposure, distinct `AES-128` vs `AES-256` Grover margins, invalid key-size rejection, UTF-8 BOM CLI support, and per-service explanations.
+- **Policy gate AST integration**: GitHub Actions installs `scanner-python/requirements.txt`, staged index content is scanned directly, and missing Tree-sitter dependencies fail closed (exit code `2`).
+- **Fresh combined CBOM**: 141 findings (0 invalid), 94 CycloneDX 1.6 components published to `cbom/examples/combined-cbom.json` and `dashboard/public/cbom.json`; both CycloneDX 1.6 validators passed.
+- **Remaining external blockers**: Live GitHub PR creation (mocked/dry-run verified only), repository branch protection, and authoritative production service ownership/Tier-0 metadata.
 
 ### Policy Gate Demonstration
 

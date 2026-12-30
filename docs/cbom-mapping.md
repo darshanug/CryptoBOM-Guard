@@ -1,28 +1,24 @@
-# CryptoBOM-Guard — CBOM Mapping Documentation
+﻿# CryptoBOM-Guard - CBOM Mapping
 
-## 1. Overview
+## Overview
 
-The CBOM Engine converts cryptographic findings from static source code scanners, binary scanners and TLS fingerprinters into the standardized CycloneDX 1.6 JSON format.
+The CBOM engine combines static, binary and TLS scanner
+findings into CycloneDX 1.6 cryptographic assets.
 
-## 2. Input Sources
+## Processing Workflow
 
-- Static AST Scanner
-- Binary Signature Scanner
-- TLS Fingerprinter
-
-## 3. Processing Workflow
-
-1. Load findings from JSON input files.
-2. Validate the common findings format.
-3. Merge findings from multiple input sources.
-4. Remove exact duplicate findings.
+1. Load scanner JSON reports.
+2. Normalize supported legacy scanner formats.
+3. Validate findings.
+4. Remove exact duplicates.
 5. Classify cryptographic algorithms.
-6. Generate CycloneDX cryptographic asset components.
-7. Validate the generated CBOM against the CycloneDX 1.6 schema.
+6. Generate cryptographic assets and relationships.
+7. Preserve non-asset scanner observations.
+8. Validate the CycloneDX document.
 
-## 4. Field Mapping
+## Core Field Mapping
 
-| Input Field | CycloneDX Output |
+| Input Field | Output Field |
 |---|---|
 | algorithm | components[].name |
 | source | cryptobom-guard:source |
@@ -35,94 +31,94 @@ The CBOM Engine converts cryptographic findings from static source code scanners
 | service | cryptobom-guard:service |
 | repository | cryptobom-guard:repository |
 | evidence | cryptobom-guard:evidence |
-| risk_score | cryptobom-guard:risk_score |
 
-The custom fields are stored in the component properties array.
+Custom component properties use the cryptobom-guard namespace.
 
-The service, repository, evidence and risk_score mappings are proposed extensions pending integration verification and team confirmation.
+## Risk and Remediation Mapping
 
-## 5. Cryptographic Asset Structure
+| Input Field | Accepted Value |
+|---|---|
+| risk_score | Number from 0 to 100 |
+| risk_level | critical, high, medium, low, info |
+| quantum_exposure_score | Number from 0 to 100 |
+| quantum_classification | shor-vulnerable, grover-impacted, not-assessed |
+| quantum_status | safe, vulnerable, broken, unknown |
+| risk_methodology | Non-empty string |
+| recommendation | Non-empty string |
 
-Each generated component contains:
+These fields are preserved as namespaced component properties.
 
-- Component type: cryptographic-asset
-- Unique BOM reference
-- Algorithm name
-- Crypto properties with asset type set to algorithm
-- Custom properties containing discovery information
+Missing or null optional values are not fabricated.
+Risk calculations remain the responsibility of the risk engine.
 
-## 6. Algorithm Classification
+## Native Cryptographic Assets
 
-The engine supports basic classification into:
+| Asset Type | Representation |
+|---|---|
+| Algorithm | Cryptographic algorithm component |
+| Protocol | Protocol properties and algorithm references |
+| Certificate | Observed certificate metadata and references |
+| Related crypto material | Observed public-key metadata |
 
-- Asymmetric cryptography
-- Symmetric cryptography
-- Hash algorithms
-- Post-quantum cryptography
-- Unknown algorithms
+Certificate signature and public-key references connect
+related cryptographic assets using their BOM references.
 
-## 7. Risk Score Integration
+Public-key metadata does not include private key material.
 
-The proposed risk score range is 0–100.
+## Extended Scanner Evidence
 
-Risk scores will be supplied by the Quantum Risk Engine during Week 3. The CBOM Engine does not independently calculate quantum risk.
+Binary evidence includes signature identifiers, confidence,
+offsets, scanner identifiers and container layer information
+when supplied.
 
-Missing or null risk scores indicate that assessment is pending.
+TLS evidence includes protocol, cipher suite, key exchange,
+encryption algorithm, MAC and certificate metadata.
 
-## 8. Validation
+## Scanner Observations
 
-The generated CBOM is validated against the official CycloneDX 1.6 JSON schema.
+Library imports, configuration findings and unsupported
+algorithm observations are preserved in document metadata.
 
-Current local testing results:
+They are not automatically represented as cryptographic assets.
 
-- Total sample findings: 3
-- Valid findings: 3
-- Invalid findings: 0
-- Automated tests: 15 passed
-- CycloneDX schema validation: Passed
+The original unique scanner finding count is preserved
+separately from the generated component count.
 
-## 9. Security Considerations
+## Verified Integration Baseline
 
-Scanner findings must not contain passwords, private keys, access tokens or other sensitive credentials.
+December 30, 2026:
 
-## 10. Current Limitations
+| Measurement | Result |
+|---|---|
+| Static findings | 47 |
+| Binary findings | 13 |
+| TLS findings | 1 |
+| Unique findings | 61 |
+| Invalid findings | 0 |
+| Algorithm entries | 40 |
+| Protocol entries | 1 |
+| Certificate entries | 1 |
+| Related crypto material entries | 1 |
+| Total cryptographic asset entries | 43 |
+| Scanner observations | 23 |
+| CBOM tests | 149 passed |
+| CycloneDX 1.6 validation | Passed |
 
-- Testing currently uses simulated scanner findings.
-- Integration with actual scanner outputs is pending.
-- Additional tests for optional properties and risk scores are pending verification.
-- Detailed protocol, certificate and key asset mapping is not yet implemented.
-- Independent schema validation by Member 2 is pending.
+One scanner finding may produce multiple related asset entries.
 
-## 11. Module Ownership
+## Limitations
 
-Member 4 — CBOM Engine, React Dashboard and Project Documentation.
+- Asset entries do not necessarily represent unique deployed keys.
+- Certificate metadata depends on observed handshake evidence.
+- Complete risk and safety assessment depends on upstream metadata.
+- Service ownership must be explicitly supplied.
+- Recommendations do not establish successful remediation.
 
-## Week 3 — Quantum Risk Score Support
+## Security
 
-The CBOM Engine accepts risk scores calculated by the Quantum Risk Engine.
+Never include credentials, private keys or access tokens
+in scanner reports or published CBOM files.
 
-### Risk Score Mapping
+## Maintainer
 
-| Input Field | CycloneDX Property | Accepted Values |
-|---|---|---|
-| risk_score | cryptobom-guard:risk_score | Numeric value from 0 to 100 |
-| evidence | cryptobom-guard:evidence | Non-empty string |
-| severity | cryptobom-guard:severity | Supported severity levels |
-
-### Missing Risk Scores
-
-Missing or null risk scores indicate that risk assessment is unavailable. They must not be interpreted as zero.
-
-### Responsibility Separation
-
-The Quantum Risk Engine calculates risk scores. The CBOM Engine validates and preserves these scores without independently calculating them.
-
-### Regression Testing
-
-Risk property tests cover numeric scores, decimal scores, zero scores, missing scores, null scores, and evidence preservation.
-
-### Integration Status
-
-Compatibility with the actual Quantum Risk Engine output must be verified before final integration.
-
-The current 0–100 scoring range is the CBOM Engine's existing input contract.
+Member 4 - CBOM Engine and Dashboard

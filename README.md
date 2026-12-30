@@ -14,11 +14,11 @@ The project aims to automate cryptographic discovery and governance through the 
 
 ### Key Modules
 
-- **Multi-Layer Crypto Scanner:** Rust binary signature scanning is implemented in this repository. A Tree-sitter source-code layer is planned to detect algorithms, library imports, key sizes, and weak cryptographic practices in source files.
+- **Multi-Layer Crypto Scanner:** Rust binary signature scanning is implemented in this repository. A Tree-sitter source-code layer is implemented to detect algorithms, library imports, key sizes, and weak cryptographic practices in source files.
 - **Passive TLS Fingerprinter:** A separate project module that uses Go to inspect TLS handshakes and identify negotiated cipher suites and certificate metadata.
 - **CBOM Generator:** A separate project module that produces a Cryptographic Bill of Materials (CBOM) using the CycloneDX standard to represent discovered cryptographic assets.
 - **Crypto-Agility Dashboard:** A separate project module that uses React and D3.js to visualize cryptographic inventory, security risks, and remediation progress.
-- **Quantum Risk Scoring (planned):** Will help identify cryptographic assets that may be vulnerable to future quantum computing threats.
+- **Quantum Risk Scoring:** Helps identify cryptographic assets that may be vulnerable to future quantum computing threats.
 - **CI/CD Policy Gate:** Checks changed files against cryptographic security policies and helps prevent the introduction of deprecated algorithms (implemented in this repository).
 
 ## Repository Layout
@@ -32,6 +32,37 @@ CryptoBOM-Guard/
 ├── docs/                     CBOM schema validation notes
 └── reports/                  Internship and week-by-week reports
 ```
+
+## Python AST scanner
+
+The current scanner uses Tree-sitter to inspect Python, Java, Go, and C/C++
+source files. It reports detected libraries and cryptographic patterns in a
+JSON report, including the file, line, algorithm, severity, and rule that
+matched. It is a static-analysis aid; review findings in the context of the
+application before making changes.
+
+### Set up
+
+```sh
+cd scanner-python
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+### Scan a project
+
+```sh
+python ts_scanner.py path/to/source --out findings.json
+```
+
+The scanner prints a summary to the terminal and writes the detailed findings
+to `findings.json`. Omit `--out findings.json` to print the JSON report to the
+terminal instead.
+
+See [scanner-python/README.md](scanner-python/README.md) for supported rules,
+sample inputs, and the scanner-specific test instructions.
 
 ## Policy Gate
 
@@ -145,6 +176,9 @@ independent and runs the four Rust checks listed above.
 
 ## Current Capabilities
 
+- Scan Python, Java, Go and C/C++ source using Tree-sitter
+- Calculate initial quantum exposure scores for AST findings
+
 - Detect MD5, SHA-1, DES/3DES and RC4 usage in changed source files
 - Detect AES, SHA-1, SHA-256, RSA and DES constants plus common crypto symbols in binaries
 - Scan `docker save` layer archives for crypto signatures
@@ -158,10 +192,9 @@ independent and runs the four Rust checks listed above.
 - The binary scanner does not yet parse PE import tables or Go symbol tables.
 - The policy gate scans whole files, so a touched file may surface pre-existing
   violations; it does not analyse only added lines.
-- No post-quantum algorithm inventory or quantum-risk scoring is implemented in
-  this repository yet; those modules are planned.
-- The TLS fingerprinter, CBOM generator, dashboard and risk engine live in other
-  project modules/branches and are not part of this Member 2 codebase.
+- Initial quantum-risk scoring is available for AST findings.
+  Extended binary and TLS scoring is pending integration.
+- TLS, CBOM and dashboard modules are undergoing final integration.
 
 ## Week 2 Documentation
 

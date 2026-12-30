@@ -416,11 +416,118 @@ def is_probably_binary(data: bytes) -> bool:
     return b"\x00" in data[:BINARY_SNIFF_BYTES]
 
 
+AST_SCANNER_DIR = Path(__file__).resolve().parent.parent / "scanner-python"
+_AST_SCANNER_CACHE: Dict[str, object] = {}
+
+
+def _load_ast_scanner(required: bool = False):
+    """Lazily load scanner-python/ts_scanner.py; fail closed when required."""
+    if "module" in _AST_SCANNER_CACHE:
+        cached = _AST_SCANNER_CACHE["module"]
+        if cached is None and required:
+            raise GateError(
+                "Tree-sitter AST scanner is required but unavailable. "
+                "Install scanner-python/requirements.txt or pass --no-ast explicitly."
+            )
+        return cached
+    scanner_file = AST_SCANNER_DIR / "ts_scanner.py"
+    if not scanner_file.is_file():
+        _AST_SCANNER_CACHE["module"] = None
+        if required:
+            raise GateError(
+                f"Tree-sitter AST scanner not found at {scanner_file}. "
+                "Pass --no-ast explicitly to disable mandatory AST scanning."
+            )
+        return None
+    dir_str = str(AST_SCANNER_DIR)
+    if dir_str not in sys.path:
+        sys.path.insert(0, dir_str)
+    try:
+        import ts_scanner  # type: ignore
+    except Exception as exc:
+        _AST_SCANNER_CACHE["module"] = None
+        if required:
+            raise GateError(
+                f"Tree-sitter AST scanner failed to load ({exc}). "
+                "Install scanner-python/requirements.txt or pass --no-ast explicitly."
+            ) from exc
+        return None
+    _AST_SCANNER_CACHE["module"] = ts_scanner
+    return ts_scanner
+
+
+def _normalize_algo_id(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(name or "").lower())
+
+
+def ast_findings_to_violations(
+    findings: Sequence[dict],
+    policy: Union[Policy, dict],
+) -> List[Violation]:
+    """Convert AST scanner findings into policy Violation objects honoring allowlists."""
+    resolved = _coerce_policy(policy)
+    rules_by_norm = {
+        _normalize_algo_id(rule.algorithm): rule
+        for rule in resolved.rules
+    }
+    violations: List[Violation] = []
+    for finding in findings:
+        if not isinstance(finding, dict):
+            continue
+        category = str(finding.get("category", "")).strip().lower()
+        if category in {"library-import", "inventory", "post-quantum"}:
+            continue
+        raw_file = finding.get("file")
+        if not isinstance(raw_file, str) or not raw_file.strip():
+            continue
+        normalized = _normalize_path(raw_file)
+        if is_excluded(resolved, normalized):
+            continue
+        algo_name = str(finding.get("algorithm", "")).strip()
+        rule = rules_by_norm.get(_normalize_algo_id(algo_name))
+        if rule is None:
+            continue
+        if not _rule_applies(rule, normalized):
+            continue
+        if is_allowlisted(resolved, normalized, rule.algorithm):
+            continue
+        line_no = finding.get("line")
+        if not isinstance(line_no, int) or isinstance(line_no, bool) or line_no <= 0:
+            line_no = 1
+        evidence = str(finding.get("evidence") or algo_name).strip()[:200]
+        violations.append(
+            Violation(
+                file=normalized,
+                line=line_no,
+                algorithm=rule.algorithm,
+                severity=rule.severity,
+                replacement=rule.replacement,
+                message=f"{rule.message} (AST rule: {finding.get('rule_id', 'unknown')})",
+                evidence=evidence,
+            )
+        )
+    return _sorted_unique(violations)
+
+
+def _scan_ast_text(text: str, normalized_path: str, policy: Policy) -> List[Violation]:
+    scanner = _load_ast_scanner(required=True)
+    suffix = Path(normalized_path).suffix.lower()
+    lang = scanner.EXT_LANG.get(suffix)
+    if lang is None:
+        return []
+    try:
+        findings = scanner.scan_source(text, lang, normalized_path)
+    except Exception as exc:
+        raise GateError(f"AST scan failed for {normalized_path}: {exc}") from exc
+    return ast_findings_to_violations(findings, policy)
+
+
 def scan_bytes(
     data: bytes,
     rel_path: str,
     policy: Union[Policy, dict],
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
+    use_ast: bool = False,
 ) -> List[Violation]:
     """Scan raw file bytes, applying the same skips as the CLI."""
     resolved = _coerce_policy(policy)
@@ -437,7 +544,10 @@ def scan_bytes(
     if is_probably_binary(data):
         return []
     text = data.decode("utf-8-sig", errors="replace")
-    return scan_text(text, normalized, resolved)
+    violations = scan_text(text, normalized, resolved)
+    if use_ast:
+        violations.extend(_scan_ast_text(text, normalized, resolved))
+    return _sorted_unique(violations)
 
 
 def scan_file(
@@ -445,6 +555,7 @@ def scan_file(
     rel_path: str,
     policy: Union[Policy, dict],
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
+    use_ast: bool = False,
 ) -> List[Violation]:
     abs_path = os.path.join(repo, rel_path)
     if not os.path.isfile(abs_path):
@@ -467,7 +578,7 @@ def scan_file(
     except OSError as exc:
         print(f"[policy-gate] WARNING: cannot read {rel_path}: {exc}", file=sys.stderr)
         return []
-    return scan_bytes(data, rel_path, policy, max_file_bytes)
+    return scan_bytes(data, rel_path, policy, max_file_bytes, use_ast=use_ast)
 
 
 def _run_git(repo: str, arguments: Sequence[str]) -> str:
@@ -580,6 +691,15 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--format", choices=["text", "json"], default="text")
     parser.add_argument(
+        "--ast-findings",
+        help="Optional path to a pre-computed Tree-sitter AST scanner JSON report",
+    )
+    parser.add_argument(
+        "--no-ast",
+        action="store_true",
+        help="Disable automatic Tree-sitter AST scanning on changed source files",
+    )
+    parser.add_argument(
         "--max-file-bytes",
         type=int,
         default=DEFAULT_MAX_FILE_BYTES,
@@ -659,6 +779,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
         violations: List[Violation] = []
         scanned = 0
+        use_ast = not bool(args.no_ast)
+        if use_ast:
+            # Fail closed before scanning if Tree-sitter AST dependencies are missing.
+            _load_ast_scanner(required=True)
         for relative_path in targets:
             if scan_index:
                 try:
@@ -671,7 +795,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     continue
                 scanned += 1
                 violations.extend(
-                    scan_bytes(data, relative_path, policy, args.max_file_bytes)
+                    scan_bytes(
+                        data,
+                        relative_path,
+                        policy,
+                        args.max_file_bytes,
+                        use_ast=use_ast,
+                    )
                 )
             else:
                 abs_path = os.path.join(args.repo, relative_path)
@@ -679,8 +809,37 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     continue
                 scanned += 1
                 violations.extend(
-                    scan_file(args.repo, relative_path, policy, args.max_file_bytes)
+                    scan_file(
+                        args.repo,
+                        relative_path,
+                        policy,
+                        args.max_file_bytes,
+                        use_ast=use_ast,
+                    )
                 )
+
+        if args.ast_findings:
+            try:
+                raw_ast = json.loads(
+                    Path(args.ast_findings).read_text(encoding="utf-8-sig")
+                )
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise GateError(f"failed to read --ast-findings: {exc}") from exc
+            if isinstance(raw_ast, dict) and isinstance(raw_ast.get("findings"), list):
+                ast_list = raw_ast["findings"]
+            elif isinstance(raw_ast, list):
+                ast_list = raw_ast
+            else:
+                raise GateError(
+                    "--ast-findings must be a JSON object with a 'findings' list or a JSON array"
+                )
+            changed_set = set(targets)
+            filtered_ast = [
+                item for item in ast_list
+                if isinstance(item, dict)
+                and _normalize_path(str(item.get("file") or "")) in changed_set
+            ]
+            violations.extend(ast_findings_to_violations(filtered_ast, policy))
 
         return _report(_sorted_unique(violations), scanned, args.format)
     except GateError as exc:

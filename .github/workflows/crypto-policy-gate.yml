@@ -25,7 +25,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pyyaml
+          pip install pyyaml -r scanner-python/requirements.txt
 
       - name: Run policy gate unit tests
         run: python -m unittest discover -s policy-gate -p "test_*.py" -v

@@ -161,11 +161,8 @@ class TestCombinedScannerIntegration(unittest.TestCase):
         self.assertEqual(len(tls_assets), 6)
 
         tls_assets = [
-            asset for asset in tls_assets
-            if not any(
-                p["name"] == "cryptobom-guard:parent_asset_ref"
-                for p in asset["properties"]
-            )
+            properties for properties in tls_assets
+            if "cryptobom-guard:parent_asset_ref" not in properties
         ]
 
         self.assertEqual(len(tls_assets), 1)

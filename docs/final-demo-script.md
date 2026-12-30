@@ -22,29 +22,32 @@ Show the generated JSON reports and explain the evidence.
 
 ## 4. Combined Inventory Demonstration
 
-From the repository root:
+Primary dataset for the final demonstration (risk-enriched, 141 findings,
+94 CycloneDX 1.6 components, identical SHA-256 hash in both locations):
+
+- `cbom/examples/combined-cbom.json`
+- `dashboard/public/cbom.json`
+
+This dataset combines fresh AST/binary scans, historical TLS capture evidence
+(`weak-tls-lab/tls10.pcap`), and explicitly labelled controlled acceptance
+fixtures (`[DEMO]`).
+
+Historical baseline reproduction command (`0effc5f`, previously generated
+reports — **61 unique findings, 43 assets, 23 observations**, superseded by
+the 141-finding dataset above):
 
     python cbom/cbom_engine.py findings-local.json binary-scanner/examples/cbom/binary-fixtures.json tls-fingerprinter/tls-findings.json
 
-Verified baseline:
-
-- Static findings: 47
-- Binary findings: 13
-- TLS findings: 1
-- Unique findings: 61
-- Invalid findings: 0
-- Duplicate findings: 0
-- Cryptographic asset entries: 43
-- Scanner observations: 23
-
-These inputs are previously generated scanner reports.
-
 ## 5. Schema Validation
 
-    python cbom/schema_validator.py
-    python schema-validation/validate_cbom.py cbom/cbom-output.json
+`cbom/schema_validator.py` expects `cbom/cbom-output.json`, whereas
+`schema-validation/validate_cbom.py` accepts a file path argument:
 
-Both validators accepted the baseline CycloneDX 1.6 inventory.
+    Copy-Item cbom/examples/combined-cbom.json cbom/cbom-output.json -Force
+    python cbom/schema_validator.py
+    python schema-validation/validate_cbom.py cbom/examples/combined-cbom.json
+
+Both validators accepted the CycloneDX 1.6 inventory.
 
 ## 6. Dashboard Demonstration
 
@@ -95,29 +98,32 @@ Member 2 demonstrates:
 
 ## 9. Testing Evidence
 
-Verified December 30, 2026:
+Final release verification (`integration/final-release`, `dc05cbe`, 30 December 2026):
 
 - CBOM engine: 162 passing tests
-- Dashboard: 99 passing tests
-- Policy gate: 68 passing tests
+- Dashboard: 102 passing tests (lint & production build passed; `npm audit`: 0 vulnerabilities)
+- Policy gate: 74 passing tests (includes 6 AST integration tests)
+- Binary scanner: 67 passing Windows tests (Clippy & formatting passed)
+- AST scanner and risk scoring (`cd scanner-python`): 60 passing tests
+- Remediation engine: 25 passing top-level tests (`go vet` passed)
 - Independent schema validator: 12 passing tests
-- TLS fingerprinter: 7 passing top-level tests
-- Remediation engine: 24 passing top-level tests
-- AST scanner and risk scoring: 23 passing tests
-- Binary scanner: 67 passing Windows tests
-- Dashboard lint and production build: passed
-- Combined CBOM schema validation: passed
+- TLS fingerprinter: 7 passing top-level tests (`go vet` passed)
+- **Total: 509 passing tests, 0 failures** (prior `0effc5f` baseline: 462)
 
-The binary scanner Windows regression has been resolved.
-All 67 applicable Windows tests passed after integration.
+Python dependency note: `jsonschema 4.19.2` and `PyYAML 6.0.3` were installed
+into the existing AST virtual environment.
 
 ## 10. Discovery Audit
 
-The preliminary controlled discovery audit reported
-37 detections across 37 expected positive cases.
+Official 19-case mock-repository audit (`samples/mock-repo/ANSWER_KEY.md`):
 
-This is not a general real-world accuracy measurement.
-Additional official mock testing detected 8/8 source algorithm-file combinations. Five TLS configuration entries were manually verified. Full automated answer-key coverage remains unverified.
+- **13** automated AST active-usage detections (Python 4/4, Java 4/4, Go 3/3, C++ 2/2)
+- **1** automated AST header-presence detection (`#include <openssl/des.h>`, `library-import`)
+- **5** manually verified Nginx configuration entries (`samples/mock-repo/configs/tls.conf`)
+- **0** missed active source-code calls (**19/19 accounted for**)
+
+Independent 71-case AST audit: **71/71 pass** (historical baseline: 37 pass / 34 fail).
+These controlled tests are not a general real-world accuracy measurement.
 
 ## 11. Conclusion
 
@@ -153,7 +159,10 @@ This does not establish successful live GitHub PR publishing.
 
 Both demonstration PRs must remain unmerged.
 
-### Independent Real-World Assessment
+### Independent Real-World Assessment (Historical)
+
+*Historical assessment conducted prior to the latest AST scanner and
+`cryptobom-risk-v2` updates; not rerun with the latest scanner.*
 
 Python Requests repository:
 
@@ -174,9 +183,10 @@ and the Windows binary suite.
 ### Remaining Acceptance Gaps
 
 - Live remediation PR verification (mocked/dry-run verified only).
-- Required CI branch protection verification.
+- Remote GitHub Actions verification and required CI branch protection.
 - Authoritative production service ownership, Tier-0 criticality, sensitivity and retention metadata (demo entries are explicitly labelled `[DEMO]`).
-- Manual live browser screenshot capture of the updated dashboard.
-- Full automated coverage of non-AST config/struct-literal mock-repo entries (11/19 automated AST detections; 8 out-of-scope entries documented).
+- Five Nginx configuration weaknesses in `samples/mock-repo/configs/tls.conf` were manually verified, not automated AST detections.
+- Updated dashboard screenshot capture (pending final demonstration evidence).
+- Presentation, final rehearsal, team approval and submission.
 
 Present these limitations transparently during the review.

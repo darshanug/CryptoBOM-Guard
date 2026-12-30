@@ -64,7 +64,29 @@ ECDSA/ECDH, Ed25519/Ed448, and X25519/X448 public keys as Shor-vulnerable, and
 marks X25519 or NIST-curve plus ML-KEM hybrid groups as `hybrid-pq`.
 
 ## Test
-    python -m unittest test_scanner -v
+
+Run from inside `scanner-python/` (required because `test_scanner.py` reads the
+relative `samples/` directory), then return to the repository root:
+
+    cd scanner-python
+    python -m unittest discover -s . -p "test_*.py" -v
+    cd ..
+
+For policy-gate and CBOM schema-validation tests in the same virtual
+environment, also install `jsonschema` and `pyyaml`:
+
+    pip install jsonschema pyyaml
+
+## Risk Scoring Update (`cryptobom-risk-v2` formula marker)
+
+`risk_scoring.py` preserves `risk_scoring.methodology: "cryptobom-risk-v1"` for
+baseline compatibility and adds `risk_formula_version: "cryptobom-risk-v2"`
+covering explicit `data_sensitivity` and `retention_years` adjustments, exact
+token matching, mixed-TLS classical authentication checks, distinct `AES-128`
+(`quantum_exposure_score=50`) vs `AES-256` (`quantum_exposure_score=10`) Grover
+margins, invalid key-size rejection (`key_size_status="invalid"`), UTF-8 BOM
+CLI input (`utf-8-sig`), and per-service risk aggregation with `risk_reason`
+explanations. Unknown metadata remains explicitly `unknown`.
 
 ## Files
 - rules.py       detection rules (add new ones here, one line each)

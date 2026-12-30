@@ -154,11 +154,33 @@ Recommendation coverage does not represent verified fixes.
 
 ## Automated Testing
 
+Python dependencies for AST scanning, schema validation and policy gate:
+
+    python -m pip install -r scanner-python/requirements.txt jsonschema pyyaml
+
+AST scanner and risk scoring (**must be run from `scanner-python/`** because
+`test_scanner.py` uses a relative `samples/` directory):
+
+    cd scanner-python
+    python -m unittest discover -s . -p "test_*.py" -v
+    cd ..
+
 From the repository root:
 
     python -m unittest discover -s cbom -p "test_*.py" -v
 
     python -m unittest discover -s policy-gate -p "test_*.py" -v
+
+    python -m unittest discover -s schema-validation -p "test_*.py" -v
+
+Schema validation of the published combined CBOM:
+
+    Copy-Item cbom/examples/combined-cbom.json cbom/cbom-output.json -Force
+    python cbom/schema_validator.py
+    python schema-validation/validate_cbom.py cbom/examples/combined-cbom.json
+
+`cbom/schema_validator.py` expects `cbom/cbom-output.json`, whereas
+`schema-validation/validate_cbom.py` accepts a file path argument.
 
 Dashboard:
 
@@ -178,12 +200,12 @@ TLS fingerprinter and remediation bot:
 
 Run the Go command separately inside each Go module.
 
-## Integration Verification
+## Historical Baseline Verification (`0effc5f`)
 
-Baseline verified on December 30, 2026:
+*Superseded by the final release verification below; retained for traceability.*
 
-| Check | Result |
-|---|---|
+| Check | Historical baseline |
+|---|---:|
 | AST input findings | 47 |
 | Binary input findings | 13 |
 | TLS input findings | 1 |
@@ -192,10 +214,7 @@ Baseline verified on December 30, 2026:
 | Duplicate findings | 0 |
 | Cryptographic asset entries | 43 |
 | Scanner observations | 23 |
-| CBOM automated tests | 162 passed |
-| Dashboard automated tests | 99 passed |
-| CycloneDX 1.6 schema | Passed |
-| Dashboard lint and build | Passed |
+| Total passing tests across 8 suites | 462 |
 
 One TLS finding can produce multiple related cryptographic
 asset entries. Asset entries are therefore not equivalent
@@ -211,15 +230,26 @@ They do not establish exhaustive discovery accuracy.
 - Discovery is rule-based and signature-based, not exhaustive.
 - TLS inspection depends on available handshake evidence.
 - Certificate entries represent observed metadata.
-- Binary and TLS risk metadata integration is verified for tested inputs; data sensitivity and retention scoring remain incomplete.
-- Actual quantum readiness requires complete safety classifications.
-- Service prioritization requires supplied service mappings.
-- Structured remediation recommendation integration is verified using controlled fixtures; live GitHub PR publishing remains unverified.
-- The policy gate scans changed files independently rather
-  than consuming AST scanner findings.
-- The Windows binary archive path regression was resolved; all 67 applicable Windows tests passed.
-- Production deployment and complete migration verification
-  are outside the verified demonstration.
+- Data sensitivity, retention scoring, per-service risk aggregation, and
+  Tree-sitter AST policy gate integration are implemented and locally verified;
+  controlled demo service metadata is not authoritative production metadata.
+- Remote GitHub Actions verification and required branch protection remain
+  pending independent verification.
+- Five Nginx configuration weaknesses in `samples/mock-repo/configs/tls.conf`
+  were manually verified, not detected by automated AST scanning.
+- Actual quantum readiness remains unavailable (`N/A`) when safety
+  classifications are incomplete.
+- Structured remediation recommendation integration is verified using mocked
+  API tests and dry-run previews; live GitHub PR publishing remains unverified.
+- The published combined CBOM (`cbom/examples/combined-cbom.json` and
+  `dashboard/public/cbom.json`, identical SHA-256 hashes) includes historical
+  TLS capture evidence (`weak-tls-lab/tls10.pcap`) and controlled acceptance
+  fixtures.
+- The Windows binary archive path regression was resolved; all 67 applicable
+  Windows tests passed.
+- Presentation, final rehearsal, updated dashboard screenshots, team approval,
+  and final submission remain pending. Production/cloud deployment is outside
+  the original required project scope (not a pending mandatory deliverable).
 
 ## Security Guidelines
 
@@ -259,7 +289,10 @@ relevant tests and obtain teammate review before merging.
 Improve cryptographic visibility and support evidence-based
 migration toward crypto-agile and quantum-resistant systems.
 
-## Independent Real-World Testing
+## Independent Real-World Testing (Historical)
+
+*Historical assessment conducted prior to the latest AST scanner and
+`cryptobom-risk-v2` updates; not rerun with the latest scanner.*
 
 CryptoBOM-Guard was evaluated against the open-source
 Python Requests repository.
@@ -276,7 +309,7 @@ validated CBOM and dashboard evidence.
 
 ## Recorded Module Verification Results
 
-Verification date: 30 December 2026 (`fix/final-audit-corrections`, baseline `0effc5f`).
+Verification date: 30 December 2026 (`integration/final-release`, independently verified on commit `dc05cbe`, baseline `0effc5f`).
 
 | Module | Passed tests |
 |---|---:|
@@ -302,11 +335,14 @@ to the Windows total.
 
 ### Final Audit Corrections Summary
 
-- **Independent 71-case AST audit**: 71/71 pass (up from baseline 37 pass / 34 fail).
+- **Independent 71-case AST audit**: 71/71 pass (up from historical baseline 37 pass / 34 fail).
+- **Official 19-case mock-repo audit**: 19/19 accounted for — **13** automated active-usage detections, **1** automated header-presence detection (`#include <openssl/des.h>`), and **5** manually verified Nginx config entries.
 - **Risk scoring (`cryptobom-risk-v2` formula marker)**: sensitivity, retention, exact token matching, mixed-TLS authentication exposure, distinct `AES-128` vs `AES-256` Grover margins, invalid key-size rejection, UTF-8 BOM CLI support, and per-service explanations.
-- **Policy gate AST integration**: GitHub Actions installs `scanner-python/requirements.txt`, staged index content is scanned directly, and missing Tree-sitter dependencies fail closed (exit code `2`).
-- **Fresh combined CBOM**: 141 findings (0 invalid), 94 CycloneDX 1.6 components published to `cbom/examples/combined-cbom.json` and `dashboard/public/cbom.json`; both CycloneDX 1.6 validators passed.
-- **Remaining external blockers**: Live GitHub PR creation (mocked/dry-run verified only), repository branch protection, and authoritative production service ownership/Tier-0 metadata.
+- **Policy gate AST integration**: GitHub Actions workflow installs `scanner-python/requirements.txt`, staged index content is scanned directly, and missing Tree-sitter dependencies fail closed (exit code `2`). Remote CI run and branch protection remain pending independent verification.
+- **Fresh combined CBOM**: 141 findings (0 invalid), 94 CycloneDX 1.6 components published identically to `cbom/examples/combined-cbom.json` and `dashboard/public/cbom.json` (same SHA-256 hash); both CycloneDX 1.6 validators passed.
+- **Quality & security checks**: Rust Clippy, Rust formatting, Go vet (both modules), dashboard lint/build, and `npm audit` (0 vulnerabilities) passed.
+- **Python environment note**: Independent verification installed `jsonschema 4.19.2` and `PyYAML 6.0.3` into the existing AST virtual environment.
+- **Remaining external blockers**: Live GitHub PR creation (mocked/dry-run only), remote CI/branch protection verification, authoritative production service ownership/Tier-0 metadata, presentation, final rehearsal, team approval, and submission.
 
 ### Policy Gate Demonstration
 
@@ -318,10 +354,10 @@ Member 2. Both demonstration PRs must remain unmerged.
 
 ### Discovery and Remediation Verification
 
-- Original controlled discovery tests: 37/37 detected.
-- Additional official mock source combinations: 8/8 detected.
-- Official TLS configuration entries: 5/5 manually verified.
-- Mock GitHub PR workflow: eight API operations verified.
+- Official 19-case mock-repo audit: 19/19 accounted for (13 automated active-usage detections, 1 automated header-presence detection, 5 manually verified Nginx configuration entries).
+- Original `scanner-python/samples/` planted-weakness checks: 27/27 non-import detections + 20 library imports (47 total).
+- Independent 71-case AST audit: 71/71 pass (up from historical 37 pass / 34 fail).
+- Mock GitHub PR workflow: eight API operations verified (live PR publishing unverified).
 
 These results do not establish exhaustive real-world discovery
 accuracy or successful live GitHub remediation publishing.

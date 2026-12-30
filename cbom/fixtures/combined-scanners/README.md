@@ -27,3 +27,28 @@ production scan results.
 
 TLS certificate dates represent the captured test
 environment and do not establish current validity.
+
+### Native binary scanner compatibility
+
+- Source branch: member2-final-report
+- Implementation commit: 322eb35
+- Generated fixture commit: e8c8260
+- Fixture: binary-native.json
+- Binary findings: 13
+- Severity distribution: 3 info, 6 high, 4 medium
+
+The latest binary scanner emits the common findings contract
+directly. External field mapping and severity normalization
+are not required for this fixture.
+
+The upstream scanner maps warning to medium. Older fixtures
+and the legacy normalizer are retained for backward compatibility.
+
+Combined integration expectations:
+- 61 valid findings
+- 0 invalid findings
+- 0 duplicate findings
+- 38 cryptographic asset entries
+- 23 scanner observations
+
+These are reproducible test fixtures, not a live production scan.

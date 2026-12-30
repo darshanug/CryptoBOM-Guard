@@ -1,4 +1,4 @@
-﻿export function calculateServiceRisks(assets) {
+export function calculateServiceRisks(assets) {
     const services = new Map();
 
     for (const asset of assets) {
@@ -15,6 +15,9 @@
                 scoredCount: 0,
                 unscoredCount: 0,
                 highestRisk: null,
+                riskLevel: null,
+                driverAlgorithm: null,
+                driverReason: null,
                 algorithms: new Set()
             });
         }
@@ -35,10 +38,12 @@
             score <= 100
         ) {
             entry.scoredCount++;
-            entry.highestRisk = Math.max(
-                entry.highestRisk ?? 0,
-                score
-            );
+            if (entry.highestRisk === null || score > entry.highestRisk) {
+                entry.highestRisk = score;
+                entry.riskLevel = asset.riskLevel ?? null;
+                entry.driverAlgorithm = asset.algorithm ?? null;
+                entry.driverReason = asset.riskReason ?? null;
+            }
         } else {
             entry.unscoredCount++;
         }

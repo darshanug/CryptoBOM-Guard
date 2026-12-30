@@ -278,6 +278,22 @@ export function parseCBOM(cbom) {
                 getProperty(component, "risk_methodology")
             ),
 
+            riskFormulaVersion: toText(
+                getProperty(component, "risk_formula_version")
+            ),
+
+            riskReason: toText(
+                getProperty(component, "risk_reason")
+            ),
+
+            dataSensitivity: toText(
+                getProperty(component, "data_sensitivity")
+            ),
+
+            retentionYears: toNumber(
+                getProperty(component, "retention_years")
+            ),
+
             quantumStatus: toText(
                 getProperty(component, "quantum_status")
             ),

@@ -17,6 +17,16 @@ function QuantumReadiness({ assets }) {
             color: "#f59e0b"
         },
         {
+            label: "Hybrid PQ",
+            value: metrics.hybridPq,
+            color: "#38bdf8"
+        },
+        {
+            label: "Post-quantum",
+            value: metrics.postQuantum,
+            color: "#22c55e"
+        },
+        {
             label: "Not assessed",
             value: metrics.notAssessed,
             color: "#64748b"

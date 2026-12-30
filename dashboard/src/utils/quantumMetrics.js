@@ -1,7 +1,9 @@
-﻿export function calculateQuantumMetrics(assets) {
+export function calculateQuantumMetrics(assets) {
     const counts = {
         shorVulnerable: 0,
         groverImpacted: 0,
+        hybridPq: 0,
+        postQuantum: 0,
         notAssessed: 0,
         unclassified: 0
     };
@@ -14,6 +16,14 @@
 
             case "grover-impacted":
                 counts.groverImpacted++;
+                break;
+
+            case "hybrid-pq":
+                counts.hybridPq++;
+                break;
+
+            case "post-quantum":
+                counts.postQuantum++;
                 break;
 
             case "not-assessed":
@@ -29,7 +39,9 @@
 
     const assessed =
         counts.shorVulnerable +
-        counts.groverImpacted;
+        counts.groverImpacted +
+        counts.hybridPq +
+        counts.postQuantum;
 
     return {
         total,

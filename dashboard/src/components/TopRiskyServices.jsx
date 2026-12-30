@@ -30,7 +30,14 @@ export default function TopRiskyServices({ assets }) {
                             Highest assessed risk: {
                                 service.highestRisk ?? "N/A"
                             }
+                            {service.riskLevel ? ` (${service.riskLevel})` : ""}
                         </p>
+
+                        {service.driverReason && (
+                            <p className="risk-reason">
+                                {service.driverReason}
+                            </p>
+                        )}
 
                         {service.highestRisk !== null && (
                             <progress

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -349,5 +351,317 @@ func TestServiceRemediationMatrix(t *testing.T) {
 					test.service, test.configMark)
 			}
 		})
+	}
+}
+
+func TestSafeWriteNewFileRejectsTraversal(t *testing.T) {
+	dir := t.TempDir()
+
+	_, err := safeWriteNewFile(dir, "../escape.conf", []byte("malicious"))
+	if err == nil {
+		t.Fatal("expected path traversal filename to be rejected")
+	}
+
+	if _, err := os.Stat(filepath.Join(filepath.Dir(dir), "escape.conf")); !os.IsNotExist(err) {
+		t.Fatal("unexpected file created outside output directory")
+	}
+}
+
+func TestSafeWriteNewFileDoesNotOverwrite(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "TLS-001-nginx.conf")
+	original := []byte("original configuration")
+
+	if err := os.WriteFile(target, original, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := safeWriteNewFile(dir, filepath.Base(target), []byte("replacement"))
+	if err == nil {
+		t.Fatal("expected existing output file to be rejected")
+	}
+
+	content, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(content) != string(original) {
+		t.Fatal("existing configuration was overwritten")
+	}
+}
+
+func TestSafeWriteRecommendationRejectsOutsidePath(t *testing.T) {
+	dir := t.TempDir()
+	outside := filepath.Join(filepath.Dir(dir), "outside-recommendations.json")
+
+	_, err := safeWriteRecommendation(dir, outside, []byte("[]"))
+	if err == nil {
+		t.Fatal("expected recommendation path outside output directory to be rejected")
+	}
+
+	if _, err := os.Stat(outside); !os.IsNotExist(err) {
+		t.Fatal("unexpected recommendation file created outside output directory")
+	}
+}
+
+func TestSafeWriteRecommendationReplacesExistingFile(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "recommendations.json")
+
+	if err := os.WriteFile(target, []byte("old"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := safeWriteRecommendation(dir, target, []byte(`{"updated":true}`))
+	if err != nil {
+		t.Fatalf("safe recommendation replacement failed: %v", err)
+	}
+
+	content, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(content) != `{"updated":true}` {
+		t.Fatalf("unexpected recommendation content: %s", content)
+	}
+}
+
+func TestSafeWriteRecommendationRejectsSymlink(t *testing.T) {
+	dir := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "outside.json")
+	target := filepath.Join(dir, "recommendations.json")
+
+	if err := os.WriteFile(outside, []byte("keep"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, target); err != nil {
+		t.Skipf("symlink creation unavailable: %v", err)
+	}
+
+	_, err := safeWriteRecommendation(dir, target, []byte("overwrite"))
+	if err == nil {
+		t.Fatal("expected symlink target to be rejected")
+	}
+
+	content, err := os.ReadFile(outside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(content) != "keep" {
+		t.Fatal("outside symlink target was modified")
+	}
+}
+
+func TestValidateFindingRejectsInjection(t *testing.T) {
+	valid := Finding{
+		ID:       "TLS-001",
+		Service:  "nginx",
+		Host:     "example.com",
+		Port:     443,
+		Issue:    "TLS 1.0 enabled",
+		Severity: "unknown",
+	}
+
+	cases := []struct {
+		name string
+		edit func(*Finding)
+	}{
+		{"ID traversal", func(f *Finding) { f.ID = "../escape" }},
+		{"ID slash", func(f *Finding) { f.ID = "TLS/001" }},
+		{"host newline", func(f *Finding) { f.Host = "example.com\nlisten 80;" }},
+		{"host directive", func(f *Finding) { f.Host = "example.com;listen" }},
+		{"issue newline", func(f *Finding) { f.Issue = "TLS issue\nlisten 80;" }},
+		{"issue too long", func(f *Finding) { f.Issue = strings.Repeat("A", 257) }},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			finding := valid
+			tc.edit(&finding)
+			if err := validateFinding(finding); err == nil {
+				t.Fatal("expected unsafe finding to be rejected")
+			}
+		})
+	}
+}
+
+func TestValidateFindingRejectsUnsupportedGoPort(t *testing.T) {
+	finding := Finding{
+		ID:       "TLS-PORT-001",
+		Service:  "go",
+		Host:     "example.com",
+		Port:     8445,
+		Issue:    "TLS 1.0 enabled",
+		Severity: "unknown",
+	}
+
+	if err := validateFinding(finding); err == nil {
+		t.Fatal("expected unsupported Go snippet port to be rejected")
+	}
+}
+
+func TestCommonFindingRequiresRemediationMetadata(t *testing.T) {
+	finding := Finding{
+		Source:    "tls",
+		Host:      "example.com",
+		Algorithm: "AES",
+		Severity:  "unknown",
+	}
+
+	if err := validateRemediationMetadata(finding); err == nil {
+		t.Fatal("expected missing service to be rejected")
+	}
+
+	finding.Service = "nginx"
+
+	if err := validateRemediationMetadata(finding); err == nil {
+		t.Fatal("expected missing issue to be rejected")
+	}
+
+	finding.Issue = "TLS 1.0 enabled"
+
+	if err := validateRemediationMetadata(finding); err != nil {
+		t.Fatalf("complete remediation metadata rejected: %v", err)
+	}
+}
+
+func TestBuildConfigurationUsesFindingPort(t *testing.T) {
+	tests := []struct {
+		name     string
+		service  string
+		template string
+		want     string
+	}{
+		{
+			name:     "nginx",
+			service:  "nginx",
+			template: "server {\n    listen 443 ssl;\n    server_name {{SERVER_NAME}};\n}",
+			want:     "listen 8445 ssl;",
+		},
+		{
+			name:     "apache",
+			service:  "apache",
+			template: "<VirtualHost *:443>\n    ServerName {{SERVER_NAME}}\n</VirtualHost>",
+			want:     "<VirtualHost *:8445>",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			finding := Finding{
+				ID:      "TLS-001",
+				Service: tt.service,
+				Host:    "example.com",
+				Port:    8445,
+			}
+
+			result := buildConfiguration(
+				finding,
+				Remediation{Type: "legacy_protocol", Action: "Restrict TLS versions"},
+				tt.template,
+			)
+
+			if !strings.Contains(result, tt.want) {
+				t.Fatalf("expected configuration to contain %q, got:\n%s", tt.want, result)
+			}
+			if strings.Contains(result, "443") {
+				t.Fatalf("unexpected old listener port in configuration:\n%s", result)
+			}
+			if !strings.Contains(result, "example.com") {
+				t.Fatalf("expected server name substitution, got:\n%s", result)
+			}
+		})
+	}
+}
+
+// Publishing security regression tests.
+// These tests fail during local validation, before any GitHub API request.
+
+func TestPublishFilesRejectsOutsideOutputDirectory(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	file := filepath.Join(outside, "secret.json")
+
+	if err := os.WriteFile(file, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	client := &GitHubClient{}
+	err := client.PublishFiles(
+		"owner", "repo", "main", "test-branch",
+		[]string{file}, root, "remediation-output/run1", "Test", "Test",
+	)
+
+	if err == nil || !strings.Contains(err.Error(), "outside output directory") {
+		t.Fatalf("expected outside-directory rejection, got: %v", err)
+	}
+}
+
+func TestPublishFilesRejectsSymlink(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "target.json")
+	link := filepath.Join(root, "link.json")
+
+	if err := os.WriteFile(target, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+
+	client := &GitHubClient{}
+	err := client.PublishFiles(
+		"owner", "repo", "main", "test-branch",
+		[]string{link}, root, "remediation-output/run1", "Test", "Test",
+	)
+
+	if err == nil || !strings.Contains(err.Error(), "non-regular file") {
+		t.Fatalf("expected symlink rejection, got: %v", err)
+	}
+}
+
+func TestPublishFilesRejectsDuplicateDestinationFilenames(t *testing.T) {
+	root := t.TempDir()
+	dir1 := filepath.Join(root, "one")
+	dir2 := filepath.Join(root, "two")
+
+	if err := os.MkdirAll(dir1, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dir2, 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	file1 := filepath.Join(dir1, "config.json")
+	file2 := filepath.Join(dir2, "config.json")
+
+	for _, file := range []string{file1, file2} {
+		if err := os.WriteFile(file, []byte("{}"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	client := &GitHubClient{}
+	err := client.PublishFiles(
+		"owner", "repo", "main", "test-branch",
+		[]string{file1, file2}, root,
+		"remediation-output/run1", "Test", "Test",
+	)
+
+	if err == nil || !strings.Contains(err.Error(), "duplicate repository destination") {
+		t.Fatalf("expected duplicate destination rejection, got: %v", err)
+	}
+}
+
+func TestPublishFilesRejectsDestinationTraversal(t *testing.T) {
+	client := &GitHubClient{}
+	err := client.PublishFiles(
+		"owner", "repo", "main", "test-branch",
+		[]string{"anything"}, t.TempDir(),
+		"../outside", "Test", "Test",
+	)
+
+	if err == nil || !strings.Contains(err.Error(), "invalid repository destination") {
+		t.Fatalf("expected destination traversal rejection, got: %v", err)
 	}
 }

@@ -5,13 +5,17 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
-	"testing"
 	"time"
 )
+
+var findingIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+var hostnameLabelPattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
 
 //go:embed templates/nginx.conf
 var nginxTemplate string
@@ -66,10 +70,10 @@ func normalizeFindings(report *FindingReport) {
 		// Extract the port from a TLS host such as example.com:443.
 		// This is metadata extraction, not service identification.
 		if finding.Port == 0 && finding.Source == "tls" && finding.Host != "" {
-			if host, port, err := strings.Cut(finding.Host, ":"); err && host != "" {
+			if host, port, err := net.SplitHostPort(finding.Host); err == nil {
 				if parsedPort, parseErr := strconv.Atoi(port); parseErr == nil &&
 					parsedPort >= 1 && parsedPort <= 65535 {
-					finding.Host = host
+					finding.Host = strings.Trim(host, "[]")
 					finding.Port = parsedPort
 				}
 			}
@@ -115,8 +119,8 @@ func validateRemediationMetadata(f Finding) error {
 }
 
 func validateFinding(f Finding) error {
-	if strings.TrimSpace(f.ID) == "" {
-		return fmt.Errorf("missing finding ID")
+	if !findingIDPattern.MatchString(f.ID) || strings.Contains(f.ID, "..") {
+		return fmt.Errorf("invalid finding ID: use 1-64 letters, digits, dot, underscore or hyphen; '..' is not allowed")
 	}
 	if strings.TrimSpace(f.Issue) == "" {
 		return fmt.Errorf("missing issue description")
@@ -124,24 +128,56 @@ func validateFinding(f Finding) error {
 	if strings.TrimSpace(f.Host) == "" {
 		return fmt.Errorf("missing host")
 	}
-	if strings.ContainsAny(f.Host, " \t\r\n;{}") {
+	if !validFindingHost(f.Host) {
 		return fmt.Errorf("invalid host format")
+	}
+	if len(f.Issue) > 256 || strings.IndexFunc(f.Issue, func(r rune) bool {
+		return r < 0x20 || r == 0x7f
+	}) >= 0 {
+		return fmt.Errorf("invalid issue description: control characters and descriptions over 256 bytes are not allowed")
 	}
 	if f.Port < 1 || f.Port > 65535 {
 		return fmt.Errorf("invalid port: %d", f.Port)
 	}
 
 	switch strings.ToLower(strings.TrimSpace(f.Severity)) {
-	case "critical", "high", "medium", "low", "info":
+	case "critical", "high", "medium", "low", "info", "unknown":
 	default:
 		return fmt.Errorf("invalid severity: %s", f.Severity)
 	}
 
-	if _, err := getTemplate(f.Service); err != nil {
+	service := strings.ToLower(strings.TrimSpace(f.Service))
+	if _, err := getTemplate(service); err != nil {
 		return err
+	}
+	if (service == "go" || service == "java") && f.Port != 443 {
+		return fmt.Errorf("unsupported port %d for %s TLS snippet: listener ports are not configured by this template (supported port: 443)", f.Port, service)
 	}
 
 	return nil
+}
+
+func validFindingHost(host string) bool {
+	if host != strings.TrimSpace(host) || host == "" ||
+		strings.ContainsAny(host, " /\\;{}#'\"\t\r\n") {
+		return false
+	}
+	if net.ParseIP(strings.Trim(host, "[]")) != nil {
+		return true
+	}
+	if len(host) > 253 {
+		return false
+	}
+	host = strings.TrimSuffix(host, ".")
+	if host == "" {
+		return false
+	}
+	for _, label := range strings.Split(host, ".") {
+		if !hostnameLabelPattern.MatchString(label) {
+			return false
+		}
+	}
+	return true
 }
 
 func determineRemediation(f Finding) (Remediation, error) {
@@ -176,6 +212,36 @@ func determineRemediation(f Finding) (Remediation, error) {
 		return Remediation{}, fmt.Errorf(
 			"no remediation rule available for this vulnerability",
 		)
+	}
+}
+
+type Recommendation struct {
+	FindingID       string `json:"finding_id"`
+	Source          string `json:"source"`
+	Service         string `json:"service"`
+	Host            string `json:"host"`
+	Port            int    `json:"port"`
+	Issue           string `json:"issue"`
+	Severity        string `json:"severity"`
+	RemediationType string `json:"remediation_type,omitempty"`
+	Action          string `json:"action,omitempty"`
+	Reason          string `json:"reason,omitempty"`
+	ConfigFile      string `json:"config_file,omitempty"`
+	Status          string `json:"status"`
+	SkipReason      string `json:"skip_reason,omitempty"`
+}
+
+func skippedRecommendation(f Finding, reason string) Recommendation {
+	return Recommendation{
+		FindingID:  f.ID,
+		Source:     f.Source,
+		Service:    f.Service,
+		Host:       f.Host,
+		Port:       f.Port,
+		Issue:      f.Issue,
+		Severity:   f.Severity,
+		Status:     "skipped",
+		SkipReason: reason,
 	}
 }
 
@@ -237,6 +303,26 @@ func buildConfiguration(f Finding, remediation Remediation, config string) strin
 		}
 	}
 
+	// Apply the validated finding port to templates with configurable listeners.
+	if f.Port > 0 {
+		switch service {
+		case "nginx":
+			config = strings.Replace(
+				config,
+				"listen 443 ssl;",
+				fmt.Sprintf("listen %d ssl;", f.Port),
+				1,
+			)
+		case "apache":
+			config = strings.Replace(
+				config,
+				"<VirtualHost *:443>",
+				fmt.Sprintf("<VirtualHost *:%d>", f.Port),
+				1,
+			)
+		}
+	}
+
 	config = strings.ReplaceAll(config, "{{SERVER_NAME}}", f.Host)
 
 	commentPrefix := "#"
@@ -257,6 +343,108 @@ func buildConfiguration(f Finding, remediation Remediation, config string) strin
 	return header + config
 }
 
+func safeWriteNewFile(root, filename string, data []byte) (string, error) {
+	if filename == "" || filepath.Base(filename) != filename {
+		return "", fmt.Errorf("invalid output filename")
+	}
+
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(absRoot, 0755); err != nil {
+		return "", err
+	}
+	resolvedRoot, err := filepath.EvalSymlinks(absRoot)
+	if err != nil {
+		return "", err
+	}
+
+	target := filepath.Join(resolvedRoot, filename)
+	rel, err := filepath.Rel(resolvedRoot, target)
+	if err != nil || rel == ".." || filepath.IsAbs(rel) ||
+		strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("output path escapes output directory")
+	}
+
+	file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+	if err != nil {
+		return "", fmt.Errorf("cannot create output file without overwriting: %w", err)
+	}
+	if _, err := file.Write(data); err != nil {
+		file.Close()
+		os.Remove(target)
+		return "", err
+	}
+	if err := file.Close(); err != nil {
+		os.Remove(target)
+		return "", err
+	}
+	return target, nil
+}
+
+func safeWriteRecommendation(root, filename string, data []byte) (string, error) {
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return "", err
+	}
+	absTarget, err := filepath.Abs(filename)
+	if err != nil {
+		return "", err
+	}
+
+	rel, err := filepath.Rel(absRoot, absTarget)
+	if err != nil || rel == ".." || filepath.IsAbs(rel) ||
+		strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("recommendations path must remain inside output directory")
+	}
+
+	if err := os.MkdirAll(filepath.Dir(absTarget), 0755); err != nil {
+		return "", err
+	}
+
+	resolvedRoot, err := filepath.EvalSymlinks(absRoot)
+	if err != nil {
+		return "", err
+	}
+	resolvedParent, err := filepath.EvalSymlinks(filepath.Dir(absTarget))
+	if err != nil {
+		return "", err
+	}
+	resolvedRel, err := filepath.Rel(resolvedRoot, resolvedParent)
+	if err != nil || resolvedRel == ".." || filepath.IsAbs(resolvedRel) ||
+		strings.HasPrefix(resolvedRel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("recommendations parent directory escapes output directory")
+	}
+
+	if info, err := os.Lstat(absTarget); err == nil {
+		if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+			return "", fmt.Errorf("recommendations target must be a regular file")
+		}
+	} else if !os.IsNotExist(err) {
+		return "", err
+	}
+
+	temp, err := os.CreateTemp(resolvedParent, ".recommendations-*.tmp")
+	if err != nil {
+		return "", err
+	}
+	tempName := temp.Name()
+	defer os.Remove(tempName)
+
+	if _, err := temp.Write(data); err != nil {
+		temp.Close()
+		return "", err
+	}
+	if err := temp.Close(); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tempName, filepath.Join(resolvedParent, filepath.Base(absTarget))); err != nil {
+		return "", err
+	}
+	return filepath.Join(resolvedParent, filepath.Base(absTarget)), nil
+}
+
 func main() {
 	input := flag.String("input", "sample-findings.json", "Input findings JSON file")
 	dryRun := flag.Bool("dry-run", true, "Preview remediation without writing files")
@@ -266,6 +454,11 @@ func main() {
 	githubRepo := flag.String("github-repo", "CryptoBOM-Guard", "GitHub repository name")
 	branchCheck := flag.Bool("github-branch-check", false, "Read a GitHub branch commit SHA")
 	baseBranch := flag.String("github-base-branch", "main", "Base branch to inspect")
+	recommendationsOutput := flag.String(
+		"recommendations-output",
+		"",
+		"JSON output file for structured remediation recommendations",
+	)
 
 	githubPublish := flag.Bool("github-publish", false, "Publish generated files and open a GitHub PR")
 	githubBranch := flag.String("github-branch", "", "Remediation branch name")
@@ -330,6 +523,8 @@ func main() {
 
 	successful := 0
 	skipped := 0
+	recommendations := []Recommendation{}
+	generatedFiles := []string{}
 
 	for _, finding := range report.Findings {
 		fmt.Printf("\nFinding: %s\n", finding.ID)
@@ -337,11 +532,19 @@ func main() {
 		if err := validateRemediationMetadata(finding); err != nil {
 			fmt.Printf("SKIPPED: %v\n", err)
 			skipped++
+			recommendations = append(
+				recommendations,
+				skippedRecommendation(finding, err.Error()),
+			)
 			continue
 		}
 		if err := validateFinding(finding); err != nil {
 			fmt.Printf("SKIPPED: %v\n", err)
 			skipped++
+			recommendations = append(
+				recommendations,
+				skippedRecommendation(finding, err.Error()),
+			)
 			continue
 		}
 
@@ -349,6 +552,10 @@ func main() {
 		if err != nil {
 			fmt.Printf("SKIPPED: %v\n", err)
 			skipped++
+			recommendations = append(
+				recommendations,
+				skippedRecommendation(finding, err.Error()),
+			)
 			continue
 		}
 
@@ -356,12 +563,24 @@ func main() {
 		if err != nil {
 			fmt.Printf("SKIPPED: %v\n", err)
 			skipped++
+			recommendations = append(
+				recommendations,
+				skippedRecommendation(finding, err.Error()),
+			)
 			continue
 		}
 
 		config = buildConfiguration(finding, remediation, config)
-
 		service := strings.ToLower(strings.TrimSpace(finding.Service))
+
+		extension := ".conf"
+		if service == "go" {
+			extension = ".go"
+		} else if service == "java" {
+			extension = ".java"
+		}
+
+		filename := fmt.Sprintf("%s-%s%s", finding.ID, service, extension)
 
 		fmt.Printf("Service: %s\n", service)
 		fmt.Printf("Host: %s:%d\n", finding.Host, finding.Port)
@@ -373,34 +592,79 @@ func main() {
 		if *dryRun {
 			fmt.Println("DRY RUN: Proposed configuration:")
 			fmt.Println(config)
+
+			recommendations = append(recommendations, Recommendation{
+				FindingID:       finding.ID,
+				Source:          finding.Source,
+				Service:         service,
+				Host:            finding.Host,
+				Port:            finding.Port,
+				Issue:           finding.Issue,
+				Severity:        finding.Severity,
+				RemediationType: remediation.Type,
+				Action:          remediation.Action,
+				Reason:          remediation.Reason,
+				ConfigFile:      filename,
+				Status:          "dry_run",
+			})
+
 			successful++
 			continue
 		}
 
-		if err := os.MkdirAll(*outputDir, 0755); err != nil {
-			fmt.Fprintf(os.Stderr, "Failed to create output directory: %v\n", err)
-			os.Exit(1)
-		}
-
-		extension := ".conf"
-		if service == "go" {
-			extension = ".go"
-		} else if service == "java" {
-			extension = ".java"
-		}
-
-		filename := fmt.Sprintf("%s-%s%s", finding.ID, service, extension)
-		path := filepath.Join(*outputDir, filename)
-
-		if err := os.WriteFile(path, []byte(config), 0644); err != nil {
-			fmt.Fprintf(os.Stderr, "Failed to write %s: %v\n", path, err)
+		path, err := safeWriteNewFile(*outputDir, filename, []byte(config))
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Failed to write %s: %v\\n", filename, err)
 			skipped++
+			recommendations = append(
+				recommendations,
+				skippedRecommendation(finding, err.Error()),
+			)
 			continue
 		}
 
 		fmt.Printf("Generated remediation file: %s\n", path)
+		generatedFiles = append(generatedFiles, path)
+		recommendations = append(recommendations, Recommendation{
+			FindingID:       finding.ID,
+			Source:          finding.Source,
+			Service:         service,
+			Host:            finding.Host,
+			Port:            finding.Port,
+			Issue:           finding.Issue,
+			Severity:        finding.Severity,
+			RemediationType: remediation.Type,
+			Action:          remediation.Action,
+			Reason:          remediation.Reason,
+			ConfigFile:      filename,
+			Status:          "generated",
+		})
 		successful++
 	}
+
+	recommendationData, err := json.MarshalIndent(
+		recommendations, "", "  ",
+	)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to encode recommendations: %v\n", err)
+		os.Exit(1)
+	}
+
+	recommendationPath := *recommendationsOutput
+	if recommendationPath == "" {
+		recommendationPath = filepath.Join(*outputDir, "recommendations.json")
+	}
+
+	recommendationPath, err = safeWriteRecommendation(
+		*outputDir, recommendationPath, recommendationData,
+	)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to write recommendations safely: %v\\n", err)
+		os.Exit(1)
+	}
+
+	fmt.Printf("Structured recommendations: %s\\n", recommendationPath)
+	generatedFiles = append(generatedFiles, recommendationPath)
 
 	fmt.Println("\n===== SUMMARY =====")
 	fmt.Printf("Processed: %d\n", len(report.Findings))
@@ -413,10 +677,12 @@ func main() {
 			os.Exit(1)
 		}
 
+		runID := time.Now().UTC().Format("20060102-150405")
 		branch := *githubBranch
 		if branch == "" {
-			branch = "remediation/" + time.Now().UTC().Format("20060102-150405")
+			branch = "remediation/" + runID
 		}
+		destinationDir := "remediation-bot-output/" + runID
 
 		client, err := newGitHubClient()
 		if err != nil {
@@ -425,12 +691,14 @@ func main() {
 		}
 
 		fmt.Println("\n===== GITHUB PUBLISHING =====")
-		err = client.PublishDirectory(
+		err = client.PublishFiles(
 			*githubOwner,
 			*githubRepo,
 			*baseBranch,
 			branch,
+			generatedFiles,
 			*outputDir,
+			destinationDir,
 			*prTitle,
 			"Automated remediation configurations generated from security findings. Please review before merging.",
 		)
@@ -438,30 +706,5 @@ func main() {
 			fmt.Fprintf(os.Stderr, "Publishing failed: %v\n", err)
 			os.Exit(1)
 		}
-	}
-}
-
-func TestCommonFindingRequiresRemediationMetadata(t *testing.T) {
-	finding := Finding{
-		Source:    "tls",
-		Host:      "example.com",
-		Algorithm: "AES",
-		Severity:  "unknown",
-	}
-
-	if err := validateRemediationMetadata(finding); err == nil {
-		t.Fatal("expected missing service to be rejected")
-	}
-
-	finding.Service = "nginx"
-
-	if err := validateRemediationMetadata(finding); err == nil {
-		t.Fatal("expected missing issue to be rejected")
-	}
-
-	finding.Issue = "TLS 1.0 enabled"
-
-	if err := validateRemediationMetadata(finding); err != nil {
-		t.Fatalf("complete remediation metadata rejected: %v", err)
 	}
 }

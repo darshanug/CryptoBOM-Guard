@@ -1,4 +1,4 @@
-﻿import math
+import math
 
 RISK_LEVELS = {
     "critical", "high", "medium", "low", "info"
@@ -47,6 +47,17 @@ def validate_risk_metadata(finding):
             or classification not in QUANTUM_CLASSIFICATIONS
         ):
             errors.append("Invalid quantum_classification")
+
+    status = finding.get("quantum_status")
+
+    if status is not None:
+        if (
+            not isinstance(status, str)
+            or status not in {
+                "safe", "vulnerable", "broken", "unknown"
+            }
+        ):
+            errors.append("Invalid quantum_status")
 
     methodology = finding.get("risk_methodology")
 

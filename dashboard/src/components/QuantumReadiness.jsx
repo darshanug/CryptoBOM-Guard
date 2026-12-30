@@ -1,7 +1,9 @@
-﻿import { calculateQuantumMetrics } from "../utils/quantumMetrics.js";
+import { calculateRiskMetrics } from "../utils/riskMetrics.js";
+import { calculateQuantumMetrics } from "../utils/quantumMetrics.js";
 
 function QuantumReadiness({ assets }) {
     const metrics = calculateQuantumMetrics(assets);
+    const readiness = calculateRiskMetrics(assets);
 
     const categories = [
         {
@@ -30,6 +32,28 @@ function QuantumReadiness({ assets }) {
 
     return (
         <section className="readiness-panel">
+            <h2>Quantum Readiness Score</h2>
+
+            <p>
+                <strong>
+                    {readiness.readiness === null
+                        ? "N/A"
+                        : `${readiness.readiness.toFixed(1)}%`}
+                </strong>
+                {" - Percentage of quantum-safe assets"}
+            </p>
+
+            <p>
+                Safety classifications available:{" "}
+                {readiness.classified}/{readiness.total}
+            </p>
+
+            <p className="readiness-notice">
+                {readiness.readiness === null
+                    ? "Readiness requires verified safety classifications for all asset entries."
+                    : "Readiness is based on the supplied safety classifications."}
+            </p>
+
             <h2>Quantum Exposure Assessment</h2>
 
             <div className="readiness-content">
@@ -135,7 +159,7 @@ function QuantumReadiness({ assets }) {
             <p className="readiness-notice">
                 Classification coverage measures assessment
                 completeness, not quantum safety.
-                Overall quantum readiness is not established.
+                Exposure coverage and readiness are separate metrics.
             </p>
         </section>
     );

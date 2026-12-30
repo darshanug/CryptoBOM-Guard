@@ -53,7 +53,8 @@ def generate_cbom(findings):
             "certificate_not_after",
             "certificate_signature_algorithm",
             "certificate_public_key_algorithm",
-            "certificate_public_key_size"
+            "certificate_public_key_size",
+            "quantum_status"
         ]:
             if finding.get(field) is not None:
                 component["properties"].append({

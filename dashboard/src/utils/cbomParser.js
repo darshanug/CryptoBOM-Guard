@@ -246,6 +246,10 @@ export function parseCBOM(cbom) {
                 getProperty(component, "risk_methodology")
             ),
 
+            quantumStatus: toText(
+                getProperty(component, "quantum_status")
+            ),
+
             recommendation: toText(
                 getProperty(component, "recommendation")
             )

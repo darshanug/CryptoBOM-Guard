@@ -107,14 +107,18 @@ func captureLive(device string) {
 }
 
 type TLSFinding struct {
-	Source    string  `json:"source"`
-	File      *string `json:"file"`
-	Host      *string `json:"host"`
-	Line      *int    `json:"line"`
-	Algorithm string  `json:"algorithm"`
-	Library   *string `json:"library"`
-	KeySize   *int    `json:"key_size"`
-	Severity  string  `json:"severity"`
+	Source             string  `json:"source"`
+	File               *string `json:"file"`
+	Host               *string `json:"host"`
+	Line               *int    `json:"line"`
+	Algorithm          string  `json:"algorithm"`
+	Library            *string `json:"library"`
+	KeySize            *int    `json:"key_size"`
+	Severity           string  `json:"severity"`
+	CipherSuite        *string `json:"cipher_suite,omitempty"`
+	KeyExchange        *string `json:"key_exchange,omitempty"`
+	PublicKeyAlgorithm *string `json:"public_key_algorithm,omitempty"`
+	Evidence           *string `json:"evidence,omitempty"`
 }
 
 type packetStats struct {
@@ -169,9 +173,11 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 			cipher, cipherSuiteName(cipher))
 
 		if host, exists := stats.hosts[key]; exists {
-			algorithm, keySize, ok := classifyCipherSuite(cipherSuiteName(cipher))
+			suiteName := cipherSuiteName(cipher)
+			algorithm, keySize, ok := classifyCipherSuite(suiteName)
 			if ok {
 				hostWithPort := net.JoinHostPort(host, fmt.Sprintf("%d", tcp.SrcPort))
+				keyExchange := keyExchangeFromCipherSuite(suiteName)
 				stats.findings = append(stats.findings, TLSFinding{
 					Source:    "tls",
 					File:      nil,
@@ -181,6 +187,9 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 					Library:   nil,
 					KeySize:   &keySize,
 					Severity:  "unknown",
+					CipherSuite: stringPointer(suiteName),
+					KeyExchange: keyExchange,
+					Evidence: stringPointer("Negotiated TLS cipher suite: " + suiteName),
 				})
 			}
 		}
@@ -248,7 +257,7 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 			}
 
 			if inspectCert && serverName != "" {
-				inspectCertificate(serverName)
+				stats.findings = append(stats.findings, inspectCertificate(serverName)...)
 			}
 		}
 	}
@@ -343,6 +352,20 @@ func classifyCipherSuite(name string) (string, int, bool) {
 	}
 	return "", 0, false
 }
+
+func keyExchangeFromCipherSuite(name string) *string {
+	upper := strings.ToUpper(name)
+	for _, entry := range []struct{ token, value string }{
+		{"ECDHE", "ECDHE"}, {"DHE_", "DHE"}, {"TLS_RSA_", "RSA"},
+	} {
+		if strings.Contains(upper, entry.token) {
+			return stringPointer(entry.value)
+		}
+	}
+	return nil // TLS 1.3 cipher suites do not identify the negotiated group.
+}
+
+func stringPointer(value string) *string { return &value }
 
 func cipherSuiteName(id uint16) string {
 	names := map[uint16]string{
@@ -569,7 +592,7 @@ func parseServerHello(payload []byte) (bool, uint16, uint16, uint16) {
 	return true, legacyVersion, cipherSuite, negotiatedVersion
 }
 
-func inspectCertificate(host string) {
+func inspectCertificate(host string) []TLSFinding {
 	fmt.Println("\nConnecting to server to inspect certificate...")
 
 	dialer := &net.Dialer{
@@ -585,11 +608,12 @@ func inspectCertificate(host string) {
 
 	if err != nil {
 		fmt.Println("Certificate inspection failed:", err)
-		return
+		return nil
 	}
 	defer conn.Close()
 
 	certificates := conn.ConnectionState().PeerCertificates
+	findings := make([]TLSFinding, 0, len(certificates))
 
 	for i, cert := range certificates {
 		fmt.Printf("\nCertificate %d\n", i+1)
@@ -610,24 +634,40 @@ func inspectCertificate(host string) {
 		}
 
 		fmt.Println("Signature Algorithm:", cert.SignatureAlgorithm)
+		publicKeyAlgorithm := cert.PublicKeyAlgorithm.String()
+		var keySize *int
 
 		switch key := cert.PublicKey.(type) {
 		case *rsa.PublicKey:
 			fmt.Println("Public Key: RSA")
-			fmt.Println("Key Size:", key.N.BitLen(), "bits")
+			bits := key.N.BitLen()
+			fmt.Println("Key Size:", bits, "bits")
+			keySize = &bits
 
 		case *ecdsa.PublicKey:
 			fmt.Println("Public Key: ECDSA")
-			fmt.Println("Key Size:", key.Curve.Params().BitSize, "bits")
+			bits := key.Curve.Params().BitSize
+			fmt.Println("Key Size:", bits, "bits")
+			keySize = &bits
 
 		case ed25519.PublicKey:
 			fmt.Println("Public Key: Ed25519")
-			fmt.Println("Key Size:", len(key)*8, "bits")
+			bits := len(key) * 8
+			fmt.Println("Key Size:", bits, "bits")
+			keySize = &bits
 
 		default:
 			fmt.Printf("Public Key Algorithm: %T\n", cert.PublicKey)
 		}
+		hostValue := host
+		findings = append(findings, TLSFinding{
+			Source: "tls", Host: &hostValue, Algorithm: publicKeyAlgorithm,
+			KeySize: keySize, Severity: "unknown",
+			PublicKeyAlgorithm: stringPointer(publicKeyAlgorithm),
+			Evidence: stringPointer("Certificate public key algorithm: " + publicKeyAlgorithm),
+		})
 	}
+	return findings
 }
 
 func writeTLSFindings(findings []TLSFinding) error {

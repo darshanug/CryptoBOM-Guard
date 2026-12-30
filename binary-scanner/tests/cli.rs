@@ -497,11 +497,7 @@ fn cli_scans_plain_tar_archive() {
     assert_eq!(findings[0]["offset"], "0x4");
     assert_eq!(findings[0]["source_type"], "container_layer");
     assert_eq!(findings[0]["layer_id"], "tar");
-    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
-    assert!(
-        file_path.ends_with("bin/tool.bin"),
-        "unexpected file_path: {file_path}"
-    );
+    assert_eq!(findings[0]["file_path"], "bin/tool.bin");
 }
 
 #[test]
@@ -548,21 +544,13 @@ fn cli_scans_docker_layer_tar_archives() {
     assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
     assert_eq!(findings[0]["offset"], "0x8");
     assert_eq!(findings[0]["source_type"], "container_layer");
-    let path_a = normalized(findings[0]["file_path"].as_str().unwrap());
-    assert!(
-        path_a.ends_with("usr/lib/liba.so"),
-        "unexpected file_path: {path_a}"
-    );
+    assert_eq!(findings[0]["file_path"], "usr/lib/liba.so");
 
     assert_eq!(findings[1]["layer_id"], "layer_b");
     assert_eq!(findings[1]["matched_signature"], "TEST_SHA256_H0");
     assert_eq!(findings[1]["offset"], "0xC");
     assert_eq!(findings[1]["source_type"], "container_layer");
-    let path_b = normalized(findings[1]["file_path"].as_str().unwrap());
-    assert!(
-        path_b.ends_with("usr/lib/libb.so"),
-        "unexpected file_path: {path_b}"
-    );
+    assert_eq!(findings[1]["file_path"], "usr/lib/libb.so");
 }
 
 #[test]
@@ -616,11 +604,7 @@ fn cli_skips_parent_traversal_entries_in_plain_tar() {
     assert_eq!(findings.len(), 1);
     assert_eq!(findings[0]["matched_signature"], "TEST_SHA256_H0");
     assert_eq!(findings[0]["offset"], "0x8");
-    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
-    assert!(
-        file_path.ends_with("safe/app.bin"),
-        "unexpected file_path: {file_path}"
-    );
+    assert_eq!(findings[0]["file_path"], "safe/app.bin");
 }
 
 #[test]
@@ -671,11 +655,7 @@ fn cli_skips_parent_traversal_entries_in_docker_layer_tar() {
     assert_eq!(findings[0]["layer_id"], "layer_x");
     assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
     assert_eq!(findings[0]["offset"], "0x8");
-    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
-    assert!(
-        file_path.ends_with("lib/safe.so"),
-        "unexpected file_path: {file_path}"
-    );
+    assert_eq!(findings[0]["file_path"], "lib/safe.so");
 }
 
 fn gzip_compress(data: &[u8]) -> Vec<u8> {
@@ -760,11 +740,7 @@ fn cli_scans_oci_archive_with_gzip_layer() {
     assert_eq!(findings[0]["layer_id"], "0123456789ab");
     assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
     assert_eq!(findings[0]["offset"], "0x8");
-    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
-    assert!(
-        file_path.ends_with("usr/lib/liba.so"),
-        "unexpected file_path: {file_path}"
-    );
+    assert_eq!(findings[0]["file_path"], "usr/lib/liba.so");
 }
 
 #[test]
@@ -799,11 +775,7 @@ fn cli_scans_oci_archive_with_uncompressed_layer() {
     assert_eq!(findings[0]["layer_id"], "abcdef012345");
     assert_eq!(findings[0]["matched_signature"], "TEST_AES_SBOX");
     assert_eq!(findings[0]["offset"], "0x8");
-    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
-    assert!(
-        file_path.ends_with("usr/lib/liba.so"),
-        "unexpected file_path: {file_path}"
-    );
+    assert_eq!(findings[0]["file_path"], "usr/lib/liba.so");
 }
 
 #[test]
@@ -855,11 +827,7 @@ fn cli_skips_parent_traversal_entries_in_oci_gzip_layer() {
     assert_eq!(findings[0]["layer_id"], "feedfacecafe");
     assert_eq!(findings[0]["matched_signature"], "TEST_SHA256_H0");
     assert_eq!(findings[0]["offset"], "0x8");
-    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
-    assert!(
-        file_path.ends_with("safe/app.bin"),
-        "unexpected file_path: {file_path}"
-    );
+    assert_eq!(findings[0]["file_path"], "safe/app.bin");
 }
 
 #[test]
@@ -904,11 +872,7 @@ fn cli_handles_corrupt_gzip_and_missing_blob_in_oci_archive() {
     assert_eq!(findings[0]["layer_id"], "333333333333");
     assert_eq!(findings[0]["matched_signature"], "TEST_SHA256_H0");
     assert_eq!(findings[0]["offset"], "0x4");
-    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
-    assert!(
-        file_path.ends_with("opt/app.bin"),
-        "unexpected file_path: {file_path}"
-    );
+    assert_eq!(findings[0]["file_path"], "opt/app.bin");
 }
 
 #[test]
@@ -1195,6 +1159,7 @@ fn cli_warns_on_walkdir_error_and_continues() {
     );
 }
 
+#[cfg(unix)]
 fn append_tar_entry_with_mode<W: Write>(
     builder: &mut Builder<W>,
     path: &str,
@@ -1216,6 +1181,7 @@ fn append_tar_entry_with_mode<W: Write>(
     builder.append(&header, data).unwrap();
 }
 
+#[cfg(unix)]
 fn build_tar_with_modes(entries: &[(&str, &[u8], u32)]) -> Vec<u8> {
     let mut builder = Builder::new(Vec::new());
     for (path, data, mode) in entries {
@@ -1261,11 +1227,7 @@ fn cli_warns_on_unreadable_tar_entry_and_continues() {
     let findings = parse_findings(&output);
     assert_eq!(findings.len(), 1);
     assert_eq!(findings[0]["layer_id"], "tar");
-    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
-    assert!(
-        file_path.ends_with("safe/app.bin"),
-        "unexpected file_path: {file_path}"
-    );
+    assert_eq!(findings[0]["file_path"], "safe/app.bin");
 }
 
 #[cfg(unix)]
@@ -1307,11 +1269,7 @@ fn cli_warns_on_unreadable_oci_layer_entry_and_continues() {
     let findings = parse_findings(&output);
     assert_eq!(findings.len(), 1);
     assert_eq!(findings[0]["layer_id"], "444444444444");
-    let file_path = normalized(findings[0]["file_path"].as_str().unwrap());
-    assert!(
-        file_path.ends_with("opt/app.bin"),
-        "unexpected file_path: {file_path}"
-    );
+    assert_eq!(findings[0]["file_path"], "opt/app.bin");
 }
 
 #[test]

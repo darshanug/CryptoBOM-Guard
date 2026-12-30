@@ -51,7 +51,7 @@ def validate_finding(finding):
         if type(line) is not int or line <= 0:
             return False, "Invalid line number"
 
-    optional_fields = ["service", "repository", "evidence"]
+    optional_fields = ["service", "repository", "evidence", "recommendation"]
 
     for field in optional_fields:
         value = finding.get(field)

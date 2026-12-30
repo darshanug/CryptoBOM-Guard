@@ -15,6 +15,10 @@ function RemediationPanel({ assets }) {
         (asset) => asset.recommendation
     ).length;
 
+    const recommendationCoverage = assets.length > 0
+        ? availableRecommendations / assets.length * 100
+        : null;
+
     return (
         <section className="remediation-panel">
             <h2>Remediation Recommendations</h2>
@@ -27,6 +31,27 @@ function RemediationPanel({ assets }) {
             <p className="remediation-description">
                 Recommendations available:{" "}
                 {availableRecommendations} of {assets.length}
+            </p>
+
+            <p className="remediation-description">
+                Recommendation coverage: {
+                    recommendationCoverage === null
+                        ? "N/A"
+                        : recommendationCoverage.toFixed(1) + "%"
+                }
+            </p>
+
+            {recommendationCoverage !== null && (
+                <progress
+                    max={100}
+                    value={recommendationCoverage}
+                    aria-label="Recommendation coverage"
+                />
+            )}
+
+            <p className="remediation-description">
+                Recommendation availability does not establish
+                that a fix has been applied or verified.
             </p>
 
             <div className="remediation-grid">

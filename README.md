@@ -252,3 +252,18 @@ relevant tests and obtain teammate review before merging.
 
 Improve cryptographic visibility and support evidence-based
 migration toward crypto-agile and quantum-resistant systems.
+
+## Independent Real-World Testing
+
+CryptoBOM-Guard was evaluated against the open-source
+Python Requests repository.
+
+- 37 source files scanned.
+- 12 cryptographic findings identified.
+- 3 legacy algorithm calls manually examined.
+- 9 informational library-import observations.
+- Both CycloneDX 1.6 schema validators passed.
+
+See the [real-world testing report](docs/real-world-testing/README.md)
+for reproduction instructions, findings, limitations,
+validated CBOM and dashboard evidence.

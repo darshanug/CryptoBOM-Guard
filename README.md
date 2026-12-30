@@ -247,6 +247,7 @@ They do not establish exhaustive discovery accuracy.
 - [Combined CBOM Example](cbom/examples/combined-cbom.json)
 - [Dashboard Demonstration Evidence](docs/demo-evidence/README.md)
 - [Final Demonstration Script](docs/final-demo-script.md)
+- [Final Acceptance Checklist](docs/final-acceptance-checklist.md)
 
 ## Contribution Guidelines
 

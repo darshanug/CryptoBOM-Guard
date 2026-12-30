@@ -7,6 +7,7 @@ import RemediationPanel from "./components/RemediationPanel.jsx";
 import "./App.css";
 import ScannerObservations from "./components/ScannerObservations.jsx";
 import RiskTrend from "./components/RiskTrend.jsx";
+import TopRiskyServices from "./components/TopRiskyServices.jsx";
 
 function App() {
     const {
@@ -131,6 +132,7 @@ function App() {
 
             <DependencyGraph assets={assets} />
 
+            <TopRiskyServices assets={assets} />
             <RiskInventory assets={assets} />
             <ScannerObservations observations={observations} />
             <RemediationPanel assets={assets} />

@@ -24,18 +24,17 @@ function DependencyGraph({ assets }) {
 
         const container = svg.append("g");
 
-        svg.call(
-            d3.zoom()
+        const zoom = d3.zoom()
                 .scaleExtent([0.3, 4])
                 .on("zoom", (event) => {
                     container.attr(
                         "transform",
                         event.transform
                     );
-                })
-        );
+                });
 
-        svg.call(d3.zoom().transform, d3.zoomIdentity);
+        svg.call(zoom);
+        svg.call(zoom.transform, d3.zoomIdentity);
 
         const simulation = d3.forceSimulation(nodes)
             .force(
@@ -51,6 +50,14 @@ function DependencyGraph({ assets }) {
             .force(
                 "center",
                 d3.forceCenter(width / 2, height / 2)
+            )
+            .force(
+                "x",
+                d3.forceX(width / 2).strength(0.08)
+            )
+            .force(
+                "y",
+                d3.forceY(height / 2).strength(0.08)
             )
             .force(
                 "collision",
@@ -100,7 +107,11 @@ function DependencyGraph({ assets }) {
             .selectAll("text")
             .data(nodes)
             .join("text")
-            .text((d) => d.label)
+            .text((d) =>
+                d.label.length > 30
+                    ? d.label.slice(0, 27) + "..."
+                    : d.label
+            )
             .attr("fill", "#e2e8f0")
             .attr("font-size", 11)
             .attr("text-anchor", "middle")
@@ -144,6 +155,37 @@ function DependencyGraph({ assets }) {
             labels
                 .attr("x", (d) => d.x)
                 .attr("y", (d) => d.y + 29);
+        });
+
+        simulation.on("end.fit", () => {
+            if (!nodes.length) return;
+
+            const bounds = container.node().getBBox();
+
+            if (!bounds.width || !bounds.height) return;
+
+            const scale = Math.max(
+                0.3,
+                Math.min(
+                    1.5,
+                    0.9 * Math.min(
+                        width / bounds.width,
+                        height / bounds.height
+                    )
+                )
+            );
+
+            const transform = d3.zoomIdentity
+                .translate(
+                    width / 2 -
+                        scale * (bounds.x + bounds.width / 2),
+                    height / 2 -
+                        scale * (bounds.y + bounds.height / 2)
+                )
+                .scale(scale);
+
+            svg.call(zoom.transform, transform);
+            simulation.on("end.fit", null);
         });
 
         return () => {

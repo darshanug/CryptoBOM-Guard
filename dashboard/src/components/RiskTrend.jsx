@@ -39,7 +39,7 @@ function RiskTrend({ history }) {
     return (
         <section className="trend-panel">
             <div className="trend-header">
-                <h2>Historical Risk Trend</h2>
+                <h2>Historical Risk and Readiness Trend</h2>
 
                 <select
                     value={metric}
@@ -49,6 +49,10 @@ function RiskTrend({ history }) {
                 >
                     <option value="averageRisk">
                         Average Risk Score
+                    </option>
+
+                    <option value="readiness">
+                        Quantum Readiness Score
                     </option>
 
                     <option value="quantumCoverage">
@@ -69,7 +73,7 @@ function RiskTrend({ history }) {
                     Latest value:{" "}
                     {Number.isFinite(latest?.[metric])
                         ? latest[metric].toFixed(1) +
-                            (metric === "quantumCoverage" ? "%" : "")
+                            (metric !== "averageRisk" ? "%" : "")
                         : "N/A"}
                 </span>
             </div>

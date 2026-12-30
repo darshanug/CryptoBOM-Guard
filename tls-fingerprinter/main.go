@@ -129,6 +129,10 @@ type TLSFinding struct {
 	CertificateSignatureAlgorithm string   `json:"certificate_signature_algorithm,omitempty"`
 	CertificatePublicKeyAlgorithm string   `json:"certificate_public_key_algorithm,omitempty"`
 	CertificatePublicKeySize      *int     `json:"certificate_public_key_size,omitempty"`
+	ID                            string   `json:"id"`
+	Port                          int      `json:"port"`
+	Issue                         string   `json:"issue,omitempty"`
+	Evidence                      string   `json:"evidence,omitempty"`
 }
 
 type packetStats struct {
@@ -193,7 +197,31 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 					fmt.Sprintf("%d", tcp.SrcPort),
 				)
 
+				issue := "TLS configuration observed; no supported remediation rule identified"
+
+				if strings.EqualFold(tlsVersionName(negotiated), "TLS 1.0") ||
+					strings.EqualFold(tlsVersionName(negotiated), "TLS 1.1") {
+					issue = tlsVersionName(negotiated) + " enabled"
+				}
+
+				findingID := fmt.Sprintf(
+					"TLS-%s-%d-%04X",
+					strings.ReplaceAll(host, ".", "-"),
+					tcp.SrcPort,
+					cipher,
+				)
+
+				evidence := fmt.Sprintf(
+					"Negotiated protocol: %s; Cipher suite: %s; Key exchange: %s; Encryption: %s; MAC: %s",
+					tlsVersionName(negotiated),
+					suiteName,
+					keyExchange,
+					encryption,
+					mac,
+				)
+
 				stats.findings = append(stats.findings, TLSFinding{
+					ID:                  findingID,
 					Source:              "tls",
 					File:                nil,
 					Host:                &hostWithPort,
@@ -202,6 +230,9 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 					Library:             nil,
 					KeySize:             &keySize,
 					Severity:            "unknown",
+					Port:                int(tcp.SrcPort),
+					Issue:               issue,
+					Evidence:            evidence,
 					Protocol:            tlsVersionName(negotiated),
 					CipherSuite:         suiteName,
 					KeyExchange:         keyExchange,

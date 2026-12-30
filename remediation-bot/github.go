@@ -225,110 +225,146 @@ type GitHubPullRequest struct {
 	HTMLURL string `json:"html_url"`
 }
 
-// PublishDirectory creates a branch, commits generated files,
-// and opens a pull request against the base branch.
-func (c *GitHubClient) PublishDirectory(
-	owner, repo, baseBranch, newBranch, directory, title, description string,
+// PublishFiles publishes only explicitly supplied files from the current run.
+func (c *GitHubClient) PublishFiles(
+	owner, repo, baseBranch, newBranch string,
+	files []string, outputRoot, destinationDir, title, description string,
 ) error {
 	repository := fmt.Sprintf("/repos/%s/%s", owner, repo)
 
-	// 1. Get the base branch commit.
+	cleanDestination := filepath.Clean(destinationDir)
+	if filepath.IsAbs(cleanDestination) ||
+		cleanDestination == "." ||
+		cleanDestination == ".." ||
+		strings.HasPrefix(cleanDestination, ".."+string(filepath.Separator)) ||
+		strings.Contains(destinationDir, `\`) {
+		return fmt.Errorf("invalid repository destination directory")
+	}
+	if len(files) == 0 {
+		return fmt.Errorf("no current-run files supplied for publishing")
+	}
+
+	// Validate and read every file before making any GitHub changes.
+	rootAbs, err := filepath.Abs(outputRoot)
+	if err != nil {
+		return fmt.Errorf("invalid output directory: %w", err)
+	}
+	rootReal, err := filepath.EvalSymlinks(rootAbs)
+	if err != nil {
+		return fmt.Errorf("cannot resolve output directory: %w", err)
+	}
+
+	type publishFile struct {
+		path    string
+		content []byte
+	}
+	prepared := make([]publishFile, 0, len(files))
+	seen := make(map[string]bool)
+
+	for _, file := range files {
+		info, err := os.Lstat(file)
+		if err != nil {
+			return fmt.Errorf("cannot inspect generated file %q: %w", file, err)
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("refusing to publish non-regular file: %s", file)
+		}
+
+		fileAbs, err := filepath.Abs(file)
+		if err != nil {
+			return fmt.Errorf("invalid generated file path %q: %w", file, err)
+		}
+		fileReal, err := filepath.EvalSymlinks(fileAbs)
+		if err != nil {
+			return fmt.Errorf("cannot resolve generated file %q: %w", file, err)
+		}
+
+		rel, err := filepath.Rel(rootReal, fileReal)
+		if err != nil || rel == "." || rel == ".." ||
+			strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return fmt.Errorf("generated file is outside output directory: %s", file)
+		}
+
+		filename := filepath.Base(fileReal)
+		if filename == "." || filename == string(filepath.Separator) {
+			return fmt.Errorf("invalid generated filename: %s", file)
+		}
+
+		repoPath := filepath.ToSlash(filepath.Join(cleanDestination, filename))
+		if seen[repoPath] {
+			return fmt.Errorf("duplicate repository destination: %s", repoPath)
+		}
+		seen[repoPath] = true
+
+		content, err := os.ReadFile(fileReal)
+		if err != nil {
+			return fmt.Errorf("cannot read generated file %q: %w", file, err)
+		}
+		prepared = append(prepared, publishFile{
+			path:    repoPath,
+			content: content,
+		})
+	}
+
 	baseSHA, err := c.GetBranchSHA(owner, repo, baseBranch)
 	if err != nil {
 		return err
 	}
 
-	// 2. Create a new remediation branch.
 	if err := c.CreateBranch(owner, repo, newBranch, baseSHA); err != nil {
 		return fmt.Errorf("could not create remediation branch: %w", err)
 	}
 	fmt.Println("Created branch:", newBranch)
 
-	// 3. Get the base commit's tree.
 	var baseCommit struct {
 		Tree struct {
 			SHA string `json:"sha"`
 		} `json:"tree"`
 	}
 
-	err = c.doJSON(
+	if err := c.doJSON(
 		http.MethodGet,
 		repository+"/git/commits/"+baseSHA,
 		nil,
 		&baseCommit,
-	)
-	if err != nil {
+	); err != nil {
 		return err
 	}
 
-	// 4. Read generated files and create Git blobs.
 	var entries []GitHubTreeEntry
 
-	err = filepath.WalkDir(directory, func(path string, d os.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if d.IsDir() {
-			return nil
-		}
-		if !d.Type().IsRegular() {
-			return fmt.Errorf("unsupported generated file: %s", path)
-		}
-
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-
-		relative, err := filepath.Rel(directory, path)
-		if err != nil {
-			return err
-		}
-
+	for _, file := range prepared {
 		var blob struct {
 			SHA string `json:"sha"`
 		}
-
-		err = c.doJSON(
+		if err := c.doJSON(
 			http.MethodPost,
 			repository+"/git/blobs",
 			map[string]string{
-				"content":  string(content),
+				"content":  string(file.content),
 				"encoding": "utf-8",
 			},
 			&blob,
-		)
-		if err != nil {
-			return err
+		); err != nil {
+			return fmt.Errorf("uploading %s failed: %w", filepath.Base(file.path), err)
 		}
 
 		entries = append(entries, GitHubTreeEntry{
-			Path: filepath.ToSlash(relative),
+			Path: file.path,
 			Mode: "100644",
 			Type: "blob",
 			SHA:  blob.SHA,
 		})
-
-		return nil
-	})
-	if err != nil {
-		return fmt.Errorf("file upload failed: %w", err)
-	}
-
-	if len(entries) == 0 {
-		return fmt.Errorf("no generated files found in %s", directory)
 	}
 
 	sort.Slice(entries, func(i, j int) bool {
 		return entries[i].Path < entries[j].Path
 	})
 
-	// 5. Create one Git tree containing all generated files.
 	var newTree struct {
 		SHA string `json:"sha"`
 	}
-
-	err = c.doJSON(
+	if err := c.doJSON(
 		http.MethodPost,
 		repository+"/git/trees",
 		map[string]any{
@@ -336,17 +372,14 @@ func (c *GitHubClient) PublishDirectory(
 			"tree":      entries,
 		},
 		&newTree,
-	)
-	if err != nil {
+	); err != nil {
 		return err
 	}
 
-	// 6. Create one commit.
 	var commit struct {
 		SHA string `json:"sha"`
 	}
-
-	err = c.doJSON(
+	if err := c.doJSON(
 		http.MethodPost,
 		repository+"/git/commits",
 		map[string]any{
@@ -355,13 +388,11 @@ func (c *GitHubClient) PublishDirectory(
 			"parents": []string{baseSHA},
 		},
 		&commit,
-	)
-	if err != nil {
+	); err != nil {
 		return err
 	}
 
-	// 7. Update the remediation branch to point to the commit.
-	err = c.doJSON(
+	if err := c.doJSON(
 		http.MethodPatch,
 		repository+"/git/refs/heads/"+url.PathEscape(newBranch),
 		map[string]any{
@@ -369,18 +400,15 @@ func (c *GitHubClient) PublishDirectory(
 			"force": false,
 		},
 		nil,
-	)
-	if err != nil {
+	); err != nil {
 		return err
 	}
 
 	fmt.Printf("Created commit: %s\n", commit.SHA)
-	fmt.Printf("Uploaded files: %d\n", len(entries))
+	fmt.Printf("Uploaded current-run files: %d\n", len(entries))
 
-	// 8. Open a pull request.
 	var pr GitHubPullRequest
-
-	err = c.doJSON(
+	if err := c.doJSON(
 		http.MethodPost,
 		repository+"/pulls",
 		map[string]string{
@@ -390,8 +418,7 @@ func (c *GitHubClient) PublishDirectory(
 			"body":  description,
 		},
 		&pr,
-	)
-	if err != nil {
+	); err != nil {
 		return fmt.Errorf("commit succeeded, but PR creation failed: %w", err)
 	}
 

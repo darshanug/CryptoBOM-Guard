@@ -28,6 +28,10 @@ def classify_algorithm(algorithm):
         "ECC": "asymmetric",
         "ECDSA": "asymmetric",
         "ECDH": "asymmetric",
+        "ED25519": "asymmetric",
+        "ED448": "asymmetric",
+        "X25519": "asymmetric",
+        "X448": "asymmetric",
         "DSA": "asymmetric",
         "DH": "asymmetric",
 
@@ -53,10 +57,21 @@ def classify_algorithm(algorithm):
         "SHA512": "hash",
         "SHA-512": "hash",
 
-        # Post-quantum algorithms
+        # Post-quantum and hybrid algorithms
         "ML-KEM": "post-quantum",
+        "ML-KEM-512": "post-quantum",
+        "ML-KEM-768": "post-quantum",
+        "ML-KEM-1024": "post-quantum",
         "ML-DSA": "post-quantum",
+        "ML-DSA-44": "post-quantum",
+        "ML-DSA-65": "post-quantum",
+        "ML-DSA-87": "post-quantum",
         "SLH-DSA": "post-quantum",
+        "X25519+ML-KEM-768": "post-quantum",
+        "X25519MLKEM768": "post-quantum",
+        "ML-KEM-768+X25519": "post-quantum",
+        "SECP256R1MLKEM768": "post-quantum",
+        "SECP384R1MLKEM1024": "post-quantum",
 
         # Protocol findings
         "TLS<1.2 / SSLV3": "protocol",

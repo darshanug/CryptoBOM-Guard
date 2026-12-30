@@ -7,6 +7,8 @@ RISK_LEVELS = {
 QUANTUM_CLASSIFICATIONS = {
     "shor-vulnerable",
     "grover-impacted",
+    "hybrid-pq",
+    "post-quantum",
     "not-assessed"
 }
 

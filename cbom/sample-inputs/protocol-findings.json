@@ -1,0 +1,24 @@
+{
+    "findings": [
+        {
+            "source": "tls",
+            "file": null,
+            "host": "example.com:443",
+            "line": null,
+            "algorithm": "TLS 1.0",
+            "library": null,
+            "key_size": null,
+            "severity": "high"
+        },
+        {
+            "source": "tls",
+            "file": null,
+            "host": "example.com:443",
+            "line": null,
+            "algorithm": "TLS 1.3",
+            "library": null,
+            "key_size": null,
+            "severity": "info"
+        }
+    ]
+}

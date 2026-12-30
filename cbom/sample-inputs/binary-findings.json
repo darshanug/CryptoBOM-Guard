@@ -1,0 +1,14 @@
+{
+    "findings": [
+        {
+            "source": "binary",
+            "file": "sample.exe",
+            "host": null,
+            "line": null,
+            "algorithm": "MD5",
+            "library": null,
+            "key_size": null,
+            "severity": "unknown"
+        }
+    ]
+}

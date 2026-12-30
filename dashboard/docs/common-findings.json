@@ -8,7 +8,7 @@
 				"algorithm": "RSA"
 				"key_size": 2048
 				"library": "cryptography",
-				"severity": "high" 
+				"severity": "high"
 		  },
 		  {
 				"source": "binary",
@@ -31,4 +31,4 @@
 				"severity": "high"
 			}
 		}
-	}	
+	}

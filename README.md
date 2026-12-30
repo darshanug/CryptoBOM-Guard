@@ -1,39 +1,17 @@
 # CryptoBOM-Guard
 
-<<<<<<< HEAD
 **Automated Cryptographic Inventory & Crypto-Agility Engine**
 
 **Domain:** Post-Quantum Readiness & Cryptographic Governance
 
-=======
-## Automated Cryptographic Inventory & Crypto-Agility Engine
-
-**Domain:** Post-Quantum Readiness & Cryptographic Governance
-
-**Internship:** Infotact Solutions — Project 2
-
->>>>>>> origin/feature/cbom-engine
 ## Project Overview
 
-CryptoBOM-Guard is a cybersecurity project designed to discover, inventory, assess, and manage cryptographic assets across source code, compiled binaries, container images, and live TLS endpoints.
+CryptoBOM-Guard is a security-focused project designed to help organizations discover, inventory, assess, and manage cryptographic assets across software repositories, compiled binaries, container images, and live TLS endpoints.
 
-<<<<<<< HEAD
 With the growing concern of *Harvest Now, Decrypt Later* attacks, organizations need visibility into legacy cryptographic algorithms and a practical path toward Post-Quantum Cryptography (PQC) readiness. The current modules focus on **discovery and governance of existing cryptography**; they do not claim to detect or validate post-quantum implementations yet.
-=======
-The project aims to identify deprecated and quantum-vulnerable cryptographic algorithms, strengthen cryptographic security governance, and help organizations prepare for Post-Quantum Cryptography (PQC) migration.
 
-## Problem Statement
+The project aims to automate cryptographic discovery and governance through the following key modules:
 
-Organizations face the growing threat of Harvest Now, Decrypt Later attacks. Traditional public-key cryptographic algorithms such as RSA and ECC are vulnerable to sufficiently powerful quantum computers.
-
-Manually identifying cryptographic assets across large software repositories, microservices, and cloud infrastructures is difficult and time-consuming.
-
-CryptoBOM-Guard aims to automate this process and support organizations in achieving crypto-agility.
->>>>>>> origin/feature/cbom-engine
-
-## Project Objectives
-
-<<<<<<< HEAD
 ### Key Modules
 
 - **Multi-Layer Crypto Scanner:** Rust binary signature scanning is implemented in this repository. A Tree-sitter source-code layer is implemented to detect algorithms, library imports, key sizes, and weak cryptographic practices in source files.
@@ -229,7 +207,17 @@ independent and runs the four Rust checks listed above.
 To improve cryptographic visibility, strengthen security governance, support
 Post-Quantum Cryptography migration planning, and help organizations move toward
 crypto-agile infrastructure.
-=======
+
+## Problem Statement
+
+Organizations face the growing threat of Harvest Now, Decrypt Later attacks. Traditional public-key cryptographic algorithms such as RSA and ECC are vulnerable to sufficiently powerful quantum computers.
+
+Manually identifying cryptographic assets across large software repositories, microservices, and cloud infrastructures is difficult and time-consuming.
+
+CryptoBOM-Guard aims to automate this process and support organizations in achieving crypto-agility.
+
+## Project Objectives
+
 - Detect cryptographic algorithms, library imports, key sizes, and weak cryptographic practices in source code.
 - Identify cryptographic signatures in compiled binaries and container images.
 - Analyze TLS handshakes, negotiated cipher suites, and certificate metadata.
@@ -243,12 +231,12 @@ crypto-agile infrastructure.
 
 | Module | Target Technology | Responsibility |
 |---|---|---|
-| AST Scanner | Rust, Tree-sitter | Member 1 |
+| AST Scanner | Python, Tree-sitter | Member 1 |
 | Binary Signature Scanner | Rust | Member 2 |
 | TLS Fingerprinter | Go, libpcap | Member 3 |
 | CBOM Engine | Python, CycloneDX 1.6 | Member 4 |
-| Quantum Risk Scoring | To be finalized | Member 1 |
-| Remediation Bot | GitHub API | Member 3 |
+| Quantum Risk Scoring | Python | Member 1 |
+| Remediation Bot | Go, GitHub API | Member 3 |
 | CI/CD Policy Gate | Python, GitHub Actions | Member 2 |
 | Crypto-Agility Dashboard | React, D3.js | Member 4 |
 
@@ -326,4 +314,3 @@ The architecture represents the intended integrated system. Individual modules a
 - Create pull requests for completed tasks.
 - Obtain at least one teammate review before merging.
 - Run relevant tests
->>>>>>> origin/feature/cbom-engine

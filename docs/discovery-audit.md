@@ -162,4 +162,3 @@ Source-code scanner: Controlled audit completed.
 Binary scanner: Controlled audit completed.
 TLS fingerprinter: Weak-TLS test completed.
 Consolidated report: Preliminary; team review and further validation pending.
-

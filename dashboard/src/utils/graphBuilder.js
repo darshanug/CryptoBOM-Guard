@@ -42,6 +42,7 @@ export function buildGraph(assets) {
             asset.algorithm,
             "asset",
             {
+                quantumStatus: asset.quantumStatus,
                 riskScore: asset.riskScore,
                 severity: asset.severity,
                 assetType: asset.assetType,
@@ -62,6 +63,33 @@ export function buildGraph(assets) {
 
             addLink(assetId, libraryId);
         }
+    });
+
+    assets.forEach((asset, index) => {
+        const source = `asset:${asset.id ?? index}`;
+
+        const references = [
+            asset.signatureAlgorithmRef,
+            asset.subjectPublicKeyRef,
+            asset.algorithmRef,
+            ...(asset.protocolCryptoRefs ?? [])
+        ];
+
+        references.forEach(ref => {
+            if (typeof ref !== "string" || !ref.trim()) {
+                return;
+            }
+
+            const target = `asset:${ref}`;
+
+            if (
+                source !== target &&
+                nodes.has(source) &&
+                nodes.has(target)
+            ) {
+                addLink(source, target);
+            }
+        });
     });
 
     return {

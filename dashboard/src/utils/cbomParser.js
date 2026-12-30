@@ -93,6 +93,38 @@ export function parseCBOM(cbom) {
                     component.cryptoProperties?.assetType
                 ) ?? "unknown",
 
+            parentAssetRef: toText(
+                getProperty(component, "parent_asset_ref")
+            ),
+
+            signatureAlgorithmRef: toText(
+                component.cryptoProperties
+                    ?.certificateProperties
+                    ?.signatureAlgorithmRef
+            ),
+
+            subjectPublicKeyRef: toText(
+                component.cryptoProperties
+                    ?.certificateProperties
+                    ?.subjectPublicKeyRef
+            ),
+
+            algorithmRef: toText(
+                component.cryptoProperties
+                    ?.relatedCryptoMaterialProperties
+                    ?.algorithmRef
+            ),
+
+            protocolCryptoRefs: Array.isArray(
+                component.cryptoProperties
+                    ?.protocolProperties
+                    ?.cryptoRefArray
+            )
+                ? component.cryptoProperties
+                    .protocolProperties.cryptoRefArray
+                    .filter(ref => typeof ref === "string")
+                : [],
+
             source: toText(
                 getProperty(component, "source")
             ),

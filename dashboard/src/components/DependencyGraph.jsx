@@ -2,13 +2,14 @@
 import { useEffect, useRef } from "react";
 import * as d3 from "d3";
 import { buildGraph } from "../utils/graphBuilder.js";
+import { getNodeColor } from "../utils/graphColors.js";
 
 function DependencyGraph({ assets }) {
     const svgRef = useRef(null);
 
     useEffect(() => {
         const width = 1000;
-        const height = 450;
+        const height = 650;
 
         const { nodes, links } = buildGraph(assets);
 
@@ -36,28 +37,16 @@ function DependencyGraph({ assets }) {
 
         svg.call(d3.zoom().transform, d3.zoomIdentity);
 
-        function nodeColor(node) {
-            if (node.type === "service") {
-                return "#3b82f6";
-            }
-
-            if (node.type === "library") {
-                return "#a855f7";
-            }
-
-            return "#94a3b8";
-        }
-
         const simulation = d3.forceSimulation(nodes)
             .force(
                 "link",
                 d3.forceLink(links)
                     .id((node) => node.id)
-                    .distance(140)
+                    .distance(95)
             )
             .force(
                 "charge",
-                d3.forceManyBody().strength(-400)
+                d3.forceManyBody().strength(-180)
             )
             .force(
                 "center",
@@ -65,7 +54,7 @@ function DependencyGraph({ assets }) {
             )
             .force(
                 "collision",
-                d3.forceCollide().radius(55)
+                d3.forceCollide().radius(32)
             );
 
         const link = container.append("g")
@@ -80,9 +69,9 @@ function DependencyGraph({ assets }) {
             .data(nodes)
             .join("circle")
             .attr("r", (d) =>
-                d.type === "service" ? 23 : 18
+                d.type === "service" ? 19 : 14
             )
-            .attr("fill", nodeColor)
+            .attr("fill", getNodeColor)
             .attr("stroke", "#e2e8f0")
             .attr("stroke-width", 1.5)
             .style("cursor", "grab");
@@ -96,6 +85,8 @@ function DependencyGraph({ assets }) {
 
                 if (d.type === "asset") {
                     details.push(
+                        `Asset type: ${d.assetType ?? "unknown"}`,
+                        `Quantum safety: ${d.quantumStatus ?? "unknown"}`,
                         `Risk: ${d.riskScore ?? "N/A"}`,
                         `Severity: ${d.severity ?? "unknown"}`,
                         `Evidence: ${d.evidence ?? "N/A"}`
@@ -111,7 +102,7 @@ function DependencyGraph({ assets }) {
             .join("text")
             .text((d) => d.label)
             .attr("fill", "#e2e8f0")
-            .attr("font-size", 12)
+            .attr("font-size", 11)
             .attr("text-anchor", "middle")
             .attr("pointer-events", "none");
 
@@ -152,7 +143,7 @@ function DependencyGraph({ assets }) {
 
             labels
                 .attr("x", (d) => d.x)
-                .attr("y", (d) => d.y + 38);
+                .attr("y", (d) => d.y + 29);
         });
 
         return () => {
@@ -173,9 +164,19 @@ function DependencyGraph({ assets }) {
             </p>
 
             <div className="graph-legend">
-                <span>🔵 Services</span>
-                <span>⚪ Cryptographic Assets</span>
-                <span>🟣 Libraries</span>
+                {[
+                    ["#3b82f6", "Service / observed location"],
+                    ["#a855f7", "Library"],
+                    ["#22c55e", "Quantum-safe"],
+                    ["#f59e0b", "Quantum-vulnerable"],
+                    ["#ef4444", "Broken"],
+                    ["#94a3b8", "Unknown"]
+                ].map(([color, label]) => (
+                    <span key={label}>
+                        <span style={{ color }}>{"\u25CF "}</span>
+                        {label}
+                    </span>
+                ))}
             </div>
 
             <svg

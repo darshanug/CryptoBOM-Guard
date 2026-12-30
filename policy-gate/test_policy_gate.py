@@ -380,6 +380,25 @@ class MatchingTests(unittest.TestCase):
         violations = policy_gate.scan_text("MD5 then RC4", "app.py", policy)
         self.assertEqual([violation.algorithm for violation in violations], ["RC4"])
 
+    def test_schema_allowlist_covers_schema_data_not_python_source(self):
+        policy = policy_gate.load_policy(str(GATE_DIR / "policy.yaml"))
+
+        schema_path = "schema-validation/schemas/example.schema.json"
+        self.assertEqual(
+            policy_gate.scan_text('{"enum": ["MD5"]}', schema_path, policy), []
+        )
+
+        source_path = "services/auth/password_hash.py"
+        source_text = "import hashlib\n\nhashlib.md5(password.encode())\n"
+        violations = policy_gate.scan_text(source_text, source_path, policy)
+        self.assertEqual(
+            [
+                (violation.file, violation.line, violation.algorithm)
+                for violation in violations
+            ],
+            [(source_path, 3, "MD5")],
+        )
+
     def test_global_exclude_paths(self):
         policy = build_policy(exclude_paths=["reports/*"])
         self.assertEqual(policy_gate.scan_text("MD5", "reports/week2.txt", policy), [])

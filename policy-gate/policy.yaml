@@ -66,6 +66,34 @@ allowlist:
     algorithm: "RC4"
     justification: "Intentional vulnerable test fixtures for scanner validation; not production code."
 
+  - file: "schema-validation/schemas/*"
+    algorithm: "MD5"
+    justification: "Unmodified official CycloneDX schema files that only name algorithms as data, not code that uses them."
+
+  - file: "schema-validation/schemas/*"
+    algorithm: "SHA1"
+    justification: "Unmodified official CycloneDX schema files that only name algorithms as data, not code that uses them."
+
+  - file: "schema-validation/schemas/*"
+    algorithm: "DES"
+    justification: "Unmodified official CycloneDX schema files that only name algorithms as data, not code that uses them."
+
+  - file: "schema-validation/schemas/*"
+    algorithm: "RC4"
+    justification: "Unmodified official CycloneDX schema files that only name algorithms as data, not code that uses them."
+
+  - file: "binary-scanner/examples/*"
+    algorithm: "MD5"
+    justification: "Example scanner outputs and fixture generator intentionally demonstrate MD5_Init symbol detection; not production code."
+
+  - file: "binary-scanner/examples/cbom/*"
+    algorithm: "SHA1"
+    justification: "Generated CBOM example outputs for the checked-in mock-repo fixtures intentionally report SHA-1 detections; not production code."
+
+  - file: "binary-scanner/examples/cbom/*"
+    algorithm: "DES"
+    justification: "Generated CBOM example outputs for the checked-in mock-repo fixtures intentionally report DES detections; not production code."
+
   - file: "policy-gate/test_policy_gate.py"
     algorithm: "MD5"
     justification: "Intentional MD5 references in automated unit tests for policy gate validation."

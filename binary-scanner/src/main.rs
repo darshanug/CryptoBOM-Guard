@@ -615,6 +615,30 @@ fn walk_regular_files(root: &Path) -> impl Iterator<Item = walkdir::DirEntry> {
         .filter(|entry| entry.file_type().is_file())
 }
 
+fn join_archive_path_components<I, S>(components: I) -> String
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    components
+        .into_iter()
+        .map(|component| component.as_ref().to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+fn archive_entry_file_path(entry_path: &Path, root: &Path) -> String {
+    let relative = entry_path.strip_prefix(root).unwrap_or(entry_path);
+    join_archive_path_components(
+        relative
+            .components()
+            .filter_map(|component| match component {
+                Component::Normal(part) => Some(part),
+                _ => None,
+            }),
+    )
+}
+
 fn scan_dir(path: &Path, db: &SignatureDb, out: &mut Vec<Finding>, max_file_size: u64) {
     for entry in walk_regular_files(path) {
         scan_regular_file_with_limit(entry.path(), db, out, max_file_size);
@@ -924,12 +948,7 @@ fn scan_tar_layers_in(
             if !is_probably_binary(&bytes) {
                 continue;
             }
-            let rel = entry
-                .path()
-                .strip_prefix(temp_dir)
-                .unwrap_or(entry.path())
-                .display()
-                .to_string();
+            let rel = archive_entry_file_path(entry.path(), temp_dir);
             scan_binary_bytes(&bytes, &rel, Some("tar"), db, out);
         }
         return Ok(());
@@ -964,12 +983,7 @@ fn scan_tar_layers_in(
             if !is_probably_binary(&bytes) {
                 continue;
             }
-            let rel = entry
-                .path()
-                .strip_prefix(layer_dir)
-                .unwrap_or(entry.path())
-                .display()
-                .to_string();
+            let rel = archive_entry_file_path(entry.path(), layer_dir);
             scan_binary_bytes(&bytes, &rel, Some(&layer_id), db, out);
         }
     }
@@ -1244,12 +1258,7 @@ fn scan_oci_layer_blob(
         if !is_probably_binary(&bytes) {
             continue;
         }
-        let rel = entry
-            .path()
-            .strip_prefix(layer_dir)
-            .unwrap_or(entry.path())
-            .display()
-            .to_string();
+        let rel = archive_entry_file_path(entry.path(), layer_dir);
         scan_binary_bytes(&bytes, &rel, Some(layer_id), db, out);
     }
 }
@@ -1978,5 +1987,25 @@ mod tests {
                 "unexpected mapped severity: {expected}"
             );
         }
+    }
+
+    #[test]
+    fn archive_paths_join_explicit_components_with_forward_slashes() {
+        assert_eq!(
+            join_archive_path_components(["usr", "lib", "liba.so"]),
+            "usr/lib/liba.so"
+        );
+        assert_eq!(
+            join_archive_path_components(["opt", "demo", "app.bin"]),
+            "opt/demo/app.bin"
+        );
+        assert_eq!(
+            join_archive_path_components(["single-file.bin"]),
+            "single-file.bin"
+        );
+
+        let root = Path::new("extract-root");
+        let entry = root.join("usr").join("lib").join("liba.so");
+        assert_eq!(archive_entry_file_path(&entry, root), "usr/lib/liba.so");
     }
 }

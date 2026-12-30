@@ -1,4 +1,4 @@
-﻿# CryptoBOM-Guard
+# CryptoBOM-Guard
 
 **Automated Cryptographic Inventory & Crypto-Agility Engine**
 
@@ -117,11 +117,11 @@ Validate the generated inventory:
 
 On Windows PowerShell, copy the inventory into the dashboard:
 
-    Copy-Item cbom/cbom-output.json dashboard/public/cbom.json -Force
+    Copy-Item cbom/examples/combined-cbom.json dashboard/public/cbom.json -Force
 
 On Linux or macOS:
 
-    cp cbom/cbom-output.json dashboard/public/cbom.json
+    cp cbom/examples/combined-cbom.json dashboard/public/cbom.json
 
 Start the dashboard:
 
@@ -167,7 +167,7 @@ Dashboard:
     npm run lint
     npm run build
 
-Binary scanner:
+Binary scanner (return to the repository root first):
 
     cd binary-scanner
     cargo test --locked
@@ -192,7 +192,7 @@ Baseline verified on December 30, 2026:
 | Duplicate findings | 0 |
 | Cryptographic asset entries | 43 |
 | Scanner observations | 23 |
-| CBOM automated tests | 149 passed |
+| CBOM automated tests | 162 passed |
 | Dashboard automated tests | 99 passed |
 | CycloneDX 1.6 schema | Passed |
 | Dashboard lint and build | Passed |
@@ -211,13 +211,13 @@ They do not establish exhaustive discovery accuracy.
 - Discovery is rule-based and signature-based, not exhaustive.
 - TLS inspection depends on available handshake evidence.
 - Certificate entries represent observed metadata.
-- Extended binary and TLS risk scoring requires integration.
+- Binary and TLS risk metadata integration is verified for tested inputs; data sensitivity and retention scoring remain incomplete.
 - Actual quantum readiness requires complete safety classifications.
 - Service prioritization requires supplied service mappings.
-- Automated remediation results are not yet fully integrated.
+- Structured remediation recommendation integration is verified using controlled fixtures; live GitHub PR publishing remains unverified.
 - The policy gate scans changed files independently rather
   than consuming AST scanner findings.
-- One Windows binary archive path regression remains open.
+- The Windows binary archive path regression was resolved; all 67 applicable Windows tests passed.
 - Production deployment and complete migration verification
   are outside the verified demonstration.
 
@@ -242,6 +242,11 @@ They do not establish exhaustive discovery accuracy.
 - [Discovery Audit](docs/discovery-audit.md)
 - [Policy Gate](policy-gate/README.md)
 - [Schema Validation](schema-validation/README.md)
+- [Remediation Bot](remediation-bot/README.md)
+- [Member 2 Final Module Report](docs/MEMBER2_MODULES.md)
+- [Combined CBOM Example](cbom/examples/combined-cbom.json)
+- [Dashboard Demonstration Evidence](docs/demo-evidence/README.md)
+- [Final Demonstration Script](docs/final-demo-script.md)
 
 ## Contribution Guidelines
 
@@ -267,3 +272,44 @@ Python Requests repository.
 See the [real-world testing report](docs/real-world-testing/README.md)
 for reproduction instructions, findings, limitations,
 validated CBOM and dashboard evidence.
+
+## Recorded Module Verification Results
+
+Verification date: 30 December 2026.
+
+| Module | Passed tests |
+|---|---:|
+| AST scanner and risk scoring | 23 |
+| Binary scanner (Windows) | 67 |
+| TLS fingerprinter | 7 |
+| Remediation engine | 24 |
+| CBOM engine | 162 |
+| React dashboard | 99 |
+| CI/CD policy gate | 68 |
+| Independent schema validation | 12 |
+| Total | 462 |
+
+These results were collected across separate module test runs.
+Go counts represent top-level tests.
+
+Member 2 additionally reported 72 passing Linux binary scanner
+tests, including five Unix-specific tests. These are not added
+to the Windows total.
+
+### Policy Gate Demonstration
+
+- Weak cryptography: https://github.com/darshanug/CryptoBOM-Guard/pull/16
+- Compliant cryptography: https://github.com/darshanug/CryptoBOM-Guard/pull/17
+
+The respective failure and success results were reported by
+Member 2. Both demonstration PRs must remain unmerged.
+
+### Discovery and Remediation Verification
+
+- Original controlled discovery tests: 37/37 detected.
+- Additional official mock source combinations: 8/8 detected.
+- Official TLS configuration entries: 5/5 manually verified.
+- Mock GitHub PR workflow: eight API operations verified.
+
+These results do not establish exhaustive real-world discovery
+accuracy or successful live GitHub remediation publishing.

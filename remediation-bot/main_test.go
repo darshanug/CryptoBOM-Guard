@@ -1,6 +1,9 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -663,5 +666,111 @@ func TestPublishFilesRejectsDestinationTraversal(t *testing.T) {
 
 	if err == nil || !strings.Contains(err.Error(), "invalid repository destination") {
 		t.Fatalf("expected destination traversal rejection, got: %v", err)
+	}
+}
+
+type githubTestRoundTripper struct {
+	target *url.URL
+}
+
+func (rt githubTestRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	clone := req.Clone(req.Context())
+	clone.URL.Scheme = rt.target.Scheme
+	clone.URL.Host = rt.target.Host
+	clone.Host = rt.target.Host
+	return http.DefaultTransport.RoundTrip(clone)
+}
+
+func TestPublishFilesCompletesMockGitHubPRWorkflow(t *testing.T) {
+	expected := []string{
+		"GET /repos/test-owner/test-repo/git/ref/heads/main",
+		"POST /repos/test-owner/test-repo/git/refs",
+		"GET /repos/test-owner/test-repo/git/commits/base-sha",
+		"POST /repos/test-owner/test-repo/git/blobs",
+		"POST /repos/test-owner/test-repo/git/trees",
+		"POST /repos/test-owner/test-repo/git/commits",
+		"PATCH /repos/test-owner/test-repo/git/refs/heads/demo-branch",
+		"POST /repos/test-owner/test-repo/pulls",
+	}
+
+	var requests []string
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests = append(requests, r.Method+" "+r.URL.Path)
+
+		switch r.Method + " " + r.URL.Path {
+		case "GET /repos/test-owner/test-repo/git/ref/heads/main":
+			w.Write([]byte(`{"object":{"sha":"base-sha"}}`))
+
+		case "POST /repos/test-owner/test-repo/git/refs":
+			w.WriteHeader(http.StatusCreated)
+			w.Write([]byte(`{"ref":"refs/heads/demo-branch"}`))
+
+		case "GET /repos/test-owner/test-repo/git/commits/base-sha":
+			w.Write([]byte(`{"tree":{"sha":"base-tree"}}`))
+
+		case "POST /repos/test-owner/test-repo/git/blobs":
+			w.Write([]byte(`{"sha":"blob-sha"}`))
+
+		case "POST /repos/test-owner/test-repo/git/trees":
+			w.Write([]byte(`{"sha":"tree-sha"}`))
+
+		case "POST /repos/test-owner/test-repo/git/commits":
+			w.Write([]byte(`{"sha":"commit-sha"}`))
+
+		case "PATCH /repos/test-owner/test-repo/git/refs/heads/demo-branch":
+			w.Write([]byte(`{"ref":"refs/heads/demo-branch"}`))
+
+		case "POST /repos/test-owner/test-repo/pulls":
+			w.Write([]byte(`{"number":42,"html_url":"https://example.test/pull/42"}`))
+
+		default:
+			http.Error(w, "unexpected request", http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	target, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	root := t.TempDir()
+	file := filepath.Join(root, "recommendations.json")
+
+	if err := os.WriteFile(file, []byte(`{"recommendations":[]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	client := &GitHubClient{
+		token: "mock-test-token",
+		httpClient: &http.Client{
+			Transport: githubTestRoundTripper{target: target},
+		},
+	}
+
+	err = client.PublishFiles(
+		"test-owner",
+		"test-repo",
+		"main",
+		"demo-branch",
+		[]string{file},
+		root,
+		"remediation-output/run1",
+		"Test remediation PR",
+		"Automated integration test",
+	)
+	if err != nil {
+		t.Fatalf("PublishFiles failed: %v", err)
+	}
+
+	if len(requests) != len(expected) {
+		t.Fatalf("expected %d API requests, got %d: %v", len(expected), len(requests), requests)
+	}
+
+	for i := range expected {
+		if requests[i] != expected[i] {
+			t.Errorf("request %d: expected %q, got %q", i+1, expected[i], requests[i])
+		}
 	}
 }

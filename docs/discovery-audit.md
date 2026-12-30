@@ -2,17 +2,14 @@
 
 ## 1. Objective
 
-The Discovery Audit evaluates whether the project's cryptographic scanners
-can identify known cryptographic weaknesses in controlled test cases.
+The Discovery Audit evaluates whether the project's cryptographic scanners can identify known cryptographic weaknesses in controlled test cases.
 
 The audit covers three detection layers:
 - Source code scanning – Member 1
 - Binary scanning – Member 2
 - Live TLS scanning – Member 3
 
-The project target is 100% detection of the known weaknesses in the
-defined test set. This result must not be interpreted as general
-real-world scanner accuracy.
+The project target is 100% detection of the known weaknesses in the defined test set. This result must not be interpreted as general real-world scanner accuracy.
 
 ## 2. Source Code Scanner Audit
 
@@ -21,8 +18,7 @@ Scanner: AST Scanner (Member 1)
 Test method:
 - Scanned the supplied sample source files.
 - Executed the scanner's unit tests.
-- Compared detected findings against the deliberately planted
-  weaknesses in the sample files.
+- Compared detected findings against the deliberately planted weaknesses in the sample files.
 
 Results:
 
@@ -37,15 +33,11 @@ Results:
 Additional results:
 - 6 unit tests passed.
 - 4 source files scanned.
-- 47 findings reported, including 27 security findings and
-  20 library-import findings.
+- 47 findings reported, including 27 security findings and 20 library-import findings.
 
 Detection rate for planted weaknesses: 27/27 = 100%.
 
-Note: The 47 reported findings are not the same as the 27 planted
-weakness test cases. The separate mock.json fixture contains 42
-findings and was checked for report consistency; it is not an
-independent answer key.
+Note: The 47 reported findings are not the same as the 27 planted weakness test cases. The separate mock.json fixture contains 42 findings and was checked for report consistency; it is not an independent answer key.
 
 ## 3. Binary Scanner Audit
 
@@ -68,8 +60,7 @@ A clean file was also tested and produced no findings.
 
 ### B. ELF symbol detection
 
-A test ELF executable was compiled with references to four
-OpenSSL symbols.
+A test ELF executable was compiled with references to four OpenSSL symbols.
 
 | Symbol | Algorithm | Result |
 |--------|-----------|--------|
@@ -86,14 +77,10 @@ Additional result:
 Combined controlled positive test cases: 9/9 = 100%.
 
 Issue identified:
-The repository's signatures.json contains a UTF-8 BOM that caused
-JSON parsing to fail. The BOM was removed only from the temporary
-audit copy. The original repository file was not modified.
+The repository's signatures.json contains a UTF-8 BOM that caused JSON parsing to fail. The BOM was removed only from the temporary audit copy. The original repository file was not modified.
 
 Limitation:
-These tests validate selected byte patterns and ELF symbol imports.
-They do not establish detection accuracy across arbitrary real-world
-binaries.
+These tests validate selected byte patterns and ELF symbol imports. They do not establish detection accuracy across arbitrary real-world binaries.
 
 ## 4. TLS Fingerprinter Audit
 
@@ -120,13 +107,10 @@ Actual result:
 
 Controlled TLS test: passed.
 
-The certificate's RSA-2048 public-key size and the cipher's
-AES-128 encryption key size are separate properties.
+The certificate's RSA-2048 public-key size and the cipher's AES-128 encryption key size are separate properties.
 
 Limitation:
-This validates one controlled weak-TLS configuration. It does not
-establish detection accuracy across different TLS servers or
-network environments.
+This validates one controlled weak-TLS configuration. It does not establish detection accuracy across different TLS servers or network environments.
 
 ## 5. Consolidated Controlled Test Results
 
@@ -141,15 +125,11 @@ Observed detection rate on these controlled positive test cases:
 
 37/37 x 100 = 100%
 
-This is a preliminary controlled-test result, not a measurement of
-general real-world accuracy. The test cases differ in scope and
-methodology, and the audit has not yet covered a broad collection
-of real-world applications, binaries, or TLS endpoints.
+This is a preliminary controlled-test result, not a measurement of general real-world accuracy. The test cases differ in scope and methodology, and the audit has not yet covered a broad collection of real-world applications, binaries, or TLS endpoints.
 
 ## 6. Outstanding Work and Limitations
 
-- Coordinate with the respective scanner owners to confirm the
-  final test fixtures and expected findings.
+- Coordinate with the respective scanner owners to confirm the final test fixtures and expected findings.
 - Report and resolve the signatures.json UTF-8 BOM issue.
 - Expand testing with additional representative samples.
 - Record any missed detections and false positives.
@@ -160,5 +140,128 @@ of real-world applications, binaries, or TLS endpoints.
 
 Source-code scanner: Controlled audit completed.
 Binary scanner: Controlled audit completed.
-TLS fingerprinter: Weak-TLS test completed.
-Consolidated report: Preliminary; team review and further validation pending.
+TLS fingerprinter: Controlled weak-TLS test completed; additional capture mapping partially verified.
+Consolidated report: Preliminary; final evidence review pending.
+
+## 8. Additional Official Mock Repository Validation
+
+Date: 30 December 2026
+
+### A. Official source-code answer-key test
+
+The official mock repository was obtained from the project's member2-final-report branch and scanned using the AST scanner.
+
+Results:
+
+| Metric | Result |
+|--------|--------|
+| Source files scanned | 4 |
+| Total findings | 19 |
+| Security findings | 12 |
+| Supplementary library-import findings | 7 |
+| Planted algorithm-file combinations | 8 |
+| Combinations detected | 8 |
+
+The eight expected combinations were MD5 and SHA-1 in each of the Python, Java, Go and C++ source files.
+
+All eight combinations were detected (8/8 = 100%).
+
+The 12 security findings represent detected source-code call sites. They are not 12 independent planted weakness categories.
+
+### B. TLS configuration answer-key validation
+
+The official mock repository contains configs/tls.conf, an intentionally weak TLS configuration.
+
+Expected weaknesses identified:
+
+| Configuration | Expected weakness |
+|---------------|-------------------|
+| TLSv1 | Legacy TLS 1.0 enabled |
+| TLSv1.1 | Legacy TLS 1.1 enabled |
+| DES-CBC3-SHA | Weak legacy cipher |
+| RC4-SHA | Weak stream cipher |
+| MD5 | Weak hash algorithm |
+
+The configuration was manually inspected and all five expected weak configuration entries were present.
+
+Result: 5/5 expected entries confirmed by manual inspection.
+
+This result represents answer-key verification, not automated scanner detection.
+
+### C. Controlled TLS capture mapping
+
+Three existing PCAP files were inspected using tcpdump.
+
+| Capture | Endpoint | Protocol evidence | Service identity |
+|---------|----------|-------------------|------------------|
+| weak_tls.pcap | 127.0.0.1:8443 | TLS 1.2; AES128-SHA | OpenSSL, verified from lab script |
+| tls10.pcap | 127.0.0.1:8444 | TLS 1.0 ServerHello; cipher 0x002f | OpenSSL association historical; source unavailable |
+| go-tls10.pcap | 127.0.0.1:8445 | TLS 1.0 ServerHello; cipher 0x002f | Go association historical; source unavailable |
+
+The two TLS 1.0 captures contain successful handshake exchanges. Their ServerHello legacy version is 0x0301 and cipher suite is 0x002f (TLS_RSA_WITH_AES_128_CBC_SHA).
+
+The packet captures establish TLS handshake and protocol evidence, but do not independently establish the server implementation (OpenSSL or Go) on ports 8444 and 8445.
+
+The 8443 service is directly documented by the controlled lab script, which starts OpenSSL s_server with TLS 1.2 and AES128-SHA.
+
+### D. Automated remediation PR workflow evidence
+
+A local mocked GitHub API integration test was added to the remediation-bot test suite.
+
+Test: TestPublishFilesCompletesMockGitHubPRWorkflow
+
+The test successfully exercised eight API operations:
+- Retrieve base branch SHA.
+- Create remediation branch.
+- Retrieve base commit tree.
+- Upload file blob.
+- Create Git tree.
+- Create commit.
+- Update branch reference.
+- Create pull request.
+
+Verification:
+- Full remediation-bot Go test suite passed.
+- Mock GitHub workflow test passed.
+- go vet ./... passed.
+- Main remediation executable built successfully.
+
+The mock returned pull request number 42 and a test URL. This was a local simulation, not a live GitHub pull request.
+
+### E. Updated limitations
+
+- The official mock-repository source scan is a separate test run from the earlier 27/27 source audit.
+- The TLS configuration answer key was manually inspected; automated configuration scanner detection was not established.
+- Server implementation on ports 8444 and 8445 remains independently unverified.
+- The mocked GitHub workflow does not prove live GitHub publishing.
+- The results are controlled-test evidence and not general real-world detection accuracy.
+
+## 9. Updated Audit Status
+
+Source-code scanner: Earlier controlled audit completed; official mock-repository answer-key test detected 8/8 planted algorithm-file combinations.
+
+Binary scanner: Earlier controlled audit completed.
+
+TLS fingerprinter: Controlled TLS 1.2 service verified; two additional TLS 1.0 captures inspected. Official TLS configuration answer key manually verified.
+
+Automated remediation PR workflow: Local mocked API integration test passed; live GitHub PR not demonstrated.
+
+Consolidated report: Evidence collected; final review and outstanding validation remain pending.
+
+## 10. Independent Integration Verification
+
+Date: 30 December 2026
+
+Verified by Member 4 on Windows using the final integration
+working tree containing Member 3 commit 9cd3ea0.
+
+- Remediation engine: 24 top-level tests passed.
+- Mock GitHub PR workflow: independently passed.
+- TLS fingerprinter: 7 top-level tests passed.
+- Go vet and executable builds: no errors reported.
+
+The mocked pull request number 42 and example.test URL
+are simulation evidence, not an actual GitHub pull request.
+
+The documentation merge conflict was resolved by retaining
+the updated discovery audit supplied by Member 3.

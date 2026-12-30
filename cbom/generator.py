@@ -2,6 +2,7 @@ import json
 import uuid
 from datetime import datetime, timezone
 from processor import classify_algorithm
+from native_assets import build_native_assets
 
 
 def generate_cbom(findings):
@@ -64,6 +65,13 @@ def generate_cbom(findings):
 
         components.append(component)
 
+        components.extend(
+            build_native_assets(
+                finding,
+                component["bom-ref"]
+            )
+        )
+
     cbom = {
         "bomFormat": "CycloneDX",
         "specVersion": "1.6",
@@ -71,7 +79,12 @@ def generate_cbom(findings):
         "version": 1,
         "metadata": {
             "timestamp": datetime.now(timezone.utc).isoformat(),
-            "properties": observations,
+            "properties": observations + [
+                {
+                    "name": "cryptobom-guard:finding_count",
+                    "value": str(len(findings))
+                }
+            ],
             "tools": {
                 "components": [
                     {

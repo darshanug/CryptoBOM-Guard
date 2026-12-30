@@ -1,4 +1,4 @@
-﻿import json
+import json
 import unittest
 from pathlib import Path
 from collections import Counter
@@ -93,7 +93,7 @@ class TestNativeBinaryIntegration(unittest.TestCase):
 
     def test_combined_asset_count(self):
         bom = generate_cbom(self.combined)
-        self.assertEqual(len(bom["components"]), 38)
+        self.assertEqual(len(bom["components"]), 43)
 
     def test_combined_observation_count(self):
         bom = generate_cbom(self.combined)

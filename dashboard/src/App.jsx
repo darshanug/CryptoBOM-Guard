@@ -11,6 +11,7 @@ import RiskTrend from "./components/RiskTrend.jsx";
 function App() {
     const {
         assets,
+        findingCount,
         observations,
         loading,
         error,
@@ -33,8 +34,8 @@ function App() {
 
     const metrics = [
         {
-            label: "Total Findings",
-            value: assets.length + observations.length
+            label: "Unique Scanner Findings",
+            value: findingCount ?? "N/A"
         },
         {
             label: "Scanner Observations",

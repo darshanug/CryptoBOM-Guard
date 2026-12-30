@@ -117,14 +117,20 @@ class TestCombinedScannerIntegration(unittest.TestCase):
         )
 
     def test_asset_count(self):
-        self.assertEqual(len(self.assets), 38)
+        self.assertEqual(len(self.assets), 43)
 
     def test_observation_count(self):
         self.assertEqual(len(self.observations), 23)
 
     def test_no_findings_lost(self):
         self.assertEqual(
-            len(self.assets) + len(self.observations),
+            sum(
+                not any(
+                    p["name"] == "cryptobom-guard:parent_asset_ref"
+                    for p in asset["properties"]
+                )
+                for asset in self.assets
+            ) + len(self.observations),
             len(self.findings)
         )
 
@@ -151,6 +157,16 @@ class TestCombinedScannerIntegration(unittest.TestCase):
                 "cryptobom-guard:source"
             ) == "tls":
                 tls_assets.append(properties)
+
+        self.assertEqual(len(tls_assets), 6)
+
+        tls_assets = [
+            asset for asset in tls_assets
+            if not any(
+                p["name"] == "cryptobom-guard:parent_asset_ref"
+                for p in asset["properties"]
+            )
+        ]
 
         self.assertEqual(len(tls_assets), 1)
 

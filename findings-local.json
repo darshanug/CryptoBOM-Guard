@@ -20,7 +20,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -38,7 +39,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -56,7 +58,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -74,7 +77,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -92,7 +96,8 @@
       "risk_score": 95,
       "risk_level": "critical",
       "quantum_classification": "grover-impacted",
-      "quantum_exposure_score": 30
+      "quantum_exposure_score": 30,
+      "quantum_status": "broken"
     },
     {
       "source": "static",
@@ -110,7 +115,8 @@
       "risk_score": 80,
       "risk_level": "critical",
       "quantum_classification": "grover-impacted",
-      "quantum_exposure_score": 30
+      "quantum_exposure_score": 30,
+      "quantum_status": "broken"
     },
     {
       "source": "static",
@@ -128,7 +134,8 @@
       "risk_score": 80,
       "risk_level": "critical",
       "quantum_classification": "grover-impacted",
-      "quantum_exposure_score": 30
+      "quantum_exposure_score": 30,
+      "quantum_status": "vulnerable"
     },
     {
       "source": "static",
@@ -146,7 +153,8 @@
       "risk_score": 80,
       "risk_level": "critical",
       "quantum_classification": "grover-impacted",
-      "quantum_exposure_score": 30
+      "quantum_exposure_score": 30,
+      "quantum_status": "broken"
     },
     {
       "source": "static",
@@ -164,7 +172,8 @@
       "risk_score": 80,
       "risk_level": "critical",
       "quantum_classification": "grover-impacted",
-      "quantum_exposure_score": 30
+      "quantum_exposure_score": 30,
+      "quantum_status": "broken"
     },
     {
       "source": "static",
@@ -182,7 +191,8 @@
       "risk_score": 68,
       "risk_level": "high",
       "quantum_classification": "shor-vulnerable",
-      "quantum_exposure_score": 85
+      "quantum_exposure_score": 85,
+      "quantum_status": "vulnerable"
     },
     {
       "source": "static",
@@ -200,7 +210,8 @@
       "risk_score": 75,
       "risk_level": "high",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "vulnerable"
     },
     {
       "source": "static",
@@ -218,7 +229,8 @@
       "risk_score": 68,
       "risk_level": "high",
       "quantum_classification": "shor-vulnerable",
-      "quantum_exposure_score": 85
+      "quantum_exposure_score": 85,
+      "quantum_status": "vulnerable"
     },
     {
       "source": "static",
@@ -236,7 +248,8 @@
       "risk_score": 75,
       "risk_level": "high",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "vulnerable"
     },
     {
       "source": "static",
@@ -254,7 +267,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -272,7 +286,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -290,7 +305,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -308,7 +324,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -326,7 +343,8 @@
       "risk_score": 80,
       "risk_level": "critical",
       "quantum_classification": "grover-impacted",
-      "quantum_exposure_score": 30
+      "quantum_exposure_score": 30,
+      "quantum_status": "broken"
     },
     {
       "source": "static",
@@ -344,7 +362,8 @@
       "risk_score": 95,
       "risk_level": "critical",
       "quantum_classification": "grover-impacted",
-      "quantum_exposure_score": 30
+      "quantum_exposure_score": 30,
+      "quantum_status": "broken"
     },
     {
       "source": "static",
@@ -362,7 +381,8 @@
       "risk_score": 80,
       "risk_level": "critical",
       "quantum_classification": "grover-impacted",
-      "quantum_exposure_score": 30
+      "quantum_exposure_score": 30,
+      "quantum_status": "vulnerable"
     },
     {
       "source": "static",
@@ -380,7 +400,8 @@
       "risk_score": 88,
       "risk_level": "critical",
       "quantum_classification": "shor-vulnerable",
-      "quantum_exposure_score": 85
+      "quantum_exposure_score": 85,
+      "quantum_status": "vulnerable"
     },
     {
       "source": "static",
@@ -398,7 +419,8 @@
       "risk_score": 80,
       "risk_level": "critical",
       "quantum_classification": "grover-impacted",
-      "quantum_exposure_score": 30
+      "quantum_exposure_score": 30,
+      "quantum_status": "broken"
     },
     {
       "source": "static",
@@ -416,7 +438,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -434,7 +457,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -452,7 +476,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -470,7 +495,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -488,7 +514,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -506,7 +533,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -524,7 +552,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -542,7 +571,8 @@
       "risk_score": 80,
       "risk_level": "critical",
       "quantum_classification": "grover-impacted",
-      "quantum_exposure_score": 30
+      "quantum_exposure_score": 30,
+      "quantum_status": "broken"
     },
     {
       "source": "static",
@@ -560,7 +590,8 @@
       "risk_score": 80,
       "risk_level": "critical",
       "quantum_classification": "grover-impacted",
-      "quantum_exposure_score": 30
+      "quantum_exposure_score": 30,
+      "quantum_status": "broken"
     },
     {
       "source": "static",
@@ -578,7 +609,8 @@
       "risk_score": 95,
       "risk_level": "critical",
       "quantum_classification": "grover-impacted",
-      "quantum_exposure_score": 30
+      "quantum_exposure_score": 30,
+      "quantum_status": "broken"
     },
     {
       "source": "static",
@@ -596,7 +628,8 @@
       "risk_score": 88,
       "risk_level": "critical",
       "quantum_classification": "shor-vulnerable",
-      "quantum_exposure_score": 85
+      "quantum_exposure_score": 85,
+      "quantum_status": "vulnerable"
     },
     {
       "source": "static",
@@ -614,7 +647,8 @@
       "risk_score": 68,
       "risk_level": "high",
       "quantum_classification": "shor-vulnerable",
-      "quantum_exposure_score": 85
+      "quantum_exposure_score": 85,
+      "quantum_status": "vulnerable"
     },
     {
       "source": "static",
@@ -632,7 +666,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -650,7 +685,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -668,7 +704,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -686,7 +723,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -704,7 +742,8 @@
       "risk_score": 10,
       "risk_level": "info",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "unknown"
     },
     {
       "source": "static",
@@ -722,7 +761,8 @@
       "risk_score": 80,
       "risk_level": "critical",
       "quantum_classification": "grover-impacted",
-      "quantum_exposure_score": 30
+      "quantum_exposure_score": 30,
+      "quantum_status": "broken"
     },
     {
       "source": "static",
@@ -740,7 +780,8 @@
       "risk_score": 80,
       "risk_level": "critical",
       "quantum_classification": "grover-impacted",
-      "quantum_exposure_score": 30
+      "quantum_exposure_score": 30,
+      "quantum_status": "broken"
     },
     {
       "source": "static",
@@ -758,7 +799,8 @@
       "risk_score": 95,
       "risk_level": "critical",
       "quantum_classification": "grover-impacted",
-      "quantum_exposure_score": 30
+      "quantum_exposure_score": 30,
+      "quantum_status": "broken"
     },
     {
       "source": "static",
@@ -776,7 +818,8 @@
       "risk_score": 80,
       "risk_level": "critical",
       "quantum_classification": "grover-impacted",
-      "quantum_exposure_score": 30
+      "quantum_exposure_score": 30,
+      "quantum_status": "vulnerable"
     },
     {
       "source": "static",
@@ -794,7 +837,8 @@
       "risk_score": 88,
       "risk_level": "critical",
       "quantum_classification": "shor-vulnerable",
-      "quantum_exposure_score": 85
+      "quantum_exposure_score": 85,
+      "quantum_status": "vulnerable"
     },
     {
       "source": "static",
@@ -812,7 +856,8 @@
       "risk_score": 68,
       "risk_level": "high",
       "quantum_classification": "shor-vulnerable",
-      "quantum_exposure_score": 85
+      "quantum_exposure_score": 85,
+      "quantum_status": "vulnerable"
     },
     {
       "source": "static",
@@ -830,7 +875,8 @@
       "risk_score": 68,
       "risk_level": "high",
       "quantum_classification": "shor-vulnerable",
-      "quantum_exposure_score": 85
+      "quantum_exposure_score": 85,
+      "quantum_status": "vulnerable"
     },
     {
       "source": "static",
@@ -848,11 +894,13 @@
       "risk_score": 75,
       "risk_level": "high",
       "quantum_classification": "not-assessed",
-      "quantum_exposure_score": null
+      "quantum_exposure_score": null,
+      "quantum_status": "vulnerable"
     }
   ],
   "risk_scoring": {
     "methodology": "cryptobom-risk-v1",
-    "version": "1.0"
+    "version": "1.0",
+    "quantum_status_methodology": "cryptobom-status-v1"
   }
 }

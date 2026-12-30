@@ -19,8 +19,8 @@ scoring method. The report includes `risk_scoring.methodology` and
 `risk_scoring.version`. Each finding retains its common fields and adds:
 
 - `risk_score`: integer from 0 to 100; severity base (critical 90, high 75,
-  medium 55, low 30, info 10) plus 15% of the quantum exposure component,
-  rounded and capped at 100.
+  medium 55, low 30, info 10, unknown/unrecognized 55) plus 15% of the quantum
+  exposure component, rounded half-up and capped at 100.
 - `risk_level`: critical (80+), high (60–79), medium (35–59), low (15–34),
   or info (0–14).
 - `quantum_classification`: `shor-vulnerable` for public-key algorithms
@@ -31,6 +31,37 @@ scoring method. The report includes `risk_scoring.methodology` and
   Grover-impacted symmetric/hash findings, and `null` when not assessed. These
   are triage weights, not cryptographic strength estimates or a migration
   guarantee. The source finding severity remains the scanner's original value.
+- `quantum_status`: one of `safe`, `vulnerable`, `broken`, or `unknown`.
+  `broken` requires an explicit broken category or a known broken primitive
+  (DES, 3DES, RC4, MD5, or SHA-1). `vulnerable` requires a Shor-vulnerable or
+  hybrid classical/PQ classification, or an explicit weak-configuration
+  category; a Grover-impacted symmetric finding is vulnerable when its reported
+  key size is below 256 bits. `safe` requires an explicitly tagged PQC finding
+  (`pqc`, `post-quantum`, or `quantum-safe`), a recognized ML-KEM/ML-DSA/SLH-DSA
+  algorithm, and low or informational severity. All other findings are
+  `unknown`, including generic library imports and incomplete evidence.
+- `risk_scoring.quantum_status_methodology` identifies the classification rules
+  as `cryptobom-status-v1`; existing risk methodology and version fields remain.
+  The project register is in [docs/risk-register.md](../docs/risk-register.md).
+- Binary and TLS public-key findings also receive `key_size_status`, which is
+  `reported` when a positive numeric asymmetric `key_size` is present and
+  `not-reported` when it is absent or incomplete. A TLS cipher's symmetric key
+  size is not treated as the key-exchange or certificate key size. Missing
+  asymmetric size data does not suppress the algorithm's quantum classification
+  or invent a key size.
+
+The same scorer accepts a scanner report object or a bare findings array, so
+binary and TLS JSON can be scored without changing its source findings:
+
+    python risk_scoring.py binary-findings.json --out binary-scored.json
+    python risk_scoring.py tls-findings.json --out tls-scored.json
+
+TLS findings include `cipher_suite` and `key_exchange` when the suite exposes
+the exchange. TLS 1.3 suite names do not reveal the negotiated group, so that
+field is omitted for TLS 1.3. Certificate findings expose
+`public_key_algorithm` and `key_size` in JSON. The scorer recognizes RSA,
+ECDSA/ECDH, Ed25519/Ed448, and X25519/X448 public keys as Shor-vulnerable, and
+marks X25519 or NIST-curve plus ML-KEM hybrid groups as `hybrid-pq`.
 
 ## Test
     python -m unittest test_scanner -v

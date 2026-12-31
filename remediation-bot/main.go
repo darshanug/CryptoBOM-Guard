@@ -648,6 +648,12 @@ func main() {
 			continue
 		}
 
+		if finding.Severity == "info" {
+			fmt.Println("INFO ONLY: no remediation generated")
+			recommendations = append(recommendations, skippedRecommendation(finding, "informational finding"))
+			continue
+		}
+
 		remediation, err := determineRemediation(finding)
 		if err != nil {
 			fmt.Printf("SKIPPED: %v\n", err)

@@ -1,0 +1,17 @@
+== versions
+OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)
+nginx version: nginx/1.28.3 (Ubuntu)
+Server version: Apache/2.4.66 (Ubuntu)
+Server built:   2026-12-10T13:47:31
+javac 21.0.13.1
+== nginx
+nginx: the configuration file /tmp/validate-8VDT3a/nginx.conf syntax is ok
+nginx: configuration file /tmp/validate-8VDT3a/nginx.conf test is successful
+exit 0
+== apache
+Syntax OK
+exit 0
+== go
+exit 0
+== java
+exit 0

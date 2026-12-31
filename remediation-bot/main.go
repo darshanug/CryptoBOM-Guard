@@ -67,14 +67,18 @@ func normalizeFindings(report *FindingReport) {
 			finding.ID = fmt.Sprintf("COMMON-%03d", i+1)
 		}
 
-		// Extract the port from a TLS host such as example.com:443.
+		// Extract or strip the port from a TLS host such as example.com:443 or 127.0.0.1:8444.
 		// This is metadata extraction, not service identification.
-		if finding.Port == 0 && finding.Source == "tls" && finding.Host != "" {
+		if finding.Source == "tls" && finding.Host != "" {
 			if host, port, err := net.SplitHostPort(finding.Host); err == nil {
 				if parsedPort, parseErr := strconv.Atoi(port); parseErr == nil &&
 					parsedPort >= 1 && parsedPort <= 65535 {
-					finding.Host = strings.Trim(host, "[]")
-					finding.Port = parsedPort
+					if finding.Port == 0 {
+						finding.Host = strings.Trim(host, "[]")
+						finding.Port = parsedPort
+					} else if finding.Port == parsedPort {
+						finding.Host = strings.Trim(host, "[]")
+					}
 				}
 			}
 		}
@@ -216,19 +220,20 @@ func determineRemediation(f Finding) (Remediation, error) {
 }
 
 type Recommendation struct {
-	FindingID       string `json:"finding_id"`
-	Source          string `json:"source"`
-	Service         string `json:"service"`
-	Host            string `json:"host"`
-	Port            int    `json:"port"`
-	Issue           string `json:"issue"`
-	Severity        string `json:"severity"`
-	RemediationType string `json:"remediation_type,omitempty"`
-	Action          string `json:"action,omitempty"`
-	Reason          string `json:"reason,omitempty"`
-	ConfigFile      string `json:"config_file,omitempty"`
-	Status          string `json:"status"`
-	SkipReason      string `json:"skip_reason,omitempty"`
+	FindingID       string   `json:"finding_id"`
+	Source          string   `json:"source"`
+	Service         string   `json:"service"`
+	Host            string   `json:"host"`
+	Port            int      `json:"port"`
+	Issue           string   `json:"issue"`
+	Severity        string   `json:"severity"`
+	RiskScore       *float64 `json:"risk_score,omitempty"`
+	RemediationType string   `json:"remediation_type,omitempty"`
+	Action          string   `json:"action,omitempty"`
+	Reason          string   `json:"reason,omitempty"`
+	ConfigFile      string   `json:"config_file,omitempty"`
+	Status          string   `json:"status"`
+	SkipReason      string   `json:"skip_reason,omitempty"`
 }
 
 func skippedRecommendation(f Finding, reason string) Recommendation {
@@ -240,6 +245,7 @@ func skippedRecommendation(f Finding, reason string) Recommendation {
 		Port:       f.Port,
 		Issue:      f.Issue,
 		Severity:   f.Severity,
+		RiskScore:  f.RiskScore,
 		Status:     "skipped",
 		SkipReason: reason,
 	}
@@ -445,8 +451,88 @@ func safeWriteRecommendation(root, filename string, data []byte) (string, error)
 	return filepath.Join(resolvedParent, filepath.Base(absTarget)), nil
 }
 
+func loadServiceMap(path string) (map[string]string, error) {
+	mappings := make(map[string]string)
+
+	if strings.TrimSpace(path) == "" {
+		return mappings, nil
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read service map: %w", err)
+	}
+
+	var raw map[string]string
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, fmt.Errorf("invalid service-map JSON: %w", err)
+	}
+
+	for endpoint, service := range raw {
+		host, portText, err := net.SplitHostPort(endpoint)
+		if err != nil || !validFindingHost(host) {
+			return nil, fmt.Errorf("invalid service-map endpoint: %q", endpoint)
+		}
+
+		port, err := strconv.Atoi(portText)
+		if err != nil || port < 1 || port > 65535 {
+			return nil, fmt.Errorf("invalid port in service-map endpoint: %q", endpoint)
+		}
+
+		service = strings.ToLower(strings.TrimSpace(service))
+		if _, err := getTemplate(service); err != nil {
+			return nil, fmt.Errorf("invalid service for %q: %w", endpoint, err)
+		}
+
+		normalizedEndpoint := net.JoinHostPort(host, strconv.Itoa(port))
+		if _, exists := mappings[normalizedEndpoint]; exists {
+			return nil, fmt.Errorf("duplicate normalized service-map endpoint: %q", normalizedEndpoint)
+		}
+
+		mappings[normalizedEndpoint] = service
+	}
+
+	return mappings, nil
+}
+
+func applyServiceMap(report *FindingReport, mappings map[string]string) error {
+	for i := range report.Findings {
+		finding := &report.Findings[i]
+
+		if finding.Host == "" || finding.Port < 1 || finding.Port > 65535 {
+			continue
+		}
+
+		endpoint := net.JoinHostPort(finding.Host, strconv.Itoa(finding.Port))
+		mappedService, exists := mappings[endpoint]
+		if !exists {
+			continue
+		}
+
+		if finding.Service != "" && finding.Service != mappedService {
+			return fmt.Errorf(
+				"service-map conflict for %s: finding says %q, mapping says %q",
+				endpoint,
+				finding.Service,
+				mappedService,
+			)
+		}
+
+		if finding.Service == "" {
+			finding.Service = mappedService
+		}
+	}
+
+	return nil
+}
+
 func main() {
 	input := flag.String("input", "sample-findings.json", "Input findings JSON file")
+	serviceMapPath := flag.String(
+		"service-map",
+		"",
+		"Optional JSON mapping of verified host:port endpoints to services",
+	)
 	dryRun := flag.Bool("dry-run", true, "Preview remediation without writing files")
 	outputDir := flag.String("output-dir", "generated", "Output directory")
 	githubCheck := flag.Bool("github-check", false, "Check GitHub API connectivity")
@@ -515,6 +601,17 @@ func main() {
 	}
 
 	normalizeFindings(&report)
+
+	serviceMappings, err := loadServiceMap(*serviceMapPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Service-map error: %v\n", err)
+		os.Exit(1)
+	}
+
+	if err := applyServiceMap(&report, serviceMappings); err != nil {
+		fmt.Fprintf(os.Stderr, "Service-map conflict: %v\n", err)
+		os.Exit(1)
+	}
 
 	if len(report.Findings) == 0 {
 		fmt.Println("No findings to remediate.")
@@ -601,6 +698,7 @@ func main() {
 				Port:            finding.Port,
 				Issue:           finding.Issue,
 				Severity:        finding.Severity,
+				RiskScore:       finding.RiskScore,
 				RemediationType: remediation.Type,
 				Action:          remediation.Action,
 				Reason:          remediation.Reason,
@@ -633,6 +731,7 @@ func main() {
 			Port:            finding.Port,
 			Issue:           finding.Issue,
 			Severity:        finding.Severity,
+			RiskScore:       finding.RiskScore,
 			RemediationType: remediation.Type,
 			Action:          remediation.Action,
 			Reason:          remediation.Reason,

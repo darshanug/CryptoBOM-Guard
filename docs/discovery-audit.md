@@ -112,7 +112,7 @@ The certificate's RSA-2048 public-key size and the cipher's AES-128 encryption k
 Limitation:
 This validates one controlled weak-TLS configuration. It does not establish detection accuracy across different TLS servers or network environments.
 
-## 5. Consolidated Controlled Test Results
+## 5. Initial Consolidated Controlled Test Results
 
 | Detection layer | Expected positive cases | Detected |
 |-----------------|-------------------------|----------|
@@ -140,7 +140,7 @@ This is a preliminary controlled-test result, not a measurement of general real-
 
 Source-code scanner: Controlled audit completed.
 Binary scanner: Controlled audit completed.
-TLS fingerprinter: Controlled weak-TLS test completed; additional capture mapping partially verified.
+TLS fingerprinter: Initial controlled weak-TLS test completed; subsequent TLS capture mapping and Go service validation are documented in Sections 8C and 8F.
 Consolidated report: Preliminary; final evidence review pending.
 
 ## 8. Additional Official Mock Repository Validation
@@ -226,7 +226,7 @@ Verification:
 - go vet ./... passed.
 - Main remediation executable built successfully.
 
-The mock returned pull request number 42 and a test URL. This was a local simulation, not a live GitHub pull request.
+The mock returned pull request number 42 and a test URL. This was the earlier local simulation, not a live GitHub pull request. A separate live GitHub publishing run was subsequently completed and is documented in Section 8G.
 
 ### E. Updated limitations
 

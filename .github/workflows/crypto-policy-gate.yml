@@ -1,8 +1,12 @@
-﻿name: Crypto Policy Gate
+name: Crypto Policy Gate
 
 on:
   pull_request:
     branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   policy-gate:
@@ -23,10 +27,23 @@ jobs:
           python -m pip install --upgrade pip
           pip install pyyaml
 
+      - name: Run policy gate unit tests
+        run: python -m unittest discover -s policy-gate -p "test_*.py" -v
+
+      - name: Resolve base branch
+        id: base
+        shell: bash
+        run: |
+          base="${{ github.base_ref }}"
+          if [ -z "$base" ]; then
+            base="main"
+          fi
+          echo "ref=$base" >> "$GITHUB_OUTPUT"
+
       - name: Run Crypto Policy Gate (changed files only)
         run: |
           python policy-gate/policy_gate.py \
             --policy policy-gate/policy.yaml \
             --repo . \
-            --base "origin/${{ github.base_ref }}" \
+            --base "origin/${{ steps.base.outputs.ref }}" \
             --head "HEAD"

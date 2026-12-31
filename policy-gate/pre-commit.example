@@ -1,12 +1,22 @@
-﻿# Pre-commit hook example for CryptoBOM-Guard policy gate
-# Save as .git/hooks/pre-commit and make executable (chmod +x .git/hooks/pre-commit)
-
 #!/bin/sh
-BASE=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD~1)
-python policy-gate/policy_gate.py --policy policy-gate/policy.yaml --repo . --base "$BASE" --head HEAD
-STATUS=$?
-if [ $STATUS -ne 0 ]; then
-  echo "Policy gate failed. Fix violations before committing."
-  exit 1
+# Pre-commit hook example for the CryptoBOM-Guard policy gate.
+# Save as .git/hooks/pre-commit and make it executable (chmod +x .git/hooks/pre-commit).
+# --staged scans only the content that is actually being committed, so partially
+# staged files and untracked scratch files cannot hide or create violations.
+set -e
+
+# Pick a working interpreter: py (Windows), python3 (Linux/macOS) or python.
+if [ -n "${PYTHON:-}" ]; then
+  :
+elif command -v py >/dev/null 2>&1; then
+  PYTHON=py
+elif command -v python3 >/dev/null 2>&1; then
+  PYTHON=python3
+else
+  PYTHON=python
 fi
-exit 0
+
+"$PYTHON" policy-gate/policy_gate.py \
+  --policy policy-gate/policy.yaml \
+  --repo . \
+  --staged

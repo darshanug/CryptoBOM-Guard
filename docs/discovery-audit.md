@@ -275,3 +275,6 @@ Automated remediation PR workflow: Mock GitHub API workflow passed, including br
 Evidence: Go TLS integration evidence is stored in evidence/go-tls/; mock PR workflow and security test output is stored in evidence/automated-pr/test-results.txt.
 
 Consolidated report: Evidence collected and updated. Final team review and any remaining validation are pending. Results remain limited to the defined controlled test cases.
+
+## Status on 31 Dec 2026
+The five weak settings in samples/mock-repo/configs/tls.conf are still verified manually only. The 100% automated detection target is not yet met.

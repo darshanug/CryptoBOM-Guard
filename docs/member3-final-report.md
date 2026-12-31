@@ -22,3 +22,7 @@ Branch for review: afifa/remediation-review
 - Publishing is refused while dry-run is on.
 - Findings with severity "info" get no remediation; "unknown" is still treated as actionable.
 - TLS 1.3 group is reported in negotiated_group; key_exchange reads "Negotiated separately".
+
+## Recreated lab (evidence/recreated-lab)
+- The generated nginx config negotiated X25519MLKEM768 with TLS 1.3 (port 8450, lab certificate).
+- Ports 8444/8445 were recreated as TLS 1.0 nginx servers and detected by the fingerprinter. This does not verify the original historical servers.

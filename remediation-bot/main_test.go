@@ -348,7 +348,7 @@ func TestServiceRemediationMatrix(t *testing.T) {
 		{"Go legacy TLS", "go", "TLS 1.0 protocol detected", "legacy_protocol", "MinVersion: tls.VersionTLS12"},
 		{"Java legacy TLS", "java", "TLS 1.0 protocol detected", "legacy_protocol", "TLSv1.3"},
 		{"Nginx weak cipher", "nginx", "RC4 weak cipher detected", "weak_cipher", "ssl_ciphers"},
-		{"Apache weak cipher", "apache", "3DES weak cipher detected", "weak_cipher", "SSLCipherSuite TLSv1.2"},
+		{"Apache weak cipher", "apache", "3DES weak cipher detected", "weak_cipher", "SSLCipherSuite SSL"},
 		{"Go weak cipher", "go", "RC4 weak cipher detected", "weak_cipher", "CipherSuites"},
 		{"Java weak cipher", "java", "3DES weak cipher detected", "weak_cipher", "setCipherSuites"},
 	}
@@ -801,5 +801,119 @@ func TestPublishFilesCompletesMockGitHubPRWorkflow(t *testing.T) {
 		if requests[i] != expected[i] {
 			t.Errorf("request %d: expected %q, got %q", i+1, expected[i], requests[i])
 		}
+	}
+}
+
+func TestLoadServiceMap(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "service-map.json")
+	data := []byte(`{"192.0.2.10:9443":"nginx"}`)
+
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	mappings, err := loadServiceMap(path)
+	if err != nil {
+		t.Fatalf("loadServiceMap failed: %v", err)
+	}
+
+	if mappings["192.0.2.10:9443"] != "nginx" {
+		t.Fatalf("expected nginx mapping, got %q", mappings["192.0.2.10:9443"])
+	}
+}
+
+func TestLoadServiceMapRejectsInvalidEntries(t *testing.T) {
+	tests := []struct {
+		name string
+		data string
+	}{
+		{"invalid endpoint", `{"invalid-endpoint":"nginx"}`},
+		{"invalid port", `{"192.0.2.10:70000":"nginx"}`},
+		{"unsupported service", `{"192.0.2.10:9443":"unknown-service"}`},
+		{"invalid JSON", `{"192.0.2.10:9443":`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "service-map.json")
+			if err := os.WriteFile(path, []byte(tt.data), 0600); err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := loadServiceMap(path); err == nil {
+				t.Fatal("expected invalid mapping to be rejected")
+			}
+		})
+	}
+}
+
+func TestApplyServiceMap(t *testing.T) {
+	report := FindingReport{
+		Findings: []Finding{
+			{ID: "TLS-MAP-001", Host: "192.0.2.10", Port: 9443},
+			{ID: "TLS-MAP-002", Host: "192.0.2.11", Port: 9443},
+		},
+	}
+
+	mappings := map[string]string{
+		"192.0.2.10:9443": "nginx",
+	}
+
+	if err := applyServiceMap(&report, mappings); err != nil {
+		t.Fatal(err)
+	}
+
+	if report.Findings[0].Service != "nginx" {
+		t.Fatalf("expected nginx, got %q", report.Findings[0].Service)
+	}
+
+	if report.Findings[1].Service != "" {
+		t.Fatalf("unmapped finding received service %q", report.Findings[1].Service)
+	}
+}
+
+func TestApplyServiceMapRejectsServiceConflict(t *testing.T) {
+	report := FindingReport{
+		Findings: []Finding{
+			{
+				ID:      "TLS-MAP-003",
+				Host:    "192.0.2.10",
+				Port:    9443,
+				Service: "apache",
+			},
+		},
+	}
+
+	err := applyServiceMap(&report, map[string]string{
+		"192.0.2.10:9443": "nginx",
+	})
+
+	if err == nil {
+		t.Fatal("expected service conflict to be rejected")
+	}
+}
+
+func TestApplyServiceMapPreservesExplicitService(t *testing.T) {
+	report := FindingReport{
+		Findings: []Finding{
+			{
+				ID:      "TLS-MAP-004",
+				Host:    "192.0.2.10",
+				Port:    9443,
+				Service: "nginx",
+			},
+		},
+	}
+
+	err := applyServiceMap(&report, map[string]string{
+		"192.0.2.10:9443": "nginx",
+	})
+
+	if err != nil {
+		t.Fatalf("matching service was rejected: %v", err)
+	}
+
+	if report.Findings[0].Service != "nginx" {
+		t.Fatal("explicit service was changed")
 	}
 }

@@ -52,7 +52,8 @@ RULE_KEYS = (
     "paths",
     "exclude_paths",
 )
-ALLOWLIST_KEYS = ("file", "algorithm", "justification")
+ALLOWLIST_REQUIRED_KEYS = ("file", "algorithm", "justification")
+ALLOWLIST_KEYS = (*ALLOWLIST_REQUIRED_KEYS, "lines")
 
 # Detector definitions intentionally contain deprecated algorithm names. They are
 # skipped even when a custom policy does not list them explicitly.
@@ -102,6 +103,7 @@ class AllowlistEntry:
     file: str
     algorithm: str
     justification: str
+    lines: Tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -228,7 +230,7 @@ def _parse_allowlist(
                 f"allowlist[{index}] has unknown key(s): {', '.join(unknown)}"
             )
         values: Dict[str, str] = {}
-        for key in ALLOWLIST_KEYS:
+        for key in ALLOWLIST_REQUIRED_KEYS:
             value = item.get(key)
             if not isinstance(value, str) or not value.strip():
                 raise PolicyError(
@@ -236,11 +238,33 @@ def _parse_allowlist(
                     f"'{key}' (justification is mandatory)"
                 )
             values[key] = value.strip()
+        lines: Tuple[int, ...] = ()
+        if "lines" in item:
+            raw_lines = item["lines"]
+            if not isinstance(raw_lines, (list, tuple)) or not raw_lines:
+                raise PolicyError(
+                    f"{source}: allowlist[{index}] 'lines' must be a non-empty "
+                    "list of positive integers"
+                )
+            parsed_lines: List[int] = []
+            for line_number in raw_lines:
+                if (
+                    isinstance(line_number, bool)
+                    or not isinstance(line_number, int)
+                    or line_number <= 0
+                ):
+                    raise PolicyError(
+                        f"{source}: allowlist[{index}] 'lines' must contain only "
+                        "positive integers"
+                    )
+                parsed_lines.append(line_number)
+            lines = tuple(sorted(set(parsed_lines)))
         entries.append(
             AllowlistEntry(
                 file=values["file"],
                 algorithm=values["algorithm"],
                 justification=values["justification"],
+                lines=lines,
             )
         )
     return tuple(entries)
@@ -337,14 +361,34 @@ def is_excluded(policy: Policy, file_path: str) -> bool:
     return _matches_any(normalized, policy.exclude_paths)
 
 
-def is_allowlisted(policy: Policy, file_path: str, algorithm: str) -> Optional[str]:
+def is_allowlisted(
+    policy: Policy,
+    file_path: str,
+    algorithm: str,
+    line: Optional[int] = None,
+    *,
+    from_ast: bool = False,
+) -> Optional[str]:
+    """Return the matching exemption justification, if any.
+
+    Entries without ``lines`` exempt an entire file for one algorithm (used for
+    non-executable data, fixtures and intentional scanner test samples). Entries
+    with ``lines`` are reference-only exemptions for text/regex matches on those
+    exact lines and never suppress AST-detected calls.
+    """
     normalized = _normalize_path(file_path)
     for entry in policy.allowlist:
         if entry.algorithm.upper() != algorithm.upper():
             continue
         pattern = _normalize_path(entry.file)
-        if normalized == pattern or _matches_any(normalized, (pattern,)):
-            return entry.justification
+        if normalized != pattern and not _matches_any(normalized, (pattern,)):
+            continue
+        if entry.lines:
+            if from_ast:
+                continue
+            if line is None or line not in entry.lines:
+                continue
+        return entry.justification
     return None
 
 
@@ -397,6 +441,10 @@ def scan_text(text: str, rel_path: str, policy: Union[Policy, dict]) -> List[Vio
         if is_allowlisted(resolved, normalized, rule.algorithm):
             continue
         for line_number, line in enumerate(lines, start=1):
+            if is_allowlisted(
+                resolved, normalized, rule.algorithm, line=line_number
+            ):
+                continue
             if _match_line(rule, line):
                 violations.append(
                     Violation(
@@ -460,6 +508,14 @@ def _normalize_algo_id(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", str(name or "").lower())
 
 
+# AST scanner names that map to a broader policy rule when no exact rule exists.
+_ALGORITHM_RULE_ALIASES = {
+    "3des": "des",
+    "des3": "des",
+    "tripledes": "des",
+}
+
+
 def ast_findings_to_violations(
     findings: Sequence[dict],
     policy: Union[Policy, dict],
@@ -484,12 +540,18 @@ def ast_findings_to_violations(
         if is_excluded(resolved, normalized):
             continue
         algo_name = str(finding.get("algorithm", "")).strip()
-        rule = rules_by_norm.get(_normalize_algo_id(algo_name))
+        normalized_algo = _normalize_algo_id(algo_name)
+        rule = rules_by_norm.get(normalized_algo)
+        if rule is None:
+            alias = _ALGORITHM_RULE_ALIASES.get(normalized_algo)
+            rule = rules_by_norm.get(alias) if alias is not None else None
         if rule is None:
             continue
         if not _rule_applies(rule, normalized):
             continue
-        if is_allowlisted(resolved, normalized, rule.algorithm):
+        if is_allowlisted(
+            resolved, normalized, rule.algorithm, from_ast=True
+        ):
             continue
         line_no = finding.get("line")
         if not isinstance(line_no, int) or isinstance(line_no, bool) or line_no <= 0:

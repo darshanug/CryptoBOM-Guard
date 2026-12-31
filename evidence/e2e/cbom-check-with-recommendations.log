@@ -1,0 +1,15 @@
+Loaded 1 findings from /home/afifa/CryptoBOM-Guard/evidence/e2e/tls-findings-with-service.json
+
+Total Findings: 1
+Valid Findings: 1
+Invalid Findings: 0
+Duplicate Findings Removed: 0
+Unique Findings: 1
+Remediation recommendations processed.
+
+Algorithm Summary:
+symmetric: 1
+
+CBOM generated successfully.
+Output: /tmp/cbom-check-spSdGp/cbom/cbom-output.json
+SUCCESS: Valid CycloneDX 1.6 CBOM

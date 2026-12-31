@@ -12,6 +12,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"os/signal"
 	"strings"
 	"time"
 
@@ -102,8 +103,27 @@ func captureLive(device string) {
 	}
 	packetSource := gopacket.NewPacketSource(handle, handle.LinkType())
 
-	for packet := range packetSource.Packets() {
-		processPacket(packet.Data(), handle.LinkType(), &stats, false)
+	packets := packetSource.Packets()
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt)
+	defer signal.Stop(stop)
+
+capture:
+	for {
+		select {
+		case packet, ok := <-packets:
+			if !ok {
+				break capture
+			}
+			processPacket(packet.Data(), handle.LinkType(), &stats, false)
+		case <-stop:
+			break capture
+		}
+	}
+
+	printStats(stats)
+	if err := writeTLSFindings(stats.findings); err != nil {
+		fmt.Println("Error writing TLS findings:", err)
 	}
 }
 
@@ -129,10 +149,15 @@ type TLSFinding struct {
 	CertificateSignatureAlgorithm string   `json:"certificate_signature_algorithm,omitempty"`
 	CertificatePublicKeyAlgorithm string   `json:"certificate_public_key_algorithm,omitempty"`
 	CertificatePublicKeySize      *int     `json:"certificate_public_key_size,omitempty"`
+	CertificateMetadataSource     string   `json:"certificate_metadata_source,omitempty"`
+	CertificateValidityStatus     string   `json:"certificate_validity_status,omitempty"`
+	CertificateVerificationStatus string   `json:"certificate_verification_status,omitempty"`
+	CertificateVerificationError  string   `json:"certificate_verification_error,omitempty"`
 	ID                            string   `json:"id"`
 	Port                          int      `json:"port"`
 	Issue                         string   `json:"issue,omitempty"`
 	Evidence                      string   `json:"evidence,omitempty"`
+	NegotiatedGroup               string   `json:"negotiated_group,omitempty"`
 }
 
 type packetStats struct {
@@ -179,19 +204,28 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 		stats.tcpDataPackets++
 	}
 
-	if isServerHello, legacy, cipher, negotiated := parseServerHello(payload); isServerHello {
+	if isServerHello, legacy, cipher, negotiated, group := parseServerHello(payload); isServerHello {
 		fmt.Println("\nServerHello Detected!")
 		fmt.Printf("Legacy TLS Version: 0x%04x\n", legacy)
 		fmt.Printf("Negotiated TLS Version: 0x%04x\n", negotiated)
 		fmt.Printf("Selected Cipher Suite: 0x%04x - %s\n",
 			cipher, cipherSuiteName(cipher))
 
+		negotiatedGroupName := ""
+		if group != 0 {
+			negotiatedGroupName = supportedGroupName(group)
+			fmt.Printf("Negotiated Key Exchange Group: 0x%04x - %s\n",
+				group, negotiatedGroupName)
+		}
 		if host, exists := stats.hosts[key]; exists {
 			suiteName := cipherSuiteName(cipher)
 			algorithm, keySize, ok := classifyCipherSuite(suiteName)
 
 			if ok {
 				keyExchange, encryption, mac := cipherSuiteDetails(suiteName)
+				if negotiated == 0x0304 && negotiatedGroupName != "" {
+					keyExchange = negotiatedGroupName
+				}
 				hostWithPort := net.JoinHostPort(
 					host,
 					fmt.Sprintf("%d", tcp.SrcPort),
@@ -212,12 +246,13 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 				)
 
 				evidence := fmt.Sprintf(
-					"Negotiated protocol: %s; Cipher suite: %s; Key exchange: %s; Encryption: %s; MAC: %s",
+					"Negotiated protocol: %s; Cipher suite: %s; Key exchange: %s; Encryption: %s; MAC: %s; Negotiated group: %s",
 					tlsVersionName(negotiated),
 					suiteName,
 					keyExchange,
 					encryption,
 					mac,
+					negotiatedGroupName,
 				)
 
 				stats.findings = append(stats.findings, TLSFinding{
@@ -238,7 +273,27 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 					KeyExchange:         keyExchange,
 					EncryptionAlgorithm: encryption,
 					MACAlgorithm:        mac,
+					NegotiatedGroup:     negotiatedGroupName,
 				})
+
+				if inspectCert {
+					targetHost := host
+					if network := packet.NetworkLayer(); network != nil {
+						targetHost = network.NetworkFlow().Src().String()
+					}
+
+					cert, validity, verificationStatus, verificationError, err :=
+						inspectCertificate(targetHost, host, uint16(tcp.SrcPort))
+					if err != nil {
+						fmt.Println("Active certificate inspection failed:", err)
+					} else {
+						attachCertificateToFinding(stats, key, tcp.SrcPort, cert)
+						attachActiveCertificateStatus(
+							stats, hostWithPort, validity,
+							verificationStatus, verificationError,
+						)
+					}
+				}
 			}
 		}
 	}
@@ -308,9 +363,6 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 					cipher, cipherSuiteName(cipher))
 			}
 
-			if inspectCert && serverName != "" {
-				inspectCertificate(serverName)
-			}
 		}
 	}
 }
@@ -605,21 +657,19 @@ func supportedGroupName(id uint16) string {
 	return "Unknown supported group"
 }
 
-func parseServerHello(payload []byte) (bool, uint16, uint16, uint16) {
+func parseServerHello(payload []byte) (bool, uint16, uint16, uint16, uint16) {
 	if len(payload) < 9 || payload[0] != 22 {
-		return false, 0, 0, 0
+		return false, 0, 0, 0, 0
 	}
 
 	recordLength := int(binary.BigEndian.Uint16(payload[3:5]))
-
 	if recordLength > len(payload)-5 {
-		return false, 0, 0, 0
+		return false, 0, 0, 0, 0
 	}
 
 	handshake := payload[5 : 5+recordLength]
-
 	if len(handshake) < 4 || handshake[0] != 2 {
-		return false, 0, 0, 0
+		return false, 0, 0, 0, 0
 	}
 
 	handshakeLength := int(handshake[1])<<16 |
@@ -627,13 +677,12 @@ func parseServerHello(payload []byte) (bool, uint16, uint16, uint16) {
 		int(handshake[3])
 
 	if handshakeLength > len(handshake)-4 {
-		return false, 0, 0, 0
+		return false, 0, 0, 0, 0
 	}
 
 	body := handshake[4 : 4+handshakeLength]
-
 	if len(body) < 38 {
-		return false, 0, 0, 0
+		return false, 0, 0, 0, 0
 	}
 
 	legacyVersion := binary.BigEndian.Uint16(body[0:2])
@@ -643,45 +692,71 @@ func parseServerHello(payload []byte) (bool, uint16, uint16, uint16) {
 	offset++
 
 	if offset+sessionIDLength+5 > len(body) {
-		return false, 0, 0, 0
+		return false, 0, 0, 0, 0
 	}
 
 	offset += sessionIDLength
-
 	cipherSuite := binary.BigEndian.Uint16(body[offset : offset+2])
-	offset += 3 // Skip cipher suite and compression method.
+	offset += 3
+
+	if offset+2 > len(body) {
+		return false, 0, 0, 0, 0
+	}
 
 	extensionsLength := int(binary.BigEndian.Uint16(body[offset : offset+2]))
 	offset += 2
 
-	if extensionsLength > len(body)-offset {
-		return false, 0, 0, 0
+	if extensionsLength != len(body)-offset {
+		return false, 0, 0, 0, 0
 	}
 
 	extensions := body[offset : offset+extensionsLength]
 	var negotiatedVersion uint16
+	var negotiatedGroup uint16
 
 	for len(extensions) >= 4 {
 		extensionType := binary.BigEndian.Uint16(extensions[0:2])
 		extensionLength := int(binary.BigEndian.Uint16(extensions[2:4]))
 
 		if extensionLength > len(extensions)-4 {
-			break
+			return false, 0, 0, 0, 0
 		}
 
-		if extensionType == 43 && extensionLength == 2 {
-			negotiatedVersion = binary.BigEndian.Uint16(extensions[4:6])
+		extensionData := extensions[4 : 4+extensionLength]
+
+		switch extensionType {
+		case 43: // supported_versions
+			if extensionLength != 2 {
+				return false, 0, 0, 0, 0
+			}
+			negotiatedVersion = binary.BigEndian.Uint16(extensionData)
+
+		case 51: // key_share
+			if extensionLength < 4 {
+				return false, 0, 0, 0, 0
+			}
+
+			group := binary.BigEndian.Uint16(extensionData[0:2])
+			keyExchangeLength := int(binary.BigEndian.Uint16(extensionData[2:4]))
+
+			if keyExchangeLength == 0 || keyExchangeLength != extensionLength-4 {
+				return false, 0, 0, 0, 0
+			}
+			negotiatedGroup = group
 		}
 
 		extensions = extensions[4+extensionLength:]
 	}
 
-	// Fall back to legacy version for TLS 1.2 and earlier.
+	if len(extensions) != 0 {
+		return false, 0, 0, 0, 0
+	}
+
 	if negotiatedVersion == 0 {
 		negotiatedVersion = legacyVersion
 	}
 
-	return true, legacyVersion, cipherSuite, negotiatedVersion
+	return true, legacyVersion, cipherSuite, negotiatedVersion, negotiatedGroup
 }
 
 func parseCertificateFromTLSRecords(payload []byte) (*x509.Certificate, error) {
@@ -787,6 +862,9 @@ func attachCertificateToFinding(
 			continue
 		}
 
+		if finding.CertificateMetadataSource == "" {
+			finding.CertificateMetadataSource = "pcap"
+		}
 		finding.CertificateSubject = cert.Subject.String()
 		finding.CertificateIssuer = cert.Issuer.String()
 		finding.CertificateDNSNames = cert.DNSNames
@@ -806,68 +884,128 @@ func attachCertificateToFinding(
 	}
 }
 
-func inspectCertificate(host string) {
-	fmt.Println("\nConnecting to server to inspect certificate...")
+// inspectCertificate retrieves certificate metadata from the captured
+// server endpoint. Certificate trust is checked independently.
+func inspectCertificate(
+	targetHost string,
+	serverName string,
+	port uint16,
+) (*x509.Certificate, string, string, string, error) {
+	fmt.Println("\nConnecting to server to inspect certificate metadata...")
 
-	dialer := &net.Dialer{
-		Timeout: 10 * time.Second,
-	}
+	dialer := &net.Dialer{Timeout: 10 * time.Second}
 
+	// This connection retrieves metadata only. It does not establish trust.
 	conn, err := tls.DialWithDialer(
 		dialer,
 		"tcp",
-		net.JoinHostPort(host, "443"),
-		&tls.Config{ServerName: host},
+		net.JoinHostPort(targetHost, fmt.Sprintf("%d", port)),
+		&tls.Config{
+			ServerName:         serverName,
+			InsecureSkipVerify: true,
+		},
 	)
-
 	if err != nil {
-		fmt.Println("Certificate inspection failed:", err)
-		return
+		return nil, "", "not_checked", "", err
 	}
 	defer conn.Close()
 
 	certificates := conn.ConnectionState().PeerCertificates
+	if len(certificates) == 0 {
+		return nil, "", "not_checked", "",
+			fmt.Errorf("server did not provide a certificate")
+	}
 
-	for i, cert := range certificates {
-		fmt.Printf("\nCertificate %d\n", i+1)
-		fmt.Println("Subject:", cert.Subject)
-		fmt.Println("Issuer:", cert.Issuer)
-		fmt.Println("DNS Names (SANs):", cert.DNSNames)
-		fmt.Println("Valid From:", cert.NotBefore)
-		fmt.Println("Valid Until:", cert.NotAfter)
+	cert := certificates[0]
+	now := time.Now()
 
-		now := time.Now()
+	validity := "valid"
+	if now.Before(cert.NotBefore) {
+		validity = "not_yet_valid"
+	} else if now.After(cert.NotAfter) {
+		validity = "expired"
+	}
 
-		if now.Before(cert.NotBefore) {
-			fmt.Println("Certificate Status: Not Yet Valid")
-		} else if now.After(cert.NotAfter) {
-			fmt.Println("Certificate Status: Expired")
-		} else {
-			fmt.Println("Certificate Status: Valid")
+	fmt.Println("\nActive certificate metadata")
+	fmt.Println("Subject:", cert.Subject)
+	fmt.Println("Issuer:", cert.Issuer)
+	fmt.Println("DNS Names (SANs):", cert.DNSNames)
+	fmt.Println("Valid From:", cert.NotBefore)
+	fmt.Println("Valid Until:", cert.NotAfter)
+	fmt.Println("Certificate validity:", validity)
+	fmt.Println("Signature Algorithm:", cert.SignatureAlgorithm)
+
+	switch key := cert.PublicKey.(type) {
+	case *rsa.PublicKey:
+		fmt.Println("Public Key: RSA")
+		fmt.Println("Key Size:", key.N.BitLen(), "bits")
+	case *ecdsa.PublicKey:
+		fmt.Println("Public Key: ECDSA")
+		fmt.Println("Key Size:", key.Curve.Params().BitSize, "bits")
+	case ed25519.PublicKey:
+		fmt.Println("Public Key: Ed25519")
+		fmt.Println("Key Size:", len(key)*8, "bits")
+	default:
+		fmt.Printf("Public Key Algorithm: %T\n", cert.PublicKey)
+	}
+
+	roots, rootsErr := x509.SystemCertPool()
+	if rootsErr != nil || roots == nil {
+		reason := "system certificate root pool unavailable"
+		if rootsErr != nil {
+			reason += ": " + rootsErr.Error()
+		}
+		return cert, validity, "not_checked", reason, nil
+	}
+
+	intermediates := x509.NewCertPool()
+	for _, intermediate := range certificates[1:] {
+		intermediates.AddCert(intermediate)
+	}
+
+	_, verifyErr := cert.Verify(x509.VerifyOptions{
+		DNSName:       serverName,
+		Roots:         roots,
+		Intermediates: intermediates,
+		CurrentTime:   now,
+	})
+
+	if verifyErr != nil {
+		fmt.Println("Certificate trust verification: FAILED")
+		fmt.Println("Verification reason:", verifyErr)
+		return cert, validity, "failed", verifyErr.Error(), nil
+	}
+
+	fmt.Println("Certificate trust verification: VERIFIED")
+	return cert, validity, "verified", "", nil
+}
+
+// attachActiveCertificateStatus records validity and trust independently.
+func attachActiveCertificateStatus(
+	stats *packetStats,
+	hostWithPort string,
+	validity string,
+	verificationStatus string,
+	verificationError string,
+) {
+	for i := len(stats.findings) - 1; i >= 0; i-- {
+		finding := &stats.findings[i]
+		if finding.Host == nil || *finding.Host != hostWithPort {
+			continue
 		}
 
-		fmt.Println("Signature Algorithm:", cert.SignatureAlgorithm)
-
-		switch key := cert.PublicKey.(type) {
-		case *rsa.PublicKey:
-			fmt.Println("Public Key: RSA")
-			fmt.Println("Key Size:", key.N.BitLen(), "bits")
-
-		case *ecdsa.PublicKey:
-			fmt.Println("Public Key: ECDSA")
-			fmt.Println("Key Size:", key.Curve.Params().BitSize, "bits")
-
-		case ed25519.PublicKey:
-			fmt.Println("Public Key: Ed25519")
-			fmt.Println("Key Size:", len(key)*8, "bits")
-
-		default:
-			fmt.Printf("Public Key Algorithm: %T\n", cert.PublicKey)
-		}
+		finding.CertificateMetadataSource = "active_inspection"
+		finding.CertificateValidityStatus = validity
+		finding.CertificateVerificationStatus = verificationStatus
+		finding.CertificateVerificationError = verificationError
+		return
 	}
 }
 
 func writeTLSFindings(findings []TLSFinding) error {
+	if findings == nil {
+		findings = []TLSFinding{}
+	}
 	output := struct {
 		Findings []TLSFinding `json:"findings"`
 	}{

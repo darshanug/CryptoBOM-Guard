@@ -7,6 +7,9 @@ import (
 	"crypto/x509/pkix"
 	"encoding/binary"
 	"math/big"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -238,5 +241,198 @@ func TestAttachCertificateToFinding(t *testing.T) {
 	if finding.CertificatePublicKeySize == nil ||
 		*finding.CertificatePublicKeySize != 2048 {
 		t.Error("expected RSA public key size of 2048 bits")
+	}
+}
+
+func buildTestServerHello(group uint16, declaredKeyExchangeLength uint16, actualKeyExchangeLength int) []byte {
+	extensions := []byte{
+		0x00, 0x2b, 0x00, 0x02, 0x03, 0x04, // TLS 1.3 supported_versions
+	}
+
+	keyShareData := []byte{
+		byte(group >> 8), byte(group),
+		byte(declaredKeyExchangeLength >> 8), byte(declaredKeyExchangeLength),
+	}
+	keyShareData = append(keyShareData, make([]byte, actualKeyExchangeLength)...)
+
+	keyShare := []byte{
+		0x00, 0x33,
+		byte(len(keyShareData) >> 8), byte(len(keyShareData)),
+	}
+	keyShare = append(keyShare, keyShareData...)
+	extensions = append(extensions, keyShare...)
+
+	body := []byte{0x03, 0x03}
+	body = append(body, make([]byte, 32)...)
+	body = append(body, 0x00, 0x13, 0x02, 0x00)
+
+	body = append(body, byte(len(extensions)>>8), byte(len(extensions)))
+	body = append(body, extensions...)
+
+	handshake := []byte{
+		0x02,
+		byte(len(body) >> 16),
+		byte(len(body) >> 8),
+		byte(len(body)),
+	}
+	handshake = append(handshake, body...)
+
+	record := []byte{
+		0x16, 0x03, 0x03,
+		byte(len(handshake) >> 8),
+		byte(len(handshake)),
+	}
+	return append(record, handshake...)
+}
+
+func TestParseServerHelloNegotiatedGroups(t *testing.T) {
+	tests := []struct {
+		name  string
+		group uint16
+		want  string
+	}{
+		{"Hybrid X25519 ML-KEM", 0x11EC, "X25519MLKEM768"},
+		{"Conventional X25519", 0x001D, "X25519"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			payload := buildTestServerHello(tt.group, 4, 4)
+
+			ok, _, _, version, group := parseServerHello(payload)
+
+			if !ok {
+				t.Fatal("expected valid ServerHello")
+			}
+			if version != 0x0304 {
+				t.Errorf("version = 0x%04x, want TLS 1.3", version)
+			}
+			if group != tt.group {
+				t.Errorf("group = 0x%04x, want 0x%04x", group, tt.group)
+			}
+			if got := supportedGroupName(group); got != tt.want {
+				t.Errorf("group name = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseServerHelloRejectsMalformedKeyShare(t *testing.T) {
+	payload := buildTestServerHello(0x11EC, 8, 4)
+
+	ok, _, _, _, group := parseServerHello(payload)
+
+	if ok {
+		t.Fatal("expected malformed key_share to be rejected")
+	}
+	if group != 0 {
+		t.Errorf("malformed key_share should not produce a group, got 0x%04x", group)
+	}
+}
+
+func TestParseServerHelloRejectsMalformedSupportedVersions(t *testing.T) {
+	payload := buildTestServerHello(0x11EC, 4, 4)
+
+	// Change supported_versions extension length from 2 to 1.
+	payload[52] = 0x00
+	payload[53] = 0x01
+
+	ok, _, _, _, _ := parseServerHello(payload)
+
+	if ok {
+		t.Fatal("expected malformed supported_versions extension to be rejected")
+	}
+}
+
+func TestParseServerHelloRejectsTrailingMalformedExtensionBytes(t *testing.T) {
+	payload := buildTestServerHello(0x11EC, 4, 4)
+
+	payload = append(payload, 0x00)
+
+	recordLength := binary.BigEndian.Uint16(payload[3:5])
+	binary.BigEndian.PutUint16(payload[3:5], recordLength+1)
+
+	handshakeLength := int(payload[6])<<16 |
+		int(payload[7])<<8 |
+		int(payload[8])
+	handshakeLength++
+	payload[6] = byte(handshakeLength >> 16)
+	payload[7] = byte(handshakeLength >> 8)
+	payload[8] = byte(handshakeLength)
+
+	extensionsLength := binary.BigEndian.Uint16(payload[47:49])
+	binary.BigEndian.PutUint16(payload[47:49], extensionsLength+1)
+
+	ok, _, _, _, _ := parseServerHello(payload)
+	if ok {
+		t.Fatal("expected malformed trailing extension bytes to be rejected")
+	}
+}
+
+func TestAttachCertificatePreservesActiveMetadataSource(t *testing.T) {
+	der := createTestCertificate(t)
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	host := "127.0.0.1"
+	hostWithPort := "127.0.0.1:8443"
+
+	stats := packetStats{
+		hosts: map[string]string{"connection-1": host},
+		findings: []TLSFinding{
+			{
+				Source:                    "tls",
+				Host:                      &hostWithPort,
+				CertificateMetadataSource: "active_inspection",
+			},
+		},
+	}
+
+	attachCertificateToFinding(
+		&stats, "connection-1", layers.TCPPort(8443), cert,
+	)
+
+	if got := stats.findings[0].CertificateMetadataSource; got != "active_inspection" {
+		t.Errorf("metadata source = %q, want active_inspection", got)
+	}
+}
+
+func TestInspectCertificateSelfSigned(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {},
+	))
+	defer server.Close()
+
+	address := server.Listener.Addr().(*net.TCPAddr)
+
+	cert, validity, verificationStatus, verificationError, err :=
+		inspectCertificate(address.IP.String(), "example.com", uint16(address.Port))
+
+	if err != nil {
+		t.Fatalf("inspectCertificate returned error: %v", err)
+	}
+	if cert == nil {
+		t.Fatal("expected certificate metadata")
+	}
+	hasExampleSAN := false
+	for _, name := range cert.DNSNames {
+		if name == "example.com" {
+			hasExampleSAN = true
+			break
+		}
+	}
+	if !hasExampleSAN {
+		t.Errorf("certificate DNS names = %v, want example.com", cert.DNSNames)
+	}
+	if validity != "valid" {
+		t.Errorf("validity = %q, want valid", validity)
+	}
+	if verificationStatus != "failed" {
+		t.Errorf("verification status = %q, want failed", verificationStatus)
+	}
+	if verificationError == "" {
+		t.Error("expected a trust verification error for self-signed certificate")
 	}
 }

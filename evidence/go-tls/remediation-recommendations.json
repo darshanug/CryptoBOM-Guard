@@ -1,0 +1,13 @@
+[
+  {
+    "finding_id": "TLS-127-0-0-1-8447-C02F",
+    "source": "tls",
+    "service": "go",
+    "host": "127.0.0.1",
+    "port": 8447,
+    "issue": "TLS configuration observed; no supported remediation rule identified",
+    "severity": "unknown",
+    "status": "skipped",
+    "skip_reason": "unsupported port 8447 for go TLS snippet: listener ports are not configured by this template (supported port: 443)"
+  }
+]

@@ -306,25 +306,26 @@ validated CBOM and dashboard evidence.
 
 ## Recorded Module Verification Results
 
-Verification date: 31 December 2026 (`integration/security-final`, HEAD `4aeccd9`).
+Verification date: 31 December 2026 (`integration/pre-release-merge`, based on `4a7fb16` with integrated Member 2 allowlist/docs and Member 3 TLS/remediation updates).
 
 | Module | Passed tests |
 |---|---:|
 | AST scanner and risk scoring (`scanner-python`, Python/Tree-sitter*) | 82 |
 | Binary scanner (`binary-scanner`, Windows) | 67 |
-| TLS fingerprinter (`tls-fingerprinter`, Go) | 7 |
-| Remediation bot (`remediation-bot`, Go) | 25 |
+| TLS fingerprinter (`tls-fingerprinter`, Go) | 13 |
+| Remediation bot (`remediation-bot`, Go) | 31 |
 | CBOM engine (`cbom`) | 167 |
 | React dashboard (`dashboard`) | 114 |
-| CI/CD policy gate (`policy-gate`) | 75 |
+| CI/CD policy gate (`policy-gate`) | 83 |
 | Independent schema validation (`schema-validation`) | 12 |
-| Total | 549 |
+| Total | 569 |
 
 *\*Disclosed deviation: the AST scanner is implemented with Python and Tree-sitter rather than the originally proposed Rust AST.*
 
-These results were collected across separate module test runs (549/549 passed).
+These results were collected across separate module test runs (569/569 passed).
 Go counts represent top-level tests. Prior historical totals: `0effc5f` had 462
-passing tests; `dc05cbe` had 509 passing tests.
+passing tests; `dc05cbe` had 509 passing tests; `4aeccd9`/`4a7fb16` had 549
+passing tests.
 
 Member 2 additionally reported 72 passing Linux binary scanner
 tests, including five Unix-specific tests. These are not added
@@ -358,11 +359,11 @@ to the Windows total.
 ### Outstanding Limitations & Pending Items
 
 - Python/Tree-sitter AST implementation instead of the originally proposed Rust AST.
-- Official 19-case mock audit has 13 automated active-usage detections, 1 header-presence detection, and 5 manually verified configuration weaknesses.
-- Latest TLS evidence is PCAP replay (`weak-tls-lab/tls10.pcap`), not a fresh live capture.
-- Remediation verified through mocked API tests and dry-run previews; actual live PR evidence remains pending.
-- Production policy allow-list correction and regression verification remain pending.
-- Remote CI and branch protection have been reported by team members but await independent evidence verification.
+- Official 19-case mock audit has 13 automated active-usage detections, 1 header-presence detection, and 5 manually verified configuration weaknesses (no claim of 100% automated discovery or complete quantum safety).
+- Integrated `TLS -> Remediation -> CBOM` E2E verification passed locally using `evidence/e2e/tls-findings-with-service.json`; recreated lab captures (`evidence/recreated-lab/`) and historical captures (`evidence/historical-tls10/`) are distinct from the published `weak-tls-lab/tls10.pcap` replay.
+- Member 3 provided live test-repo PR evidence (`https://github.com/Afifafirdous/cryptobom-remediation-test/pull/2`, sample findings) alongside mocked API and dry-run verification; generated remediation proposals do **not** represent deployed production fixes.
+- Production policy allow-list has been scoped to reviewed reference-only lines (which never suppress AST findings) and exact inspected data/evidence files; all 84 changed/new files pass with `0` violations, and all 7 production files block injected weak calls.
+- Remote CI and branch protection remain reported by team members / demonstration PRs `#16` and `#17` (kept unmerged) pending final PR check confirmation.
 - Controlled demonstration metadata (`[DEMO]`) is not authoritative production metadata.
 - Updated dashboard screenshots captured (`docs/demo-evidence/final/`); final team approval, presentation, rehearsal, and submission remain pending.
 

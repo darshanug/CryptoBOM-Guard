@@ -1,0 +1,6 @@
+empty OK ['Error reading PCAP: EOF']
+garbage OK ['Error reading PCAP: Unknown magic 3c822044']
+header_only OK []
+cut_header OK ['Error reading PCAP: unexpected EOF']
+cut_packet OK ['Error reading packet: unexpected EOF']
+random corruption (300 runs): {'OK': 300}

@@ -1,0 +1,301 @@
+{
+    "bomFormat": "CycloneDX",
+    "specVersion": "1.6",
+    "serialNumber": "urn:uuid:8f170cda-c100-4bf2-8e8a-c03c17679e2f",
+    "version": 1,
+    "metadata": {
+        "timestamp": "2026-12-31T11:11:38.350718+00:00",
+        "properties": [
+            {
+                "name": "cryptobom-guard:finding_count",
+                "value": "1"
+            }
+        ],
+        "tools": {
+            "components": [
+                {
+                    "type": "application",
+                    "name": "CryptoBOM-Guard",
+                    "version": "0.1.0"
+                }
+            ]
+        }
+    },
+    "components": [
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "6965d04d-cce1-48ca-889d-ce8785639114",
+            "name": "AES",
+            "cryptoProperties": {
+                "assetType": "algorithm"
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "tls"
+                },
+                {
+                    "name": "cryptobom-guard:host",
+                    "value": "127.0.0.1:8448"
+                },
+                {
+                    "name": "cryptobom-guard:key_size",
+                    "value": "128"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "unknown"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "nginx"
+                },
+                {
+                    "name": "cryptobom-guard:evidence",
+                    "value": "Negotiated protocol: TLS 1.0; Cipher suite: TLS_RSA_WITH_AES_128_CBC_SHA; Key exchange: RSA; Encryption: AES-128-CBC; MAC: SHA-1; Negotiated group: "
+                },
+                {
+                    "name": "cryptobom-guard:protocol",
+                    "value": "TLS 1.0"
+                },
+                {
+                    "name": "cryptobom-guard:cipher_suite",
+                    "value": "TLS_RSA_WITH_AES_128_CBC_SHA"
+                },
+                {
+                    "name": "cryptobom-guard:key_exchange",
+                    "value": "RSA"
+                },
+                {
+                    "name": "cryptobom-guard:encryption_algorithm",
+                    "value": "AES-128-CBC"
+                },
+                {
+                    "name": "cryptobom-guard:mac_algorithm",
+                    "value": "SHA-1"
+                },
+                {
+                    "name": "cryptobom-guard:certificate_subject",
+                    "value": "CN=localhost"
+                },
+                {
+                    "name": "cryptobom-guard:certificate_issuer",
+                    "value": "CN=localhost"
+                },
+                {
+                    "name": "cryptobom-guard:certificate_not_before",
+                    "value": "2026-12-31T11:07:06Z"
+                },
+                {
+                    "name": "cryptobom-guard:certificate_not_after",
+                    "value": "2027-01-01T11:07:06Z"
+                },
+                {
+                    "name": "cryptobom-guard:certificate_signature_algorithm",
+                    "value": "SHA256-RSA"
+                },
+                {
+                    "name": "cryptobom-guard:certificate_public_key_algorithm",
+                    "value": "RSA"
+                },
+                {
+                    "name": "cryptobom-guard:certificate_public_key_size",
+                    "value": "2048"
+                },
+                {
+                    "name": "cryptobom-guard:recommendation",
+                    "value": "Disable legacy TLS protocols. Allow TLS 1.2 and TLS 1.3 only."
+                },
+                {
+                    "name": "cryptobom-guard:id",
+                    "value": "TLS-127-0-0-1-8448-002F"
+                },
+                {
+                    "name": "cryptobom-guard:issue",
+                    "value": "TLS 1.0 enabled"
+                },
+                {
+                    "name": "cryptobom-guard:port",
+                    "value": "8448"
+                }
+            ]
+        },
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "8a23ec60-248f-41eb-96da-7341035d4de6",
+            "name": "TLS 1.0",
+            "cryptoProperties": {
+                "assetType": "protocol",
+                "protocolProperties": {
+                    "type": "tls",
+                    "version": "1.0",
+                    "cryptoRefArray": [
+                        "6965d04d-cce1-48ca-889d-ce8785639114"
+                    ]
+                }
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "tls"
+                },
+                {
+                    "name": "cryptobom-guard:host",
+                    "value": "127.0.0.1:8448"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "nginx"
+                },
+                {
+                    "name": "cryptobom-guard:parent_asset_ref",
+                    "value": "6965d04d-cce1-48ca-889d-ce8785639114"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "unknown"
+                }
+            ]
+        },
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "294d6461-fd7a-409a-b54b-6c321e518841",
+            "name": "SHA256-RSA",
+            "cryptoProperties": {
+                "assetType": "algorithm",
+                "algorithmProperties": {
+                    "primitive": "signature"
+                }
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "tls"
+                },
+                {
+                    "name": "cryptobom-guard:host",
+                    "value": "127.0.0.1:8448"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "nginx"
+                },
+                {
+                    "name": "cryptobom-guard:parent_asset_ref",
+                    "value": "6965d04d-cce1-48ca-889d-ce8785639114"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "unknown"
+                }
+            ]
+        },
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "c46f79d4-d781-46fc-8ae8-b57b7ad2598f",
+            "name": "RSA",
+            "cryptoProperties": {
+                "assetType": "algorithm"
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "tls"
+                },
+                {
+                    "name": "cryptobom-guard:host",
+                    "value": "127.0.0.1:8448"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "nginx"
+                },
+                {
+                    "name": "cryptobom-guard:parent_asset_ref",
+                    "value": "6965d04d-cce1-48ca-889d-ce8785639114"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "unknown"
+                }
+            ]
+        },
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "a84aa688-e3ea-42ca-95e9-8c581de4043d",
+            "name": "RSA public key",
+            "cryptoProperties": {
+                "assetType": "related-crypto-material",
+                "relatedCryptoMaterialProperties": {
+                    "type": "public-key",
+                    "algorithmRef": "c46f79d4-d781-46fc-8ae8-b57b7ad2598f",
+                    "size": 2048
+                }
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "tls"
+                },
+                {
+                    "name": "cryptobom-guard:host",
+                    "value": "127.0.0.1:8448"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "nginx"
+                },
+                {
+                    "name": "cryptobom-guard:parent_asset_ref",
+                    "value": "6965d04d-cce1-48ca-889d-ce8785639114"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "unknown"
+                },
+                {
+                    "name": "cryptobom-guard:key_size",
+                    "value": "2048"
+                }
+            ]
+        },
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "5270c2da-0b8a-4b2a-9fb3-f79ab83a5370",
+            "name": "CN=localhost",
+            "cryptoProperties": {
+                "assetType": "certificate",
+                "certificateProperties": {
+                    "subjectName": "CN=localhost",
+                    "issuerName": "CN=localhost",
+                    "notValidBefore": "2026-12-31T11:07:06Z",
+                    "notValidAfter": "2027-01-01T11:07:06Z",
+                    "signatureAlgorithmRef": "294d6461-fd7a-409a-b54b-6c321e518841",
+                    "subjectPublicKeyRef": "a84aa688-e3ea-42ca-95e9-8c581de4043d"
+                }
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "tls"
+                },
+                {
+                    "name": "cryptobom-guard:host",
+                    "value": "127.0.0.1:8448"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "nginx"
+                },
+                {
+                    "name": "cryptobom-guard:parent_asset_ref",
+                    "value": "6965d04d-cce1-48ca-889d-ce8785639114"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "unknown"
+                }
+            ]
+        }
+    ]
+}

@@ -709,9 +709,22 @@ banned_algorithms:
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_oversized_file_is_skipped(self):
+        # Security hardening: oversized supported AST source files (e.g. .py)
+        # must fail closed (exit 2) when AST enforcement is enabled rather than
+        # silently passing. Unrelated non-AST files remain skipped with warning.
         self.init_base()
         self.write("big.py", "hash = hashlib.md5(data)\n" + "x" * 100 + "\n")
-        self.commit("big file")
+        self.commit("big supported source file")
+        result = self.run_gate(
+            "--base", "HEAD~1", "--head", "HEAD", "--max-file-bytes", "10"
+        )
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("exceeds limit", result.stderr)
+
+    def test_oversized_unrelated_file_is_still_skipped(self):
+        self.init_base()
+        self.write("notes.txt", "hash = hashlib.md5(data)\n" + "x" * 100 + "\n")
+        self.commit("big unrelated file")
         result = self.run_gate(
             "--base", "HEAD~1", "--head", "HEAD", "--max-file-bytes", "10"
         )

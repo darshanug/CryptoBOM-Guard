@@ -13,7 +13,7 @@ INPUT_FILE = BASE_DIR / "common-findings.json"
 OUTPUT_FILE = BASE_DIR / "cbom-output.json"
 
 
-def load_findings(file_path):
+def load_findings(file_path, allow_incomplete=False):
     with open(file_path, "r", encoding="utf-8") as file:
         data = json.load(file)
 
@@ -26,14 +26,21 @@ def load_findings(file_path):
     if not isinstance(data["findings"], list):
         raise ValueError("Findings must be a list.")
 
+    scan_status = data.get("scan_status")
+    if scan_status == "incomplete" and not allow_incomplete:
+        raise ValueError(
+            f"Incomplete scanner report rejected: {file_path} "
+            "(pass --allow-incomplete to ingest partial findings)."
+        )
+
     return data["findings"]
 
 
-def load_multiple_findings(file_paths):
+def load_multiple_findings(file_paths, allow_incomplete=False):
     combined_findings = []
 
     for file_path in file_paths:
-        findings = load_findings(file_path)
+        findings = load_findings(file_path, allow_incomplete=allow_incomplete)
 
         print(f"Loaded {len(findings)} findings from {file_path}")
 
@@ -60,11 +67,19 @@ def main():
         help="Structured remediation recommendation report"
     )
 
+    parser.add_argument(
+        "--allow-incomplete",
+        action="store_true",
+        help="Allow ingestion of partial findings from reports with scan_status='incomplete'"
+    )
+
     args = parser.parse_args()
     input_files = args.inputs or [INPUT_FILE]
 
     try:
-        findings = load_multiple_findings(input_files)
+        findings = load_multiple_findings(
+            input_files, allow_incomplete=args.allow_incomplete
+        )
 
         valid_findings = []
         invalid_count = 0

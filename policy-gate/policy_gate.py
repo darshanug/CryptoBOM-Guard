@@ -515,11 +515,26 @@ def _scan_ast_text(text: str, normalized_path: str, policy: Policy) -> List[Viol
     lang = scanner.EXT_LANG.get(suffix)
     if lang is None:
         return []
+    if not hasattr(scanner, "scan_source_with_meta"):
+        raise GateError(
+            "AST scanner is missing required scan_source_with_meta() interface"
+        )
     try:
-        findings = scanner.scan_source(text, lang, normalized_path)
+        findings, has_parse_error = scanner.scan_source_with_meta(
+            text, lang, normalized_path
+        )
     except Exception as exc:
         raise GateError(f"AST scan failed for {normalized_path}: {exc}") from exc
+    if has_parse_error:
+        raise GateError(
+            f"AST syntax error in {normalized_path}: reliable analysis unavailable"
+        )
     return ast_findings_to_violations(findings, policy)
+
+
+SUPPORTED_AST_EXTENSIONS = frozenset({
+    ".py", ".java", ".go", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hh",
+})
 
 
 def scan_bytes(
@@ -529,12 +544,18 @@ def scan_bytes(
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
     use_ast: bool = False,
 ) -> List[Violation]:
-    """Scan raw file bytes, applying the same skips as the CLI."""
+    """Scan raw file bytes; fail closed on unanalyzable supported source files when AST is enabled."""
     resolved = _coerce_policy(policy)
     normalized = _normalize_path(rel_path)
     if is_excluded(resolved, normalized):
         return []
+    is_supported_source = Path(normalized).suffix.lower() in SUPPORTED_AST_EXTENSIONS
     if len(data) > max_file_bytes:
+        if use_ast and is_supported_source:
+            raise GateError(
+                f"supported source file {normalized} exceeds limit "
+                f"({len(data)} > {max_file_bytes} bytes); reliable AST analysis unavailable"
+            )
         print(
             f"[policy-gate] WARNING: skipping {normalized}: {len(data)} bytes "
             f"exceeds limit {max_file_bytes}",
@@ -542,8 +563,21 @@ def scan_bytes(
         )
         return []
     if is_probably_binary(data):
+        if use_ast and is_supported_source:
+            raise GateError(
+                f"supported source file {normalized} appears binary; "
+                "reliable AST analysis unavailable"
+            )
         return []
-    text = data.decode("utf-8-sig", errors="replace")
+    if use_ast and is_supported_source:
+        try:
+            text = data.decode("utf-8-sig", errors="strict")
+        except UnicodeDecodeError as exc:
+            raise GateError(
+                f"supported source file {normalized} is not valid UTF-8: {exc}"
+            ) from exc
+    else:
+        text = data.decode("utf-8-sig", errors="replace")
     violations = scan_text(text, normalized, resolved)
     if use_ast:
         violations.extend(_scan_ast_text(text, normalized, resolved))
@@ -560,12 +594,20 @@ def scan_file(
     abs_path = os.path.join(repo, rel_path)
     if not os.path.isfile(abs_path):
         return []
+    is_supported_source = Path(_normalize_path(rel_path)).suffix.lower() in SUPPORTED_AST_EXTENSIONS
     try:
         size = os.path.getsize(abs_path)
     except OSError as exc:
+        if use_ast and is_supported_source:
+            raise GateError(f"cannot stat supported source file {rel_path}: {exc}") from exc
         print(f"[policy-gate] WARNING: cannot stat {rel_path}: {exc}", file=sys.stderr)
         return []
     if size > max_file_bytes:
+        if use_ast and is_supported_source:
+            raise GateError(
+                f"supported source file {rel_path} exceeds limit "
+                f"({size} > {max_file_bytes} bytes); reliable AST analysis unavailable"
+            )
         print(
             f"[policy-gate] WARNING: skipping {rel_path}: {size} bytes "
             f"exceeds limit {max_file_bytes}",
@@ -574,8 +616,10 @@ def scan_file(
         return []
     try:
         with open(abs_path, "rb") as handle:
-            data = handle.read()
+            data = handle.read(max_file_bytes + 1)
     except OSError as exc:
+        if use_ast and is_supported_source:
+            raise GateError(f"cannot read supported source file {rel_path}: {exc}") from exc
         print(f"[policy-gate] WARNING: cannot read {rel_path}: {exc}", file=sys.stderr)
         return []
     return scan_bytes(data, rel_path, policy, max_file_bytes, use_ast=use_ast)
@@ -826,6 +870,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
                 raise GateError(f"failed to read --ast-findings: {exc}") from exc
             if isinstance(raw_ast, dict) and isinstance(raw_ast.get("findings"), list):
+                if raw_ast.get("scan_status") == "incomplete":
+                    raise GateError(
+                        "external --ast-findings report is incomplete; "
+                        "reliable enforcement unavailable"
+                    )
                 ast_list = raw_ast["findings"]
             elif isinstance(raw_ast, list):
                 ast_list = raw_ast

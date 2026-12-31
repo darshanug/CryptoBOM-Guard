@@ -9,7 +9,9 @@ Usage:
 import argparse
 import ast
 import json
+import os
 import re
+import stat
 import sys
 from collections import Counter
 from pathlib import Path
@@ -49,6 +51,13 @@ NODE_KINDS = {
 }
 
 SKIP_DIRS = {".git", "node_modules", "target", "venv", ".venv", "__pycache__", "vendor"}
+
+# Match policy-gate's 2 MiB per-file default; cap aggregate traversal & reads.
+DEFAULT_MAX_FILE_BYTES = 2 * 1024 * 1024
+DEFAULT_MAX_TOTAL_BYTES = 128 * 1024 * 1024
+DEFAULT_MAX_VISITED_ENTRIES = 50_000
+DEFAULT_MAX_SOURCE_FILES = 10_000
+DEFAULT_MAX_DEPTH = 64
 
 # compile every regex once
 COMPILED = [(rule, re.compile(rule.pattern)) for rule in RULES]
@@ -674,10 +683,11 @@ def _extract_contextual_key_size(node, lang, rule, src_bytes, go_aes_bindings):
     return None
 
 
-def scan_source(src, lang, rel_path):
-    """Scan one file's text and return a list of finding dicts."""
+def scan_source_with_meta(src, lang, rel_path):
+    """Scan one file's text and return (findings, has_parse_error)."""
     src_bytes = src.encode("utf-8")
     tree = PARSERS[lang].parse(src_bytes)
+    has_parse_error = bool(tree.root_node.has_error)
     import_kinds, call_kinds = NODE_KINDS[lang]
     java_string_bindings = (
         _java_string_bindings(tree.root_node, src_bytes)
@@ -826,30 +836,243 @@ def scan_source(src, lang, rel_path):
                 "rule_id": rule_id,
                 "evidence": lines[line_no - 1].strip()[:140],
             })
+    return findings, has_parse_error
+
+
+def scan_source(src, lang, rel_path):
+    """Scan one file's text and return a list of finding dicts."""
+    findings, _ = scan_source_with_meta(src, lang, rel_path)
     return findings
 
 
-def scan_path(root):
-    """Scan a file or folder. Returns (number of files scanned, findings)."""
+def _is_within_root(candidate_path, canon_root):
+    """Return True if resolved candidate_path is equal to or inside canon_root."""
+    try:
+        resolved = candidate_path.resolve(strict=True)
+    except OSError:
+        return False
+    return resolved == canon_root or canon_root in resolved.parents
+
+
+def _is_reparse_point(path):
+    """Return True for symlinks and Windows NTFS junctions/reparse points."""
+    try:
+        if path.is_symlink():
+            return True
+        lst = os.lstat(path)
+    except OSError:
+        return False
+    attrs = getattr(lst, "st_file_attributes", 0)
+    reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
+    return bool(attrs & reparse_flag)
+
+
+def _read_bounded_utf8(path, max_file_bytes, canon_root=None):
+    """Lstat/fstat + identity check before bounded read; return (text, skip_reason, bytes_read)."""
+    if _is_reparse_point(path):
+        return None, "symlink-or-reparse-point-not-followed", 0
+    if canon_root is not None and not _is_within_root(path, canon_root):
+        return None, "outside-scan-root", 0
+    try:
+        st = os.lstat(path)
+    except OSError as exc:
+        return None, f"unreadable: {exc}", 0
+    if not stat.S_ISREG(st.st_mode):
+        return None, "not-a-regular-file", 0
+    if st.st_size > max_file_bytes:
+        return None, f"oversized ({st.st_size} bytes > limit {max_file_bytes})", 0
+
+    open_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(str(path), open_flags)
+    except OSError as exc:
+        return None, f"unreadable: {exc}", 0
+
+    raw = b""
+    try:
+        with os.fdopen(fd, "rb") as handle:
+            fst = os.fstat(handle.fileno())
+            if not stat.S_ISREG(fst.st_mode):
+                return None, "not-a-regular-file", 0
+            if st.st_ino != 0 and (fst.st_ino != st.st_ino or fst.st_dev != st.st_dev):
+                return None, "file-replaced-during-open", 0
+            raw = handle.read(max_file_bytes + 1)
+    except OSError as exc:
+        return None, f"unreadable: {exc}", len(raw)
+
+    consumed = len(raw)
+    if consumed > max_file_bytes:
+        return None, f"grew-during-read (>{max_file_bytes} bytes)", consumed
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        return None, f"invalid-utf8: {exc}", consumed
+    return text, None, consumed
+
+
+def scan_path_with_stats(
+    root,
+    max_file_bytes=DEFAULT_MAX_FILE_BYTES,
+    max_total_bytes=DEFAULT_MAX_TOTAL_BYTES,
+    max_visited_entries=DEFAULT_MAX_VISITED_ENTRIES,
+    max_source_files=DEFAULT_MAX_SOURCE_FILES,
+    max_depth=DEFAULT_MAX_DEPTH,
+):
+    """Incrementally scan a file or folder with strict bounds. Returns (scanned, findings, stats)."""
+    for name, val in (
+        ("max_file_bytes", max_file_bytes),
+        ("max_total_bytes", max_total_bytes),
+        ("max_visited_entries", max_visited_entries),
+        ("max_source_files", max_source_files),
+        ("max_depth", max_depth),
+    ):
+        if isinstance(val, bool) or not isinstance(val, int) or val <= 0:
+            raise ValueError(f"{name} must be a positive integer")
+
     root = Path(root)
-    files = [root] if root.is_file() else sorted(
-        p for p in root.rglob("*")
-        if p.is_file() and not (SKIP_DIRS & set(p.relative_to(root).parts[:-1]))
-    )
+    skipped = []
+    parse_errors = []
     scanned = 0
+    visited_entries = 0
+    total_bytes_read = 0
     findings = []
-    for path in files:
-        lang = EXT_LANG.get(path.suffix.lower())
-        if lang is None:
-            continue
-        try:
-            src = path.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
-            continue  # skip binary / unreadable files
-        rel = path.relative_to(root).as_posix() if root.is_dir() else path.name
-        findings.extend(scan_source(src, lang, rel))
+
+    def _finish():
+        findings.sort(key=lambda f: (f["file"], f["line"]))
+        status = "incomplete" if (skipped or parse_errors) else "complete"
+        stats = {
+            "status": status,
+            "scanned_files": scanned,
+            "visited_entries": visited_entries,
+            "skipped_files": skipped,
+            "parse_errors": parse_errors,
+            "total_bytes_read": total_bytes_read,
+            "max_file_bytes": max_file_bytes,
+            "max_total_bytes": max_total_bytes,
+            "max_visited_entries": max_visited_entries,
+            "max_source_files": max_source_files,
+            "max_depth": max_depth,
+        }
+        return scanned, findings, stats
+
+    def _scan_one(fp, rel, canon_root):
+        nonlocal scanned, total_bytes_read
+        if scanned >= max_source_files:
+            reason = f"exceeds-max-source-files ({max_source_files})"
+            skipped.append({"file": rel, "reason": reason})
+            print(f"[warn] skipping {rel}: {reason}", file=sys.stderr)
+            return
+        remaining = max_total_bytes - total_bytes_read
+        if remaining <= 0:
+            reason = f"exceeds-max-total-bytes ({max_total_bytes})"
+            skipped.append({"file": rel, "reason": reason})
+            print(f"[warn] skipping {rel}: {reason}", file=sys.stderr)
+            return
+        effective_limit = min(max_file_bytes, remaining)
+        src, skip_reason, consumed = _read_bounded_utf8(fp, effective_limit, canon_root=canon_root)
+        # Count bytes actually consumed even when decode or growth checks fail.
+        total_bytes_read += consumed
+        if skip_reason is not None:
+            skipped.append({"file": rel, "reason": skip_reason})
+            print(f"[warn] skipping {rel}: {skip_reason}", file=sys.stderr)
+            return
+        lang = EXT_LANG.get(fp.suffix.lower())
+        file_findings, has_error = scan_source_with_meta(src, lang, rel)
+        if has_error:
+            parse_errors.append({"file": rel, "reason": "syntax-error"})
+            print(f"[warn] partial parse (syntax error): {rel}", file=sys.stderr)
+        findings.extend(file_findings)
         scanned += 1
-    findings.sort(key=lambda f: (f["file"], f["line"]))
+
+    if _is_reparse_point(root):
+        skipped.append({"file": root.name, "reason": "symlink-not-followed"})
+        print(f"[warn] skipping {root}: symlink-not-followed", file=sys.stderr)
+        return _finish()
+
+    try:
+        canon_root = root.resolve(strict=True)
+    except OSError as exc:
+        skipped.append({"file": str(root), "reason": f"unreadable: {exc}"})
+        print(f"[warn] skipping {root}: unreadable: {exc}", file=sys.stderr)
+        return _finish()
+
+    if root.is_file():
+        visited_entries = 1
+        if EXT_LANG.get(root.suffix.lower()) is not None:
+            _scan_one(root, root.name, canon_root)
+        return _finish()
+
+    def _on_walk_error(err):
+        bad_path = getattr(err, "filename", None) or str(root)
+        skipped.append({"file": str(bad_path), "reason": f"walk-error: {err}"})
+        print(f"[warn] directory traversal error at {bad_path}: {err}", file=sys.stderr)
+
+    stop_traversal = False
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False, onerror=_on_walk_error):
+        if stop_traversal:
+            break
+        dir_p = Path(dirpath)
+        rel_dir = dir_p.relative_to(root)
+        depth = 0 if rel_dir == Path(".") else len(rel_dir.parts)
+
+        kept_dirs = []
+        for d in sorted(dirnames):
+            visited_entries += 1
+            if visited_entries > max_visited_entries:
+                skipped.append({"file": str(rel_dir / d), "reason": f"exceeds-max-visited-entries ({max_visited_entries})"})
+                print(f"[warn] stopping traversal: exceeds-max-visited-entries ({max_visited_entries})", file=sys.stderr)
+                stop_traversal = True
+                break
+            if d in SKIP_DIRS:
+                continue
+            dp = dir_p / d
+            rel_sub = dp.relative_to(root).as_posix()
+            if depth + 1 > max_depth:
+                skipped.append({"file": rel_sub, "reason": f"exceeds-max-depth ({max_depth})"})
+                print(f"[warn] skipping {rel_sub}: exceeds-max-depth ({max_depth})", file=sys.stderr)
+                continue
+            if _is_reparse_point(dp):
+                skipped.append({"file": rel_sub, "reason": "symlink-dir-not-followed"})
+                print(f"[warn] skipping {rel_sub}: symlink-dir-not-followed", file=sys.stderr)
+                continue
+            if not _is_within_root(dp, canon_root):
+                skipped.append({"file": rel_sub, "reason": "outside-scan-root"})
+                print(f"[warn] skipping {rel_sub}: outside-scan-root", file=sys.stderr)
+                continue
+            kept_dirs.append(d)
+        dirnames[:] = kept_dirs
+        if stop_traversal:
+            break
+
+        for fname in sorted(filenames):
+            visited_entries += 1
+            fp = dir_p / fname
+            rel = fp.relative_to(root).as_posix()
+            if visited_entries > max_visited_entries:
+                skipped.append({"file": rel, "reason": f"exceeds-max-visited-entries ({max_visited_entries})"})
+                print(f"[warn] stopping traversal: exceeds-max-visited-entries ({max_visited_entries})", file=sys.stderr)
+                stop_traversal = True
+                break
+            if EXT_LANG.get(fp.suffix.lower()) is None:
+                continue
+            if _is_reparse_point(fp):
+                skipped.append({"file": rel, "reason": "symlink-not-followed"})
+                print(f"[warn] skipping {rel}: symlink-not-followed", file=sys.stderr)
+                continue
+            if not _is_within_root(fp, canon_root):
+                skipped.append({"file": rel, "reason": "outside-scan-root"})
+                print(f"[warn] skipping {rel}: outside-scan-root", file=sys.stderr)
+                continue
+            _scan_one(fp, rel, canon_root)
+
+    return _finish()
+
+
+def scan_path(root, max_file_bytes=DEFAULT_MAX_FILE_BYTES, max_total_bytes=DEFAULT_MAX_TOTAL_BYTES):
+    """Scan a file or folder. Returns (number of files scanned, findings)."""
+    scanned, findings, _ = scan_path_with_stats(
+        root, max_file_bytes=max_file_bytes, max_total_bytes=max_total_bytes
+    )
     return scanned, findings
 
 
@@ -857,15 +1080,75 @@ def main():
     ap = argparse.ArgumentParser(description="CryptoBOM-Guard Tree-sitter scanner")
     ap.add_argument("path", help="file or folder to scan")
     ap.add_argument("--out", help="write JSON report to this file")
+    ap.add_argument(
+        "--max-file-bytes",
+        type=int,
+        default=DEFAULT_MAX_FILE_BYTES,
+        help=f"maximum source file size in bytes (default {DEFAULT_MAX_FILE_BYTES})",
+    )
+    ap.add_argument(
+        "--max-total-bytes",
+        type=int,
+        default=DEFAULT_MAX_TOTAL_BYTES,
+        help=f"maximum aggregate bytes scanned per directory (default {DEFAULT_MAX_TOTAL_BYTES})",
+    )
+    ap.add_argument(
+        "--max-visited-entries",
+        type=int,
+        default=DEFAULT_MAX_VISITED_ENTRIES,
+        help=f"maximum filesystem entries visited (default {DEFAULT_MAX_VISITED_ENTRIES})",
+    )
+    ap.add_argument(
+        "--max-source-files",
+        type=int,
+        default=DEFAULT_MAX_SOURCE_FILES,
+        help=f"maximum supported source files scanned (default {DEFAULT_MAX_SOURCE_FILES})",
+    )
+    ap.add_argument(
+        "--max-depth",
+        type=int,
+        default=DEFAULT_MAX_DEPTH,
+        help=f"maximum directory recursion depth (default {DEFAULT_MAX_DEPTH})",
+    )
+    ap.add_argument(
+        "--allow-incomplete",
+        action="store_true",
+        help="exit 0 instead of 2 when scan_status is incomplete (preserves partial findings)",
+    )
+    ap.add_argument(
+        "--fail-on-incomplete",
+        action="store_true",
+        help="deprecated alias (default behavior already exits with code 2 on incomplete scans)",
+    )
     args = ap.parse_args()
 
     if not Path(args.path).exists():
         sys.exit("Path not found: " + args.path)
 
-    scanned, findings = scan_path(args.path)
+    try:
+        scanned, findings, stats = scan_path_with_stats(
+            args.path,
+            max_file_bytes=args.max_file_bytes,
+            max_total_bytes=args.max_total_bytes,
+            max_visited_entries=args.max_visited_entries,
+            max_source_files=args.max_source_files,
+            max_depth=args.max_depth,
+        )
+    except ValueError as exc:
+        sys.exit(f"Invalid scanner configuration: {exc}")
 
     # human-readable summary
-    print("Scanned %d source files, %d findings" % (scanned, len(findings)), file=sys.stderr)
+    print(
+        "Scanned %d source files, %d findings (status=%s, skipped=%d, parse_errors=%d)"
+        % (
+            scanned,
+            len(findings),
+            stats["status"],
+            len(stats["skipped_files"]),
+            len(stats["parse_errors"]),
+        ),
+        file=sys.stderr,
+    )
     for sev, n in sorted(Counter(f["severity"] for f in findings).items()):
         print("  %-9s %d" % (sev, n), file=sys.stderr)
     for f in findings:
@@ -880,6 +1163,8 @@ def main():
         "version": __version__,
         "scanned_files": scanned,
         "total_findings": len(findings),
+        "scan_status": stats["status"],
+        "scan_completeness": stats,
         "findings": findings,
     }
     report = score_report(report)
@@ -889,6 +1174,9 @@ def main():
         print("JSON written to " + args.out, file=sys.stderr)
     else:
         print(text)
+
+    if stats["status"] != "complete" and not args.allow_incomplete:
+        sys.exit(2)
 
 
 if __name__ == "__main__":

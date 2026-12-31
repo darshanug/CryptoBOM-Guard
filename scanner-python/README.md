@@ -11,6 +11,22 @@ cryptographic imports, algorithm calls and key sizes as JSON.
 ## Run
     python ts_scanner.py samples --out findings.json
 
+Resource limits and completeness flags (CLI exits `2` on incomplete scans by
+default while still writing partial findings JSON):
+
+- `--max-file-bytes` (default `2097152` / 2 MiB, matching `policy-gate`)
+- `--max-total-bytes` (default `134217728` / 128 MiB; counts failed/growing reads)
+- `--max-visited-entries` (default `50000`)
+- `--max-source-files` (default `10000`)
+- `--max-depth` (default `64`)
+- `--allow-incomplete` (opt-in compatibility flag to exit `0` on incomplete scans)
+
+Filesystem security note: directory traversal uses `os.walk(..., followlinks=False)`
+with `onerror`, canonical root containment, Windows reparse-point checks, and
+`lstat`/`fstat` regular-file + inode/device checks. Windows Python does not
+provide kernel-atomic `O_NOFOLLOW`, so complete TOCTOU prevention is not claimed;
+symlink/junction tests use mocks on unprivileged Windows hosts.
+
 Static source-code findings use `source: "static"` and include `host: null`
 to match the shared findings format consumed by the CBOM engine.
 

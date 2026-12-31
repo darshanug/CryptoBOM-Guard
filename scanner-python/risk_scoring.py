@@ -113,13 +113,47 @@ def _fields_tokens(finding, field_names):
 
 
 def _is_valid_positive_key_size(value):
-    """Return True only for finite positive numbers (excluding booleans)."""
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and math.isfinite(value)
-        and value > 0
-    )
+    """Return True only for strictly positive integers (excluding booleans and floats)."""
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def _validate_key_size_for_algorithm(finding):
+    """Validate key_size using algorithm-aware bounds; return (is_valid, issue_msg)."""
+    key_size = finding.get("key_size")
+    if "key_size" not in finding or key_size is None:
+        return True, None
+    if not _is_valid_positive_key_size(key_size):
+        return False, f"invalid key_size {key_size!r} (must be a positive integer in bits)"
+
+    algo_tokens = _tokenize(finding.get("algorithm"))
+    if algo_tokens & PQC_TOKENS:
+        # Do not apply classical bit-length bounds to PQC parameter sets.
+        if key_size > 65536:
+            return False, f"implausible key_size {key_size!r} (exceeds 65536 bits)"
+        return True, None
+    if "AES" in algo_tokens:
+        if key_size not in {128, 192, 256}:
+            return False, f"invalid AES key_size {key_size!r} (expected 128, 192, or 256 bits)"
+        return True, None
+    if "3DES" in algo_tokens or "DESEDE" in algo_tokens:
+        if key_size not in {112, 128, 168, 192}:
+            return False, f"invalid 3DES key_size {key_size!r} (expected 112, 128, 168, or 192 bits)"
+        return True, None
+    if "DES" in algo_tokens:
+        if key_size > 64:
+            return False, f"invalid DES key_size {key_size!r} (expected <= 64 bits)"
+        return True, None
+    if algo_tokens & {"RSA", "DSA", "DH", "DIFFIEHELLMAN"}:
+        if key_size > 16384:
+            return False, f"implausible asymmetric key_size {key_size!r} (exceeds 16384 bits)"
+        return True, None
+    if algo_tokens & {"ECC", "ECDSA", "ECDH", "ED25519", "ED448", "X25519", "X448"}:
+        if key_size > 1024:
+            return False, f"implausible elliptic-curve key_size {key_size!r} (exceeds 1024 bits)"
+        return True, None
+    if key_size > 65536:
+        return False, f"implausible key_size {key_size!r} (exceeds 65536 bits)"
+    return True, None
 
 
 def _normalize_sensitivity(finding):
@@ -207,7 +241,7 @@ def classify_quantum(finding):
     if has_symmetric_or_hash:
         algo_tokens = _tokenize(finding.get("algorithm"))
         key_size = finding.get("key_size")
-        if "AES" in algo_tokens and _is_valid_positive_key_size(key_size):
+        if "AES" in algo_tokens and _is_valid_positive_key_size(key_size) and int(key_size) == key_size and int(key_size) in {128, 192, 256}:
             # Grover's algorithm halves effective symmetric key strength:
             # AES-128 (~64-bit effective) is meaningfully more exposed than AES-256 (~128-bit).
             if key_size < 256:
@@ -356,10 +390,9 @@ def score_finding(finding):
     risk_level = _risk_level_from_score(risk_score)
 
     key_size = finding.get("key_size")
-    key_size_issue = None
-    has_key_size_field = "key_size" in finding and key_size is not None
-    if has_key_size_field and not _is_valid_positive_key_size(key_size):
-        key_size_issue = f"invalid key_size {key_size!r} (must be a positive number in bits)"
+    key_size_valid, key_size_issue = _validate_key_size_for_algorithm(finding)
+    if not key_size_valid and status == "safe":
+        status = "unknown"
 
     reason = _build_risk_reason(
         finding, classification, quantum_exposure, severity, base, q_adj,
@@ -485,12 +518,20 @@ def score_report(report):
     scored["findings"] = scored_findings
     scored["service_risks"] = service_risks
     scored["service_risk_summary"] = service_summary
+    if isinstance(report, dict) and "scan_status" in report:
+        scored["scan_status"] = report["scan_status"]
+    if isinstance(report, dict) and "scan_completeness" in report:
+        scored["scan_completeness"] = deepcopy(report["scan_completeness"])
     scored["risk_scoring"] = {
         **existing_meta,
         "methodology": existing_meta.get("methodology", METHODOLOGY),
         "version": existing_meta.get("version", METHODOLOGY_VERSION),
         "formula_version": "cryptobom-risk-v2",
         "quantum_status_methodology": STATUS_METHODOLOGY,
+        "input_scan_status": (
+            report.get("scan_status", "unverified")
+            if isinstance(report, dict) else "unverified"
+        ),
         "unassigned_findings": unassigned_count,
         "thresholds": {
             "critical": 80,

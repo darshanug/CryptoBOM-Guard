@@ -270,7 +270,7 @@ Binary scanner: Earlier controlled audit completed; 9/9 selected controlled posi
 
 TLS fingerprinter: Controlled weak-TLS captures verified, including TLS 1.0, TLS 1.2 and TLS 1.3 with hybrid X25519MLKEM768 negotiation. A running Go TLS service on port 8447 was independently verified, fingerprinted and successfully mapped to the Go remediation service. The resulting recommendation was skipped because the Go template supports port 443 only. The five weak settings in the mock TLS configuration remain manually verified, not automatically detected.
 
-Automated remediation PR workflow: Mock GitHub API workflow passed, including branch creation, commit creation and pull-request creation simulation. All four publishing security regression tests passed. No live GitHub PR was created.
+Automated remediation PR workflow: Mock GitHub API workflow passed, including branch creation, commit creation and pull-request creation simulation. All four publishing security regression tests passed. A live GitHub PR was subsequently created on 31 December 2026: PR #2, Automated TLS remediation. It contains four generated service configuration files and recommendations.json. The demonstration used supplied fixture findings; scanner-to-PR provenance was not established.
 
 Evidence: Go TLS integration evidence is stored in evidence/go-tls/; mock PR workflow and security test output is stored in evidence/automated-pr/test-results.txt.
 
@@ -278,3 +278,28 @@ Consolidated report: Evidence collected and updated. Final team review and any r
 
 ## Status on 31 Dec 2026
 The five weak settings in samples/mock-repo/configs/tls.conf are still verified manually only. The 100% automated detection target is not yet met.
+
+
+### G. Live GitHub remediation PR validation
+
+Date: 31 December 2026
+
+A live GitHub publishing run successfully created:
+
+- Pull request: https://github.com/Afifafirdous/cryptobom-remediation-test/pull/2
+- Branch: remediation/demo-20261231-110431
+- Generated configuration files: 4 (nginx, Apache, Go and Java)
+- Structured recommendations: recommendations.json
+- Total uploaded files: 5
+- Findings processed: 4
+- Successful generations: 4
+- Skipped findings: 0
+
+The safe-service test was also repeated. The unsupported TLS finding was skipped, publishing stopped, and the pull-request count remained unchanged (2 before, 2 after).
+
+Evidence:
+- evidence/automated-pr/pr-2.json
+- evidence/automated-pr/publish.log
+- evidence/automated-pr/safe-service-test.log
+
+Limitation: The live PR demonstration used supplied fixture findings. It validates live GitHub publishing and generated remediation artifacts, but does not establish that the four PR findings originated directly from a fresh scanner run.

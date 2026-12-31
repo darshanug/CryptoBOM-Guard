@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseCBOM } from "./cbomParser.js";
+import { parseCBOM, parseScanStatus } from "./cbomParser.js";
+import { calculateRiskMetrics } from "./riskMetrics.js";
+import { createSnapshot } from "./scanHistory.js";
 import { parseObservations } from "./observationParser.js";
 import {
     MIN_REFRESH_INTERVAL_MS,
@@ -138,4 +140,64 @@ test("normalizeRefreshInterval guards NaN, Infinity, negative and non-numeric va
     assert.equal(normalizeRefreshInterval(null), MIN_REFRESH_INTERVAL_MS);
     assert.equal(normalizeRefreshInterval("5000"), MIN_REFRESH_INTERVAL_MS);
     assert.equal(normalizeRefreshInterval(5000), 5000);
+});
+
+test("parseScanStatus distinguishes incomplete, complete and unverified inventories", () => {
+    assert.equal(parseScanStatus({ metadata: { properties: [{ name: "cryptobom-guard:scan_status", value: "incomplete" }] } }), "incomplete");
+    assert.equal(parseScanStatus({ metadata: { properties: [{ name: "cryptobom-guard:scan_status", value: "complete" }] } }), "complete");
+    assert.equal(parseScanStatus({ metadata: { properties: [] } }), "unverified");
+    assert.equal(parseScanStatus({}), "unverified");
+});
+
+test("calculateRiskMetrics withholds readiness score for incomplete inventories", () => {
+    const allSafe = [{ quantumStatus: "safe" }, { quantumStatus: "safe" }];
+    assert.equal(calculateRiskMetrics(allSafe, { scanStatus: "complete" }).readiness, 100);
+    assert.equal(calculateRiskMetrics(allSafe, { scanStatus: "unverified" }).readiness, 100);
+    assert.equal(calculateRiskMetrics(allSafe, { scanStatus: "incomplete" }).readiness, null);
+});
+
+test("parseScanStatus resolves conflicting duplicate metadata conservatively", () => {
+    assert.equal(
+        parseScanStatus({
+            metadata: {
+                properties: [
+                    { name: "cryptobom-guard:scan_status", value: "complete" },
+                    { name: "cryptobom-guard:scan_status", value: "incomplete" }
+                ]
+            }
+        }),
+        "incomplete"
+    );
+    assert.equal(
+        parseScanStatus({
+            metadata: {
+                properties: [
+                    { name: "cryptobom-guard:scan_status", value: "complete" },
+                    { name: "cryptobom-guard:scan_status", value: "unverified" }
+                ]
+            }
+        }),
+        "unverified"
+    );
+    assert.equal(
+        parseScanStatus({
+            metadata: {
+                properties: [
+                    { name: "cryptobom-guard:scan_status", value: "complete" },
+                    { name: "cryptobom-guard:scan_status", value: "complete" }
+                ]
+            }
+        }),
+        "complete"
+    );
+});
+
+test("createSnapshot withholds readiness for incomplete inventories", () => {
+    const allSafe = [{ quantumStatus: "safe", riskScore: 10 }];
+    const incompleteSnap = createSnapshot(allSafe, "2026-12-31T00:00:00Z", { scanStatus: "incomplete" });
+    const completeSnap = createSnapshot(allSafe, "2026-12-31T00:00:01Z", { scanStatus: "complete" });
+    assert.equal(incompleteSnap.scanStatus, "incomplete");
+    assert.equal(incompleteSnap.readiness, null);
+    assert.equal(completeSnap.scanStatus, "complete");
+    assert.equal(completeSnap.readiness, 100);
 });

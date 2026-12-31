@@ -66,6 +66,32 @@ function toText(value) {
 
 const MAX_COMPONENTS = 5000;
 
+export function parseScanStatus(cbom) {
+    const properties = cbom?.metadata?.properties;
+    if (!Array.isArray(properties)) {
+        return "unverified";
+    }
+    const entries = properties.filter(
+        item => item && item.name === "cryptobom-guard:scan_status"
+    );
+    if (entries.length === 0) {
+        return "unverified";
+    }
+    const values = entries.map(entry =>
+        typeof entry.value === "string"
+            ? entry.value.trim().toLowerCase()
+            : ""
+    );
+    // Conservative conflict resolution: any incomplete marker wins.
+    if (values.includes("incomplete")) {
+        return "incomplete";
+    }
+    if (values.every(value => value === "complete")) {
+        return "complete";
+    }
+    return "unverified";
+}
+
 export function parseCBOM(cbom) {
     if (
         !cbom ||

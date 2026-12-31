@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { parseCBOM } from "../utils/cbomParser.js";
+import { parseCBOM, parseScanStatus } from "../utils/cbomParser.js";
 import { parseFindingCount } from "../utils/findingCount.js";
 import { parseObservations } from "../utils/observationParser.js";
 import {
@@ -72,6 +72,7 @@ export function useCBOM(refreshInterval = 5000) {
     const safeInterval = normalizeRefreshInterval(refreshInterval);
     const [assets, setAssets] = useState([]);
     const [findingCount, setFindingCount] = useState(null);
+    const [scanStatus, setScanStatus] = useState("unverified");
     const [observations, setObservations] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -111,17 +112,20 @@ export function useCBOM(refreshInterval = 5000) {
                     const parsedAssets = parseCBOM(data);
                     const parsedObservations = parseObservations(data);
                     const parsedFindingCount = parseFindingCount(data);
+                    const parsedScanStatus = parseScanStatus(data);
 
                     const now = new Date();
 
 setAssets(parsedAssets);
                     setObservations(parsedObservations);
                     setFindingCount(parsedFindingCount);
+                    setScanStatus(parsedScanStatus);
 setLastUpdated(now);
 
 const snapshot = createSnapshot(
     parsedAssets,
-    now.toISOString()
+    now.toISOString(),
+    { scanStatus: parsedScanStatus }
 );
 
 setHistory((previous) =>
@@ -163,6 +167,7 @@ setHistory((previous) =>
     return {
         assets,
         findingCount,
+        scanStatus,
         observations,
         loading,
         error,

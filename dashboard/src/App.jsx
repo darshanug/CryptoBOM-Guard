@@ -13,6 +13,7 @@ function App() {
     const {
         assets,
         findingCount,
+        scanStatus,
         observations,
         loading,
         error,
@@ -127,7 +128,14 @@ function App() {
                 ))}
             </section>
 
-            <QuantumReadiness assets={assets} />
+            {scanStatus === "incomplete" && (
+                <p className="refresh-warning" role="alert">
+                    Incomplete inventory: one or more scanner inputs did not
+                    complete. Quantum Readiness Score is withheld.
+                </p>
+            )}
+
+            <QuantumReadiness assets={assets} scanStatus={scanStatus} />
             <RiskTrend history={history} />
 
             <DependencyGraph assets={assets} />

@@ -1,5 +1,6 @@
 
-export function calculateRiskMetrics(assets) {
+export function calculateRiskMetrics(assets, options = {}) {
+    const scanStatus = options?.scanStatus ?? "unverified";
     const counts = {
         safe: 0,
         vulnerable: 0,
@@ -28,8 +29,11 @@ export function calculateRiskMetrics(assets) {
         ? (classified / total) * 100
         : null;
 
+    // Never display a readiness percentage for an explicitly incomplete inventory.
     const readiness =
-        total > 0 && classified === total
+        scanStatus !== "incomplete" &&
+        total > 0 &&
+        classified === total
             ? (counts.safe / total) * 100
             : null;
 
@@ -38,6 +42,7 @@ export function calculateRiskMetrics(assets) {
         classified,
         ...counts,
         coverage,
-        readiness
+        readiness,
+        scanStatus
     };
 }

@@ -13,7 +13,8 @@ INPUT_FILE = BASE_DIR / "common-findings.json"
 OUTPUT_FILE = BASE_DIR / "cbom-output.json"
 
 
-def load_findings(file_path, allow_incomplete=False):
+def load_findings_with_status(file_path, allow_incomplete=False):
+    """Read a scanner JSON file once and return (findings, scan_status)."""
     with open(file_path, "r", encoding="utf-8") as file:
         data = json.load(file)
 
@@ -26,27 +27,60 @@ def load_findings(file_path, allow_incomplete=False):
     if not isinstance(data["findings"], list):
         raise ValueError("Findings must be a list.")
 
-    scan_status = data.get("scan_status")
-    if scan_status == "incomplete" and not allow_incomplete:
-        raise ValueError(
-            f"Incomplete scanner report rejected: {file_path} "
-            "(pass --allow-incomplete to ingest partial findings)."
-        )
+    raw_status = data.get("scan_status")
+    if raw_status == "incomplete":
+        if not allow_incomplete:
+            raise ValueError(
+                f"Incomplete scanner report rejected: {file_path} "
+                "(pass --allow-incomplete to ingest partial findings)."
+            )
+        status = "incomplete"
+    elif raw_status == "complete":
+        status = "complete"
+    else:
+        # Historical reports omitting scan_status remain compatible but unverified.
+        status = "unverified"
 
-    return data["findings"]
+    return data["findings"], status
 
 
-def load_multiple_findings(file_paths, allow_incomplete=False):
+def load_findings(file_path, allow_incomplete=False):
+    findings, _ = load_findings_with_status(
+        file_path, allow_incomplete=allow_incomplete
+    )
+    return findings
+
+
+def load_multiple_findings_with_status(file_paths, allow_incomplete=False):
+    """Load multiple reports in a single pass and return (combined_findings, combined_status)."""
     combined_findings = []
+    statuses = []
 
     for file_path in file_paths:
-        findings = load_findings(file_path, allow_incomplete=allow_incomplete)
+        findings, status = load_findings_with_status(
+            file_path, allow_incomplete=allow_incomplete
+        )
+        statuses.append(status)
 
         print(f"Loaded {len(findings)} findings from {file_path}")
 
         combined_findings.extend(findings)
 
-    return combined_findings
+    if "incomplete" in statuses:
+        combined_status = "incomplete"
+    elif statuses and all(s == "complete" for s in statuses):
+        combined_status = "complete"
+    else:
+        combined_status = "unverified"
+
+    return combined_findings, combined_status
+
+
+def load_multiple_findings(file_paths, allow_incomplete=False):
+    findings, _ = load_multiple_findings_with_status(
+        file_paths, allow_incomplete=allow_incomplete
+    )
+    return findings
 
 
 def main():
@@ -77,7 +111,7 @@ def main():
     input_files = args.inputs or [INPUT_FILE]
 
     try:
-        findings = load_multiple_findings(
+        findings, combined_status = load_multiple_findings_with_status(
             input_files, allow_incomplete=args.allow_incomplete
         )
 
@@ -133,6 +167,10 @@ def main():
 
         # Generate and save CycloneDX CBOM
         cbom = generate_cbom(unique_findings)
+        cbom.setdefault("metadata", {}).setdefault("properties", []).append({
+            "name": "cryptobom-guard:scan_status",
+            "value": combined_status,
+        })
         save_cbom(cbom, OUTPUT_FILE)
 
         print("\nCBOM generated successfully.")

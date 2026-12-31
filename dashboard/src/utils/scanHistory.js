@@ -2,7 +2,8 @@ import { calculateQuantumMetrics } from "./quantumMetrics.js";
 
 import { calculateRiskMetrics } from "./riskMetrics.js";
 
-export function createSnapshot(assets, timestamp) {
+export function createSnapshot(assets, timestamp, options = {}) {
+    const scanStatus = options?.scanStatus ?? "unverified";
     const scoredAssets = assets.filter(
         (asset) =>
             Number.isFinite(asset.riskScore) &&
@@ -17,10 +18,11 @@ export function createSnapshot(assets, timestamp) {
         ) / scoredAssets.length
         : null;
 
-    const metrics = calculateRiskMetrics(assets);
+    const metrics = calculateRiskMetrics(assets, { scanStatus });
 
     return {
         timestamp,
+        scanStatus,
         totalAssets: assets.length,
         scoredAssets: scoredAssets.length,
         averageRisk,

@@ -1,9 +1,9 @@
 import { calculateRiskMetrics } from "../utils/riskMetrics.js";
 import { calculateQuantumMetrics } from "../utils/quantumMetrics.js";
 
-function QuantumReadiness({ assets }) {
+function QuantumReadiness({ assets, scanStatus = "unverified" }) {
     const metrics = calculateQuantumMetrics(assets);
-    const readiness = calculateRiskMetrics(assets);
+    const readiness = calculateRiskMetrics(assets, { scanStatus });
 
     const categories = [
         {
@@ -59,9 +59,13 @@ function QuantumReadiness({ assets }) {
             </p>
 
             <p className="readiness-notice">
-                {readiness.readiness === null
-                    ? "Readiness requires verified safety classifications for all asset entries."
-                    : "Readiness is based on the supplied safety classifications."}
+                {scanStatus === "incomplete"
+                    ? "Incomplete inventory: readiness score is withheld because one or more scanner inputs did not complete."
+                    : readiness.readiness === null
+                        ? "Readiness requires verified safety classifications for all asset entries."
+                        : scanStatus === "unverified"
+                            ? "Readiness is based on the supplied safety classifications (input scan completeness unverified)."
+                            : "Readiness is based on the supplied safety classifications."}
             </p>
 
             <h2>Quantum Exposure Assessment</h2>

@@ -67,6 +67,68 @@ class AstPolicyGateIntegrationTests(unittest.TestCase):
         code = b"import hashlib as h\nh.md5(b'old')\n"
         self.assertEqual(policy_gate.scan_bytes(code, "legacy.py", policy, use_ast=True), [])
 
+    def test_line_scoped_reference_allowlist_does_not_suppress_ast_call(self):
+        policy = {
+            **self.policy,
+            "allowlist": [
+                {
+                    "file": "app.py",
+                    "algorithm": "MD5",
+                    "lines": [2],
+                    "justification": "Algorithm name reference only, not a call.",
+                }
+            ],
+        }
+        code = b"import hashlib\nhashlib.md5(b'weak')\n"
+        # The text/regex channel alone is suppressed on the listed line...
+        self.assertEqual(
+            policy_gate.scan_bytes(code, "app.py", policy, use_ast=False), []
+        )
+        # ...but an AST-detected call is never suppressed by a line-scoped
+        # reference exemption, even on that same line.
+        violations = policy_gate.scan_bytes(code, "app.py", policy, use_ast=True)
+        self.assertEqual(
+            [(violation.line, violation.algorithm) for violation in violations],
+            [(2, "MD5")],
+        )
+
+    def test_line_scoped_allowlist_does_not_hide_ast_3des_finding(self):
+        policy = {
+            "version": 1,
+            "banned_algorithms": [
+                {
+                    "id": "DES",
+                    "patterns": ["DES3"],
+                    "severity": "high",
+                    "replacement": "AES-256-GCM",
+                    "message": "DES/3DES are deprecated.",
+                }
+            ],
+            "allowlist": [
+                {
+                    "file": "legacy.py",
+                    "algorithm": "DES",
+                    "lines": [1, 2],
+                    "justification": "Algorithm names in reviewed reference lines.",
+                }
+            ],
+            "exclude_paths": [],
+        }
+        code = (
+            b"from Crypto.Cipher import DES3\n"
+            b"DES3.new(key, DES3.MODE_ECB)\n"
+        )
+        self.assertEqual(
+            policy_gate.scan_bytes(code, "legacy.py", policy, use_ast=False), []
+        )
+        violations = policy_gate.scan_bytes(
+            code, "legacy.py", policy, use_ast=True
+        )
+        self.assertEqual(
+            [(violation.line, violation.algorithm) for violation in violations],
+            [(2, "DES")],
+        )
+
     def test_cli_staged_ast_findings_flag_and_exit_codes(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "repo"

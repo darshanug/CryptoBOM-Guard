@@ -16,7 +16,8 @@ The gate is policy-driven: it does not guess. Every finding maps to a rule in
 - Regular-expression rules (`regex`) for short or ambiguous names such as `DES`,
   avoiding false positives like `DESCRIPTION`, `MODES` or `NODES`
 - Per-rule and global path scoping (`paths`, `exclude_paths`)
-- Allow-list entries with a **mandatory justification**
+- Allow-list entries with a **mandatory justification**, including optional
+  line-scoped reference exemptions that never hide AST-detected calls
 - Fail-fast policy validation with actionable diagnostics and a distinct
   configuration-error exit code
 - Deterministic, deduplicated, severity-tagged findings
@@ -100,6 +101,10 @@ allowlist:
   - file: "samples/mock-repo/*"
     algorithm: "DES"
     justification: "Intentional vulnerable fixture; not production code."
+  - file: "src/catalog.py"
+    algorithm: "MD5"
+    lines: [42]                      # optional reference-only line scope
+    justification: "Algorithm name appears only in a lookup table."
 ```
 
 ### Matching semantics
@@ -113,6 +118,13 @@ allowlist:
 - Path globs use `fnmatchcase` on normalized POSIX paths, so results are identical
   on Windows and Linux. In Python's `fnmatch`, `*` also matches `/`, so
   `reports/*` covers nested files.
+- Allow-list entries without `lines` exempt the whole matched file for that
+  algorithm, for data/fixtures/tests that only name or intentionally exercise
+  weak algorithms.
+- Optional `lines` (a non-empty list of 1-based line numbers) limits an entry to
+  reference-only text/regex matches on those exact lines. Line-scoped entries
+  are **never** applied to AST findings, so a genuine weak call detected by the
+  AST scanner remains a violation even on an allow-listed line.
 - Detector definition files (`policy-gate/policy.yaml`,
   `binary-scanner/signatures.json`, `binary-scanner/src/main.rs`) are always
   skipped by the gate, because they intentionally contain deprecated names.
@@ -131,6 +143,7 @@ message. Validation covers:
 - invalid severity values
 - invalid regular expressions
 - allow-list entries missing `file`, `algorithm` or `justification`
+- allow-list `lines` values that are not a non-empty list of positive integers
 - unknown keys (reported as warnings, because they are usually typos)
 
 ## Tests

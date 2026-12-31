@@ -26,3 +26,9 @@ rustc-ice-*.txt
 # Python generated files
 __pycache__/
 *.py[cod]
+
+# Local TLS lab private keys and generated remediation artifacts
+*.key
+remediation-bot/remediation-bot
+remediation-bot/generated/
+remediation-bot/service-map.json

@@ -9,6 +9,19 @@ Accepts critical, high, medium, low, info and unknown severity. Unknown severity
 ## Service Identification
 Requires explicit service metadata. Services are not inferred from port numbers. Findings without sufficient metadata are safely skipped with a reason.
 
+## Binary and Container Findings
+Accepts binary and container-layer findings and generates structured,
+review-only recommendations with status `review_required`.
+
+- Preserves scanner provenance, including file path, offset, layer ID,
+  matched signature, confidence and scanner.
+- Does not invent host, port or service metadata.
+- Does not generate service-specific remediation configurations for
+  binary or container-layer findings.
+- Signature presence alone does not establish active use or exploitability;
+  manual review is required.
+- GitHub publishing is blocked when review-required findings are present.
+
 ## Security
 - Finding ID, host and issue validation.
 - Path traversal and output containment protection.

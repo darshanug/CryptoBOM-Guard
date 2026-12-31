@@ -804,17 +804,107 @@ func TestPublishFilesCompletesMockGitHubPRWorkflow(t *testing.T) {
 	}
 }
 
+func TestNormalizeBinaryFindingsPreservesMetadata(t *testing.T) {
+	report := FindingReport{
+		Findings: []Finding{
+			{
+				SourceType:       "binary",
+				FilePath:         "weak_service.elf",
+				Offset:           "0x1234",
+				MatchedSignature: "MD5_INIT",
+				Algorithm:        "MD5",
+				Severity:         "warning",
+				Confidence:       "high",
+				Scanner:          "binary-scanner",
+				Evidence:         "Matched MD5 initialization constant",
+			},
+			{
+				SourceType:       "container_layer",
+				FilePath:         "image/layer.tar",
+				LayerID:          "layer_a",
+				MatchedSignature: "DES_TABLE",
+				Algorithm:        "DES",
+				Severity:         "high",
+				Confidence:       "high",
+				Scanner:          "binary-scanner",
+			},
+		},
+	}
+
+	normalizeFindings(&report)
+
+	binary := report.Findings[0]
+	if binary.Source != "binary" || binary.ID != "BIN-001" {
+		t.Fatalf("unexpected binary normalization: %+v", binary)
+	}
+	if binary.File == nil || *binary.File != "weak_service.elf" {
+		t.Fatalf("binary file path was not preserved: %+v", binary)
+	}
+	if binary.Host != "" || binary.Service != "" || binary.Port != 0 {
+		t.Fatalf("normalization invented service metadata: %+v", binary)
+	}
+
+	container := report.Findings[1]
+	if container.Source != "container_layer" || container.ID != "BIN-002" {
+		t.Fatalf("unexpected container normalization: %+v", container)
+	}
+	if container.LayerID != "layer_a" {
+		t.Fatalf("container layer ID was not preserved: %+v", container)
+	}
+}
+
+func TestBinaryRecommendationRequiresManualReview(t *testing.T) {
+	finding := Finding{
+		ID:               "BIN-001",
+		Source:           "binary",
+		FilePath:         "weak_service.elf",
+		Offset:           "0x1234",
+		MatchedSignature: "MD5_INIT",
+		Algorithm:        "MD5",
+		Severity:         "warning",
+		Confidence:       "high",
+		Scanner:          "binary-scanner",
+		Evidence:         "Matched MD5 initialization constant",
+	}
+
+	recommendation := binaryRecommendation(finding)
+
+	if recommendation.Status != "review_required" {
+		t.Fatalf("expected review_required, got %q", recommendation.Status)
+	}
+	if recommendation.FindingID != finding.ID {
+		t.Fatalf("finding ID not preserved: %+v", recommendation)
+	}
+	if recommendation.Source != finding.Source ||
+		recommendation.FilePath != finding.FilePath ||
+		recommendation.Offset != finding.Offset ||
+		recommendation.MatchedSignature != finding.MatchedSignature ||
+		recommendation.Scanner != finding.Scanner {
+		t.Fatalf("scanner metadata not preserved: %+v", recommendation)
+	}
+	if recommendation.Severity != "warning" {
+		t.Fatalf("warning severity was changed: %q", recommendation.Severity)
+	}
+	if recommendation.Host != "" || recommendation.Service != "" ||
+		recommendation.Port != 0 || recommendation.ConfigFile != "" {
+		t.Fatalf("binary recommendation invented remediation metadata: %+v", recommendation)
+	}
+	if recommendation.Action == "" || recommendation.Reason == "" {
+		t.Fatalf("missing review guidance: %+v", recommendation)
+	}
+}
+
 func TestLoadServiceMap(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "service-map.json")
-	data := []byte(`{"192.0.2.10:9443":"nginx"}`)
 
+	data := []byte(`{"192.0.2.10:9443":"nginx"}`)
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
 	}
 
 	mappings, err := loadServiceMap(path)
 	if err != nil {
-		t.Fatalf("loadServiceMap failed: %v", err)
+		t.Fatalf("loadServiceMap returned error: %v", err)
 	}
 
 	if mappings["192.0.2.10:9443"] != "nginx" {
@@ -827,21 +917,34 @@ func TestLoadServiceMapRejectsInvalidEntries(t *testing.T) {
 		name string
 		data string
 	}{
-		{"invalid endpoint", `{"invalid-endpoint":"nginx"}`},
-		{"invalid port", `{"192.0.2.10:70000":"nginx"}`},
-		{"unsupported service", `{"192.0.2.10:9443":"unknown-service"}`},
-		{"invalid JSON", `{"192.0.2.10:9443":`},
+		{
+			name: "invalid endpoint",
+			data: `{"invalid-endpoint":"nginx"}`,
+		},
+		{
+			name: "invalid port",
+			data: `{"192.0.2.10:70000":"nginx"}`,
+		},
+		{
+			name: "unsupported service",
+			data: `{"192.0.2.10:9443":"unknown-service"}`,
+		},
+		{
+			name: "invalid JSON",
+			data: `{"192.0.2.10:9443":`,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "service-map.json")
+
 			if err := os.WriteFile(path, []byte(tt.data), 0600); err != nil {
 				t.Fatal(err)
 			}
 
 			if _, err := loadServiceMap(path); err == nil {
-				t.Fatal("expected invalid mapping to be rejected")
+				t.Fatal("expected invalid service map to be rejected")
 			}
 		})
 	}
@@ -850,8 +953,20 @@ func TestLoadServiceMapRejectsInvalidEntries(t *testing.T) {
 func TestApplyServiceMap(t *testing.T) {
 	report := FindingReport{
 		Findings: []Finding{
-			{ID: "TLS-MAP-001", Host: "192.0.2.10", Port: 9443},
-			{ID: "TLS-MAP-002", Host: "192.0.2.11", Port: 9443},
+			{
+				ID:     "TLS-MAP-001",
+				Source: "tls",
+				Host:   "192.0.2.10",
+				Port:   9443,
+				Issue:  "TLS 1.0 enabled",
+			},
+			{
+				ID:     "TLS-MAP-002",
+				Source: "tls",
+				Host:   "192.0.2.11",
+				Port:   9443,
+				Issue:  "TLS 1.0 enabled",
+			},
 		},
 	}
 
@@ -860,15 +975,15 @@ func TestApplyServiceMap(t *testing.T) {
 	}
 
 	if err := applyServiceMap(&report, mappings); err != nil {
-		t.Fatal(err)
+		t.Fatalf("applyServiceMap returned error: %v", err)
 	}
 
 	if report.Findings[0].Service != "nginx" {
-		t.Fatalf("expected nginx, got %q", report.Findings[0].Service)
+		t.Fatalf("expected mapped service nginx, got %q", report.Findings[0].Service)
 	}
 
 	if report.Findings[1].Service != "" {
-		t.Fatalf("unmapped finding received service %q", report.Findings[1].Service)
+		t.Fatalf("unmapped finding should remain without service, got %q", report.Findings[1].Service)
 	}
 }
 
@@ -877,6 +992,7 @@ func TestApplyServiceMapRejectsServiceConflict(t *testing.T) {
 		Findings: []Finding{
 			{
 				ID:      "TLS-MAP-003",
+				Source:  "tls",
 				Host:    "192.0.2.10",
 				Port:    9443,
 				Service: "apache",
@@ -884,12 +1000,12 @@ func TestApplyServiceMapRejectsServiceConflict(t *testing.T) {
 		},
 	}
 
-	err := applyServiceMap(&report, map[string]string{
+	mappings := map[string]string{
 		"192.0.2.10:9443": "nginx",
-	})
+	}
 
-	if err == nil {
-		t.Fatal("expected service conflict to be rejected")
+	if err := applyServiceMap(&report, mappings); err == nil {
+		t.Fatal("expected conflicting service mapping to be rejected")
 	}
 }
 
@@ -905,15 +1021,15 @@ func TestApplyServiceMapPreservesExplicitService(t *testing.T) {
 		},
 	}
 
-	err := applyServiceMap(&report, map[string]string{
+	mappings := map[string]string{
 		"192.0.2.10:9443": "nginx",
-	})
+	}
 
-	if err != nil {
-		t.Fatalf("matching service was rejected: %v", err)
+	if err := applyServiceMap(&report, mappings); err != nil {
+		t.Fatalf("matching explicit service was rejected: %v", err)
 	}
 
 	if report.Findings[0].Service != "nginx" {
-		t.Fatal("explicit service was changed")
+		t.Fatalf("explicit service was unexpectedly changed: %q", report.Findings[0].Service)
 	}
 }

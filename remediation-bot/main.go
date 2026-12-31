@@ -30,21 +30,28 @@ var goTemplate string
 var javaTemplate string
 
 type Finding struct {
-	ReportedHost string   `json:"-"`
-	ID           string   `json:"id"`
-	Source       string   `json:"source"`
-	File         *string  `json:"file"`
-	Host         string   `json:"host"`
-	Line         *int     `json:"line"`
-	Port         int      `json:"port"`
-	Issue        string   `json:"issue"`
-	Severity     string   `json:"severity"`
-	Algorithm    string   `json:"algorithm"`
-	Library      *string  `json:"library"`
-	KeySize      *int     `json:"key_size"`
-	Service      string   `json:"service"`
-	Evidence     string   `json:"evidence"`
-	RiskScore    *float64 `json:"risk_score"`
+	ReportedHost     string   `json:"-"`
+	ID               string   `json:"id"`
+	Source           string   `json:"source"`
+	SourceType       string   `json:"source_type"`
+	File             *string  `json:"file"`
+	FilePath         string   `json:"file_path"`
+	Host             string   `json:"host"`
+	Line             *int     `json:"line"`
+	Port             int      `json:"port"`
+	Issue            string   `json:"issue"`
+	Severity         string   `json:"severity"`
+	Algorithm        string   `json:"algorithm"`
+	Library          *string  `json:"library"`
+	KeySize          *int     `json:"key_size"`
+	Service          string   `json:"service"`
+	Evidence         string   `json:"evidence"`
+	RiskScore        *float64 `json:"risk_score"`
+	Offset           string   `json:"offset"`
+	LayerID          string   `json:"layer_id"`
+	MatchedSignature string   `json:"matched_signature"`
+	Confidence       string   `json:"confidence"`
+	Scanner          string   `json:"scanner"`
 }
 
 type FindingReport struct {
@@ -56,6 +63,19 @@ func normalizeFindings(report *FindingReport) {
 		finding := &report.Findings[i]
 
 		finding.Source = strings.ToLower(strings.TrimSpace(finding.Source))
+		finding.SourceType = strings.ToLower(strings.TrimSpace(finding.SourceType))
+
+		// Accept the binary scanner's source_type field without
+		// inventing service, host, port, or vulnerability metadata.
+		if finding.Source == "" {
+			finding.Source = finding.SourceType
+		}
+
+		if finding.File == nil && finding.FilePath != "" {
+			filePath := finding.FilePath
+			finding.File = &filePath
+		}
+
 		finding.Service = strings.ToLower(strings.TrimSpace(finding.Service))
 		finding.Issue = strings.TrimSpace(finding.Issue)
 		finding.Algorithm = strings.TrimSpace(finding.Algorithm)
@@ -64,7 +84,9 @@ func normalizeFindings(report *FindingReport) {
 
 		// Preserve existing IDs. Do not invent vulnerability IDs
 		// for common findings.
-		if finding.ID == "" && finding.Source != "" {
+		if finding.ID == "" && (finding.Source == "binary" || finding.Source == "container_layer") {
+			finding.ID = fmt.Sprintf("BIN-%03d", i+1)
+		} else if finding.ID == "" && finding.Source != "" {
 			finding.ID = fmt.Sprintf("COMMON-%03d", i+1)
 		}
 
@@ -223,20 +245,89 @@ func determineRemediation(f Finding) (Remediation, error) {
 }
 
 type Recommendation struct {
-	FindingID       string   `json:"finding_id"`
-	Source          string   `json:"source"`
-	Service         string   `json:"service"`
-	Host            string   `json:"host"`
-	Port            int      `json:"port"`
-	Issue           string   `json:"issue"`
-	Severity        string   `json:"severity"`
-	RiskScore       *float64 `json:"risk_score,omitempty"`
-	RemediationType string   `json:"remediation_type,omitempty"`
-	Action          string   `json:"action,omitempty"`
-	Reason          string   `json:"reason,omitempty"`
-	ConfigFile      string   `json:"config_file,omitempty"`
-	Status          string   `json:"status"`
-	SkipReason      string   `json:"skip_reason,omitempty"`
+	FindingID        string   `json:"finding_id"`
+	Source           string   `json:"source"`
+	FilePath         string   `json:"file_path,omitempty"`
+	Offset           string   `json:"offset,omitempty"`
+	LayerID          string   `json:"layer_id,omitempty"`
+	MatchedSignature string   `json:"matched_signature,omitempty"`
+	Confidence       string   `json:"confidence,omitempty"`
+	Scanner          string   `json:"scanner,omitempty"`
+	Evidence         string   `json:"evidence,omitempty"`
+	Algorithm        string   `json:"algorithm,omitempty"`
+	Service          string   `json:"service"`
+	Host             string   `json:"host"`
+	Port             int      `json:"port"`
+	Issue            string   `json:"issue"`
+	Severity         string   `json:"severity"`
+	RiskScore        *float64 `json:"risk_score,omitempty"`
+	RemediationType  string   `json:"remediation_type,omitempty"`
+	Action           string   `json:"action,omitempty"`
+	Reason           string   `json:"reason,omitempty"`
+	ConfigFile       string   `json:"config_file,omitempty"`
+	Status           string   `json:"status"`
+	SkipReason       string   `json:"skip_reason,omitempty"`
+}
+
+func binaryRecommendation(f Finding) Recommendation {
+	signature := strings.ToUpper(strings.TrimSpace(f.MatchedSignature))
+	algorithm := strings.ToUpper(strings.TrimSpace(f.Algorithm))
+
+	action := "Review cryptographic usage manually"
+	reason := "A binary signature match establishes presence, not active use or exploitability. Verify call sites and runtime behavior before changing cryptographic configuration."
+
+	switch {
+	case strings.Contains(signature, "AES_SBOX"):
+		action = "Record AES implementation presence; no automatic change"
+		reason = "An AES substitution-table constant alone does not establish weak AES configuration or insecure key usage."
+
+	case strings.Contains(signature, "MD5") || algorithm == "MD5":
+		action = "Review MD5 usage and replace security-sensitive digest operations"
+		reason = "MD5 is unsuitable for security-sensitive collision-resistant hashing. Confirm the import is used and identify its purpose before changing it."
+
+	case strings.Contains(signature, "SHA1") || algorithm == "SHA-1":
+		action = "Review SHA-1 usage and migrate security-sensitive digest operations"
+		reason = "SHA-1 is deprecated for collision-resistant security uses. Confirm actual call sites and protocol context before changing it."
+
+	case strings.Contains(signature, "DES") || algorithm == "DES":
+		action = "Review DES usage and migrate to an approved modern cipher"
+		reason = "DES has an inadequate key size for modern security. Confirm actual use and compatibility requirements before migration."
+
+	case strings.Contains(signature, "RSA") || algorithm == "RSA":
+		action = "Review RSA key size, padding, and cryptographic usage"
+		reason = "An RSA OID or key-generation import does not establish an insecure key size or padding mode. Inspect actual parameters and call sites."
+	}
+
+	issue := strings.TrimSpace(f.Issue)
+	if issue == "" {
+		issue = "Binary signature detected: " + signature
+		if signature == "" {
+			issue = "Binary algorithm signature detected: " + algorithm
+		}
+	}
+
+	filePath := f.FilePath
+	if filePath == "" && f.File != nil {
+		filePath = *f.File
+	}
+
+	return Recommendation{
+		FindingID:        f.ID,
+		Source:           f.Source,
+		FilePath:         filePath,
+		Offset:           f.Offset,
+		LayerID:          f.LayerID,
+		MatchedSignature: f.MatchedSignature,
+		Confidence:       f.Confidence,
+		Scanner:          f.Scanner,
+		Evidence:         f.Evidence,
+		Algorithm:        f.Algorithm,
+		Issue:            issue,
+		Severity:         f.Severity,
+		Action:           action,
+		Reason:           reason,
+		Status:           "review_required",
+	}
 }
 
 func skippedRecommendation(f Finding, reason string) Recommendation {
@@ -623,12 +714,19 @@ func main() {
 
 	successful := 0
 	skipped := 0
+	reviewRequired := 0
 	recommendations := []Recommendation{}
 	generatedFiles := []string{}
 
 	for _, finding := range report.Findings {
 		fmt.Printf("\nFinding: %s\n", finding.ID)
-
+		if finding.Source == "binary" || finding.Source == "container_layer" {
+			recommendation := binaryRecommendation(finding)
+			fmt.Printf("REVIEW REQUIRED: %s\n", recommendation.Action)
+			recommendations = append(recommendations, recommendation)
+			reviewRequired++
+			continue
+		}
 		if err := validateRemediationMetadata(finding); err != nil {
 			fmt.Printf("SKIPPED: %v\n", err)
 			skipped++
@@ -651,6 +749,7 @@ func main() {
 		if finding.Severity == "info" {
 			fmt.Println("INFO ONLY: no remediation generated")
 			recommendations = append(recommendations, skippedRecommendation(finding, "informational finding"))
+			skipped++
 			continue
 		}
 
@@ -778,10 +877,11 @@ func main() {
 	fmt.Printf("Processed: %d\n", len(report.Findings))
 	fmt.Printf("Successful: %d\n", successful)
 	fmt.Printf("Skipped: %d\n", skipped)
+	fmt.Printf("Review required: %d\n", reviewRequired)
 
 	if *githubPublish {
-		if skipped > 0 || successful == 0 {
-			fmt.Fprintln(os.Stderr, "Publishing stopped: findings were skipped or no configurations were generated.")
+		if skipped > 0 || successful == 0 || reviewRequired > 0 {
+			fmt.Fprintln(os.Stderr, "Publishing stopped: skipped findings, review-required findings, or no configurations generated.")
 			os.Exit(1)
 		}
 

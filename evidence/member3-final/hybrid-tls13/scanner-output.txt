@@ -1,0 +1,31 @@
+
+ClientHello Detected!
+Legacy TLS Version: 0x0303
+Server Name (SNI):
+Supported TLS Versions:
+  0x0304
+Supported Groups:
+  0x11ec - X25519MLKEM768
+Cipher Suites Offered:
+  0x1301 - TLS_AES_128_GCM_SHA256
+  0x1302 - TLS_AES_256_GCM_SHA384
+  0x1303 - TLS_CHACHA20_POLY1305_SHA256
+
+ServerHello Detected!
+Legacy TLS Version: 0x0303
+Negotiated TLS Version: 0x0304
+Selected Cipher Suite: 0x1301 - TLS_AES_128_GCM_SHA256
+Negotiated Key Exchange Group: 0x11ec - X25519MLKEM768
+
+Connecting to server to inspect certificate metadata...
+Active certificate inspection failed: dial tcp 127.0.0.1:9443: connect: connection refused
+
+PCAP Analysis Complete
+File: /tmp/hybrid-mlkem.pcap
+Total packets: 13
+TCP packets: 13
+TCP packets containing data: 5
+TLS records detected: 5
+TLS handshake records: 2
+
+TLS findings saved to tls-findings.json

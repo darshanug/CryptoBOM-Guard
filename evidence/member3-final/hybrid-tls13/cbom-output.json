@@ -1,0 +1,121 @@
+{
+    "bomFormat": "CycloneDX",
+    "specVersion": "1.6",
+    "serialNumber": "urn:uuid:bd9c3400-8c2b-4886-b044-7b6e55c4b51f",
+    "version": 1,
+    "metadata": {
+        "timestamp": "2026-12-31T17:02:39.591559+00:00",
+        "properties": [
+            {
+                "name": "cryptobom-guard:finding_count",
+                "value": "1"
+            }
+        ],
+        "tools": {
+            "components": [
+                {
+                    "type": "application",
+                    "name": "CryptoBOM-Guard",
+                    "version": "0.1.0"
+                }
+            ]
+        }
+    },
+    "components": [
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "9eb4062d-81be-4b10-92d6-850307718930",
+            "name": "AES",
+            "cryptoProperties": {
+                "assetType": "algorithm"
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "tls"
+                },
+                {
+                    "name": "cryptobom-guard:host",
+                    "value": "127.0.0.1:9443"
+                },
+                {
+                    "name": "cryptobom-guard:key_size",
+                    "value": "128"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "unknown"
+                },
+                {
+                    "name": "cryptobom-guard:evidence",
+                    "value": "Negotiated protocol: TLS 1.3; Cipher suite: TLS_AES_128_GCM_SHA256; Key exchange: X25519MLKEM768; Encryption: AES-128-GCM; MAC: ; Negotiated group: X25519MLKEM768"
+                },
+                {
+                    "name": "cryptobom-guard:protocol",
+                    "value": "TLS 1.3"
+                },
+                {
+                    "name": "cryptobom-guard:cipher_suite",
+                    "value": "TLS_AES_128_GCM_SHA256"
+                },
+                {
+                    "name": "cryptobom-guard:key_exchange",
+                    "value": "X25519MLKEM768"
+                },
+                {
+                    "name": "cryptobom-guard:negotiated_group",
+                    "value": "X25519MLKEM768"
+                },
+                {
+                    "name": "cryptobom-guard:encryption_algorithm",
+                    "value": "AES-128-GCM"
+                },
+                {
+                    "name": "cryptobom-guard:id",
+                    "value": "TLS-127-0-0-1-9443-1301"
+                },
+                {
+                    "name": "cryptobom-guard:issue",
+                    "value": "TLS configuration observed; no supported remediation rule identified"
+                },
+                {
+                    "name": "cryptobom-guard:port",
+                    "value": "9443"
+                }
+            ]
+        },
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "abbfcdc1-2914-425b-9783-bf66eaf9c0be",
+            "name": "TLS 1.3",
+            "cryptoProperties": {
+                "assetType": "protocol",
+                "protocolProperties": {
+                    "type": "tls",
+                    "version": "1.3",
+                    "cryptoRefArray": [
+                        "9eb4062d-81be-4b10-92d6-850307718930"
+                    ]
+                }
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "tls"
+                },
+                {
+                    "name": "cryptobom-guard:host",
+                    "value": "127.0.0.1:9443"
+                },
+                {
+                    "name": "cryptobom-guard:parent_asset_ref",
+                    "value": "9eb4062d-81be-4b10-92d6-850307718930"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "unknown"
+                }
+            ]
+        }
+    ]
+}

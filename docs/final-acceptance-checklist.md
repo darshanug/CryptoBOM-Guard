@@ -48,7 +48,7 @@ Baseline commit: aab26be
 | Authoritative production service ownership & criticality mapping | Pending | Team |
 | Remote GitHub Actions verification & required branch protection | Pending | Repository owner |
 | Live remediation PR evidence | Pending | Member 3 |
-| Presentation, final rehearsal, updated dashboard screenshots, team approval & submission | Pending | Team |
+| Presentation, final rehearsal, team approval & submission | Pending (9 updated dashboard screenshots captured in `docs/demo-evidence/final/`) | Team |
 
 ## Scope and Limitations
 
@@ -205,3 +205,44 @@ Date: 30 December 2026 (baseline `0effc5f`)
 - Remediation bot dry-run generated an Nginx hardening preview for the actual TLS finding (`TLS-127-0-0-1-8444-002F`, normalized host `127.0.0.1`, port `8444`, `[CONTROLLED DEMO METADATA: service=nginx]`) and skipped the safe `ML-KEM-768` fixture.
 - Independent regression verification was performed on commit `dc05cbe` with **509 passing tests, 0 failures** across all eight module suites.
 - **Remaining external/non-local blockers**: Remote GitHub Actions verification, live GitHub PR creation (mocked/dry-run only), required branch protection, authoritative production service ownership metadata, updated dashboard screenshot capture, presentation, final rehearsal, team approval, and submission. Production/cloud deployment is outside the original required project scope.
+
+## Final Acceptance Verification (`integration/security-final`, 31 December 2026)
+
+*Latest recorded acceptance results (HEAD `4aeccd9`). Prior `0effc5f` (462 tests) and `dc05cbe` (509 tests) records above are preserved as historical baselines.*
+
+### Final Test Suite Counts (549/549 Passed)
+
+| Module | Passed | Failed |
+|---|---:|---:|
+| CBOM engine (`cbom`) | 167 | 0 |
+| React dashboard (`dashboard`) | 114 | 0 |
+| AST scanner & risk scoring (`scanner-python`) | 82 | 0 |
+| Policy gate (`policy-gate`) | 75 | 0 |
+| Binary scanner (`binary-scanner`, Windows) | 67 | 0 |
+| Remediation bot (`remediation-bot`, Go) | 25 | 0 |
+| Schema validation (`schema-validation`) | 12 | 0 |
+| TLS fingerprinter (`tls-fingerprinter`, Go) | 7 | 0 |
+| **Total** | **549** | **0** |
+
+### Pipeline, CBOM & Dashboard Evidence
+
+- **Independent AST audit**: 71/71 pass.
+- **Fresh AST scan** (`samples/mock-repo`): 8 files, 40 findings, 0 skipped, 0 parse errors, `scan_status: complete`.
+- **Binary scanner**: 13 findings (`samples/mock-repo/binary_fixtures`).
+- **TLS PCAP replay** (`weak-tls-lab/tls10.pcap`, not a live capture): 1 finding (`TLS 1.0 enabled`, `TLS_RSA_WITH_AES_128_CBC_SHA`).
+- **Controlled risk demonstration**: 2 findings (`payment-service [Tier-0 DEMO]`: `100 Critical`; `modern-tls-service [DEMO]`: `34 Low`).
+- **Combined CBOM**: 56 findings, 0 invalid, 44 cryptographic components, `scan_status: unverified` (not all contributing sources emit unified scan-completeness metadata). Both CycloneDX 1.6 validators passed.
+- **Published CBOM SHA-256** (`cbom/examples/combined-cbom.json` & `dashboard/public/cbom.json`, verified identical): `11193912C5424A2FB3E45EA26814DC1B51B5133C37789CC44AFA832369931620`.
+- **Dashboard metrics**: 44 assets, 17 observations, 65 graph nodes, 73 graph links, average risk `61.8` (`39` scored, `5` unscored), readiness classification coverage `29/44 (65.9%)`, Quantum Readiness Score `N/A`, quantum exposure coverage `39/44 (88.6%)`, MD5 filter `7 of 44`, remediation recommendation coverage `1/44 (2.3%)` (actual Nginx recommendation content and live remediation are not shown in the screenshots), `payment-service` (controlled demo) `100 Critical`, `nginx` `68 High`, `modern-tls-service` (controlled demo) `34 Low`.
+- **Dashboard screenshot evidence**: 9 approved final screenshots captured and documented in `docs/demo-evidence/README.md` (`docs/demo-evidence/final/`), preserving the 8 historical `30 December 2026` baseline screenshots.
+
+### Outstanding Limitations & Pending Items
+
+- Python/Tree-sitter AST implementation instead of originally proposed Rust AST.
+- Official 19-case mock audit: 13 automated active-usage detections, 1 header-presence detection, 5 manually verified configuration weaknesses.
+- Latest TLS evidence is PCAP replay, not a fresh live capture.
+- Remediation verified via mocked API tests and dry-run previews; live PR evidence pending.
+- Production policy allow-list correction and regression verification pending.
+- Remote CI and branch protection reported by team members, awaiting independent evidence verification.
+- Controlled demonstration metadata (`[DEMO]`) is not authoritative production metadata.
+- Final team approval, presentation, rehearsal, and submission pending.

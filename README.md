@@ -99,7 +99,7 @@ that require further end-to-end verification.
 Use the dependency manifests and individual module guides
 for installation details.
 
-## Quick Start: Integrated Inventory Demo
+## Quick Start: Integrated Inventory Demo (Windows PowerShell)
 
 Run the following commands from the repository root.
 
@@ -107,21 +107,19 @@ Install the CBOM dependencies:
 
     python -m pip install -r cbom/requirements.txt
 
-Generate an inventory from the committed scanner reports:
+Option A — Inspect the pre-validated published combined CBOM (`cbom/examples/combined-cbom.json`, 56 findings, 44 components, SHA-256 `11193912C5424A2FB3E45EA26814DC1B51B5133C37789CC44AFA832369931620`):
 
-    python cbom/cbom_engine.py findings-local.json binary-scanner/examples/cbom/binary-fixtures.json tls-fingerprinter/tls-findings.json
-
-Validate the generated inventory:
-
-    python cbom/schema_validator.py
-
-On Windows PowerShell, copy the inventory into the dashboard:
-
+    python schema-validation/validate_cbom.py cbom/examples/combined-cbom.json
     Copy-Item cbom/examples/combined-cbom.json dashboard/public/cbom.json -Force
 
-On Linux or macOS:
+Option B — Generate a new inventory to `cbom/cbom-output.json` from previously recorded scanner reports (this does **not** reproduce the exact published 56-finding acceptance dataset), validate it with both CycloneDX 1.6 validators, and publish it to the dashboard:
 
-    cp cbom/examples/combined-cbom.json dashboard/public/cbom.json
+    python cbom/cbom_engine.py findings-local.json binary-scanner/examples/cbom/binary-fixtures.json tls-fingerprinter/tls-findings.json
+    python cbom/schema_validator.py
+    python schema-validation/validate_cbom.py cbom/cbom-output.json
+    Copy-Item cbom/cbom-output.json dashboard/public/cbom.json -Force
+
+Note: `cbom/cbom_engine.py` writes to `cbom/cbom-output.json` (which `cbom/schema_validator.py` reads directly). It does **not** overwrite `cbom/examples/combined-cbom.json`. Running Option B replaces `dashboard/public/cbom.json`; re-run Option A to restore the published acceptance dataset to the dashboard. `cbom/requirements.txt` installs `jsonschema>=4.18,<5` (including `referencing`), covering both schema validators.
 
 Start the dashboard:
 
@@ -131,8 +129,7 @@ Start the dashboard:
 
 Open the local URL printed by Vite.
 
-This demonstration uses previously generated scanner reports.
-It does not perform a new live scan.
+Option B uses previously generated scanner reports unless you rerun the scanners first.
 
 ## Dashboard Capabilities
 
@@ -309,40 +306,65 @@ validated CBOM and dashboard evidence.
 
 ## Recorded Module Verification Results
 
-Verification date: 30 December 2026 (`integration/final-release`, independently verified on commit `dc05cbe`, baseline `0effc5f`).
+Verification date: 31 December 2026 (`integration/security-final`, HEAD `4aeccd9`).
 
 | Module | Passed tests |
 |---|---:|
-| AST scanner and risk scoring (`scanner-python`, Python/Tree-sitter*) | 60 |
-| Binary scanner (Windows) | 67 |
-| TLS fingerprinter (Go) | 7 |
-| Remediation engine (Go) | 25 |
-| CBOM engine (`cbom`) | 162 |
-| React dashboard (`dashboard`) | 102 |
-| CI/CD policy gate (`policy-gate`, incl. 6 AST integration tests) | 74 |
+| AST scanner and risk scoring (`scanner-python`, Python/Tree-sitter*) | 82 |
+| Binary scanner (`binary-scanner`, Windows) | 67 |
+| TLS fingerprinter (`tls-fingerprinter`, Go) | 7 |
+| Remediation bot (`remediation-bot`, Go) | 25 |
+| CBOM engine (`cbom`) | 167 |
+| React dashboard (`dashboard`) | 114 |
+| CI/CD policy gate (`policy-gate`) | 75 |
 | Independent schema validation (`schema-validation`) | 12 |
-| Total | 509 |
+| Total | 549 |
 
 *\*Disclosed deviation: the AST scanner is implemented with Python and Tree-sitter rather than the originally proposed Rust AST.*
 
-These results were collected across separate module test runs.
-Go counts represent top-level tests. The prior baseline total at
-`0effc5f` was 462 passing tests.
+These results were collected across separate module test runs (549/549 passed).
+Go counts represent top-level tests. Prior historical totals: `0effc5f` had 462
+passing tests; `dc05cbe` had 509 passing tests.
 
 Member 2 additionally reported 72 passing Linux binary scanner
 tests, including five Unix-specific tests. These are not added
 to the Windows total.
 
-### Final Audit Corrections Summary
+### Final End-to-End Acceptance Summary (31 December 2026)
 
-- **Independent 71-case AST audit**: 71/71 pass (up from historical baseline 37 pass / 34 fail).
+- **Independent 71-case AST audit**: 71/71 pass (historical baseline: 37 pass / 34 fail).
 - **Official 19-case mock-repo audit**: 19/19 accounted for — **13** automated active-usage detections, **1** automated header-presence detection (`#include <openssl/des.h>`), and **5** manually verified Nginx config entries.
-- **Risk scoring (`cryptobom-risk-v2` formula marker)**: sensitivity, retention, exact token matching, mixed-TLS authentication exposure, distinct `AES-128` vs `AES-256` Grover margins, invalid key-size rejection, UTF-8 BOM CLI support, and per-service explanations.
-- **Policy gate AST integration**: GitHub Actions workflow installs `scanner-python/requirements.txt`, staged index content is scanned directly, and missing Tree-sitter dependencies fail closed (exit code `2`). Remote CI run and branch protection remain pending independent verification.
-- **Fresh combined CBOM**: 141 findings (0 invalid), 94 CycloneDX 1.6 components published identically to `cbom/examples/combined-cbom.json` and `dashboard/public/cbom.json` (same SHA-256 hash); both CycloneDX 1.6 validators passed.
-- **Quality & security checks**: Rust Clippy, Rust formatting, Go vet (both modules), dashboard lint/build, and `npm audit` (0 vulnerabilities) passed.
-- **Python environment note**: Independent verification installed `jsonschema 4.19.2` and `PyYAML 6.0.3` into the existing AST virtual environment.
-- **Remaining external blockers**: Live GitHub PR creation (mocked/dry-run only), remote CI/branch protection verification, authoritative production service ownership/Tier-0 metadata, presentation, final rehearsal, team approval, and submission.
+- **Fresh AST scan** (`samples/mock-repo`): 8 files, 40 findings, 0 skipped files, 0 parse errors, `scan_status: complete`.
+- **Binary scanner** (`samples/mock-repo/binary_fixtures`): 13 findings.
+- **TLS PCAP replay** (`weak-tls-lab/tls10.pcap`, not a live capture): 1 finding (`TLS 1.0 enabled`, `TLS_RSA_WITH_AES_128_CBC_SHA`).
+- **Controlled risk demonstration**: 2 findings (`payment-service [Tier-0 DEMO]` RSA-1024 → `100 Critical`; `modern-tls-service [DEMO]` `X25519+ML-KEM-768` → `34 Low`).
+- **Published combined CBOM** (`cbom/examples/combined-cbom.json` & `dashboard/public/cbom.json`): **56 findings**, 0 invalid, **44 cryptographic components**, `scan_status: unverified` (because not all contributing sources provide unified scan-completeness metadata). Both CycloneDX 1.6 validators passed.
+- **Published CBOM SHA-256** (verified identical): `11193912C5424A2FB3E45EA26814DC1B51B5133C37789CC44AFA832369931620`.
+- **Dashboard evidence**: 44 cryptographic assets, 65 graph nodes, 73 graph links, readiness classification coverage `29/44 (65.9%)`, Quantum Readiness Score `N/A`, quantum exposure assessment coverage `39/44 (88.6%)`, `payment-service` (controlled demo) `100 Critical`, `nginx` `68 High`, `modern-tls-service` (controlled demo) `34 Low`.
+
+### Implemented Security Controls
+
+*These controls reduce specific failure and misuse risks; they do not eliminate all security risks.*
+
+- Fail-closed AST scanning and policy enforcement (`scan_source_with_meta()` required; syntax errors, invalid UTF-8, oversized supported source files, and missing Tree-sitter deps fail closed).
+- Incomplete scan rejection and completeness propagation (`complete`, `incomplete`, `unverified` determined in a single read and exported to CBOM metadata).
+- File-size, aggregate byte, visited-entry, source-file, and directory-depth limits with symlink/reparse-point and `lstat`/`fstat` identity checks.
+- Algorithm-aware integer-only key-size validation (invalid key sizes cannot produce `safe` status).
+- External `--ast-findings` validation (strictly additive; incomplete external reports rejected).
+- Dashboard bounded streaming response-size limit (10 MiB) and refresh-interval normalization with a minimum interval (1000 ms).
+- Duplicate `bom-ref` validation for cryptographic assets and observation caps in dashboard parsers.
+- Accurate readiness qualification (withholds percentage and warns when inventory is `incomplete` or classifications are incomplete).
+
+### Outstanding Limitations & Pending Items
+
+- Python/Tree-sitter AST implementation instead of the originally proposed Rust AST.
+- Official 19-case mock audit has 13 automated active-usage detections, 1 header-presence detection, and 5 manually verified configuration weaknesses.
+- Latest TLS evidence is PCAP replay (`weak-tls-lab/tls10.pcap`), not a fresh live capture.
+- Remediation verified through mocked API tests and dry-run previews; actual live PR evidence remains pending.
+- Production policy allow-list correction and regression verification remain pending.
+- Remote CI and branch protection have been reported by team members but await independent evidence verification.
+- Controlled demonstration metadata (`[DEMO]`) is not authoritative production metadata.
+- Updated dashboard screenshots captured (`docs/demo-evidence/final/`); final team approval, presentation, rehearsal, and submission remain pending.
 
 ### Policy Gate Demonstration
 

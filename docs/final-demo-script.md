@@ -138,12 +138,26 @@ without claiming unverified capabilities.
 
 ### Combined Dashboard Dataset
 
-Use the published risk-enriched combined CBOM for the
-dashboard demonstration.
+Primary dataset for the final demonstration (31 December 2026,
+`integration/security-final`, **56 findings, 0 invalid, 44 cryptographic
+components**, `scan_status: unverified`, identical SHA-256
+`11193912C5424A2FB3E45EA26814DC1B51B5133C37789CC44AFA832369931620`):
 
-The updated `fix/final-audit-corrections` dataset contains
-141 findings (0 invalid) and 94 CycloneDX 1.6 components
-(prior `0effc5f` baseline: 61 findings, 43 assets, 23 observations).
+- `cbom/examples/combined-cbom.json`
+- `dashboard/public/cbom.json`
+
+Composition: fresh AST (`40` findings from `samples/mock-repo`, `status=complete`),
+fresh binary (`13` findings), TLS **PCAP replay** (`1` finding from
+`weak-tls-lab/tls10.pcap`, not a live capture), and controlled acceptance
+demonstration fixtures (`2` findings, labelled `[DEMO]`).
+
+Dashboard metrics: 44 assets, 65 graph nodes, 73 graph links, readiness
+classification coverage `29/44 (65.9%)`, Quantum Readiness Score `N/A`,
+quantum exposure coverage `39/44 (88.6%)`, `payment-service` (demo) `100 Critical`,
+`nginx` `68 High`, `modern-tls-service` (demo) `34 Low`.
+
+*Historical baselines retained for traceability: `0effc5f` had 61 findings / 43
+assets / 462 tests; `dc05cbe` had 141 findings / 94 components / 509 tests.*
 
 ### Automated Remediation
 
@@ -176,17 +190,21 @@ See [Real-World Testing](real-world-testing/README.md).
 
 ### Recorded Automated Tests
 
-509 passing tests across separate module test runs
-(prior `0effc5f` baseline: 462), counting Go top-level tests
-and the Windows binary suite.
+**549/549 passing tests** (31 December 2026, `integration/security-final`):
+`cbom` 167, `dashboard` 114, `scanner-python` 82, `policy-gate` 75,
+`binary-scanner` 67 (Windows), `remediation-bot` 25 (Go),
+`schema-validation` 12, `tls-fingerprinter` 7 (Go).
+*Historical totals: `0effc5f` (462), `dc05cbe` (509).*
 
 ### Remaining Acceptance Gaps
 
+- Python/Tree-sitter AST implementation instead of originally proposed Rust AST.
+- Official 19-case mock audit: 13 automated active-usage detections, 1 header-presence detection, 5 manually verified configuration weaknesses.
+- Latest TLS evidence is PCAP replay, not a fresh live capture.
 - Live remediation PR verification (mocked/dry-run verified only).
-- Remote GitHub Actions verification and required CI branch protection.
-- Authoritative production service ownership, Tier-0 criticality, sensitivity and retention metadata (demo entries are explicitly labelled `[DEMO]`).
-- Five Nginx configuration weaknesses in `samples/mock-repo/configs/tls.conf` were manually verified, not automated AST detections.
-- Updated dashboard screenshot capture (pending final demonstration evidence).
-- Presentation, final rehearsal, team approval and submission.
+- Authoritative production service ownership, Tier-0 criticality, sensitivity, and retention metadata remain pending (controlled `[DEMO]` metadata must not be represented as production evidence).
+- Production policy allow-list correction and regression verification pending.
+- Remote CI and branch protection reported by team members, awaiting independent evidence verification.
+- Updated dashboard screenshots captured (`docs/demo-evidence/final/`); final team approval, presentation, rehearsal, and submission remain pending.
 
 Present these limitations transparently during the review.

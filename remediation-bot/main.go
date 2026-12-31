@@ -30,20 +30,21 @@ var goTemplate string
 var javaTemplate string
 
 type Finding struct {
-	ID        string   `json:"id"`
-	Source    string   `json:"source"`
-	File      *string  `json:"file"`
-	Host      string   `json:"host"`
-	Line      *int     `json:"line"`
-	Port      int      `json:"port"`
-	Issue     string   `json:"issue"`
-	Severity  string   `json:"severity"`
-	Algorithm string   `json:"algorithm"`
-	Library   *string  `json:"library"`
-	KeySize   *int     `json:"key_size"`
-	Service   string   `json:"service"`
-	Evidence  string   `json:"evidence"`
-	RiskScore *float64 `json:"risk_score"`
+	ReportedHost string   `json:"-"`
+	ID           string   `json:"id"`
+	Source       string   `json:"source"`
+	File         *string  `json:"file"`
+	Host         string   `json:"host"`
+	Line         *int     `json:"line"`
+	Port         int      `json:"port"`
+	Issue        string   `json:"issue"`
+	Severity     string   `json:"severity"`
+	Algorithm    string   `json:"algorithm"`
+	Library      *string  `json:"library"`
+	KeySize      *int     `json:"key_size"`
+	Service      string   `json:"service"`
+	Evidence     string   `json:"evidence"`
+	RiskScore    *float64 `json:"risk_score"`
 }
 
 type FindingReport struct {
@@ -66,6 +67,8 @@ func normalizeFindings(report *FindingReport) {
 		if finding.ID == "" && finding.Source != "" {
 			finding.ID = fmt.Sprintf("COMMON-%03d", i+1)
 		}
+
+		finding.ReportedHost = finding.Host
 
 		// Extract or strip the port from a TLS host such as example.com:443 or 127.0.0.1:8444.
 		// This is metadata extraction, not service identification.
@@ -241,7 +244,7 @@ func skippedRecommendation(f Finding, reason string) Recommendation {
 		FindingID:  f.ID,
 		Source:     f.Source,
 		Service:    f.Service,
-		Host:       f.Host,
+		Host:       reportedHost(f),
 		Port:       f.Port,
 		Issue:      f.Issue,
 		Severity:   f.Severity,
@@ -694,7 +697,7 @@ func main() {
 				FindingID:       finding.ID,
 				Source:          finding.Source,
 				Service:         service,
-				Host:            finding.Host,
+				Host:            reportedHost(finding),
 				Port:            finding.Port,
 				Issue:           finding.Issue,
 				Severity:        finding.Severity,
@@ -727,7 +730,7 @@ func main() {
 			FindingID:       finding.ID,
 			Source:          finding.Source,
 			Service:         service,
-			Host:            finding.Host,
+			Host:            reportedHost(finding),
 			Port:            finding.Port,
 			Issue:           finding.Issue,
 			Severity:        finding.Severity,
@@ -799,7 +802,7 @@ func main() {
 			*outputDir,
 			destinationDir,
 			*prTitle,
-			"Automated remediation configurations generated from security findings. Please review before merging.",
+			buildPRDescription(recommendations),
 		)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Publishing failed: %v\n", err)

@@ -1,0 +1,5 @@
+    listen 8448 ssl;
+    ssl_protocols TLSv1.2 TLSv1.3;
+nginx: the configuration file /tmp/e2ev-SAFce9/nginx.conf syntax is ok
+nginx: configuration file /tmp/e2ev-SAFce9/nginx.conf test is successful
+exit 0

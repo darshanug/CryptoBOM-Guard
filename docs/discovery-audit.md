@@ -236,14 +236,42 @@ The mock returned pull request number 42 and a test URL. This was a local simula
 - The mocked GitHub workflow does not prove live GitHub publishing.
 - The results are controlled-test evidence and not general real-world detection accuracy.
 
+### F. Additional Go TLS service-mapping validation
+
+Date: 31 December 2026
+
+A controlled Go TLS server was started on 127.0.0.1:8447. Its implementation and running process were verified independently.
+
+The TLS Fingerprinter processed a packet capture and identified:
+- Negotiated protocol: TLS 1.2
+- Cipher suite: TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+- Key exchange: ECDHE
+- Encryption: AES-128-GCM
+- Certificate public key: RSA-2048
+
+The verified endpoint-to-service mapping was applied through the Remediation Bot.
+
+Result:
+- Finding processed: TLS-127-0-0-1-8447-C02F
+- Service mapped: go
+- Structured recommendation generated.
+- Remediation status: skipped.
+- Reason: Go template supports listener port 443 only; the controlled service used port 8447.
+
+Evidence is stored in evidence/go-tls/.
+
+This verifies TLS fingerprinting and service mapping. It does not demonstrate successful remediation of the port-8447 service.
+
 ## 9. Updated Audit Status
 
 Source-code scanner: Earlier controlled audit completed; official mock-repository answer-key test detected 8/8 planted algorithm-file combinations.
 
-Binary scanner: Earlier controlled audit completed.
+Binary scanner: Earlier controlled audit completed; 9/9 selected controlled positive test cases detected.
 
-TLS fingerprinter: Controlled TLS 1.2 service verified; two additional TLS 1.0 captures inspected. Official TLS configuration answer key manually verified.
+TLS fingerprinter: Controlled weak-TLS captures verified, including TLS 1.0, TLS 1.2 and TLS 1.3 with hybrid X25519MLKEM768 negotiation. A running Go TLS service on port 8447 was independently verified, fingerprinted and successfully mapped to the Go remediation service. The resulting recommendation was skipped because the Go template supports port 443 only. The five weak settings in the mock TLS configuration remain manually verified, not automatically detected.
 
-Automated remediation PR workflow: Local mocked API integration test passed; live GitHub PR not demonstrated.
+Automated remediation PR workflow: Mock GitHub API workflow passed, including branch creation, commit creation and pull-request creation simulation. All four publishing security regression tests passed. No live GitHub PR was created.
 
-Consolidated report: Evidence collected; final review and outstanding validation remain pending.
+Evidence: Go TLS integration evidence is stored in evidence/go-tls/; mock PR workflow and security test output is stored in evidence/automated-pr/test-results.txt.
+
+Consolidated report: Evidence collected and updated. Final team review and any remaining validation are pending. Results remain limited to the defined controlled test cases.

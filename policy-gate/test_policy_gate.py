@@ -224,6 +224,48 @@ class PolicyParsingTests(unittest.TestCase):
                         }
                     )
 
+    def test_allowlist_lines_are_optional_and_normalized(self):
+        policy = self.parse(
+            {
+                "version": 1,
+                "banned_algorithms": [make_rule("MD5", patterns=["MD5"])],
+                "allowlist": [
+                    {
+                        "file": "app.py",
+                        "algorithm": "MD5",
+                        "lines": [3, 1, 3],
+                        "justification": "algorithm name references only",
+                    },
+                    {
+                        "file": "fixture.json",
+                        "algorithm": "MD5",
+                        "justification": "whole-file data fixture",
+                    },
+                ],
+            }
+        )
+        self.assertEqual(policy.allowlist[0].lines, (1, 3))
+        self.assertEqual(policy.allowlist[1].lines, ())
+
+    def test_allowlist_lines_reject_invalid_values(self):
+        for bad_lines in ([], None, "1", [0], [-1], [True], ["1"], [1.5]):
+            with self.subTest(lines=bad_lines):
+                with self.assertRaises(policy_gate.PolicyError):
+                    self.parse(
+                        {
+                            "version": 1,
+                            "banned_algorithms": [make_rule("MD5", patterns=["MD5"])],
+                            "allowlist": [
+                                {
+                                    "file": "app.py",
+                                    "algorithm": "MD5",
+                                    "lines": bad_lines,
+                                    "justification": "test",
+                                }
+                            ],
+                        }
+                    )
+
     def test_unknown_keys_produce_warnings(self):
         policy = self.parse(
             {
@@ -379,6 +421,105 @@ class MatchingTests(unittest.TestCase):
         )
         violations = policy_gate.scan_text("MD5 then RC4", "app.py", policy)
         self.assertEqual([violation.algorithm for violation in violations], ["RC4"])
+
+    def test_line_scoped_allowlist_only_suppresses_listed_lines(self):
+        policy = build_policy(
+            allowlist=[
+                {
+                    "file": "app.py",
+                    "algorithm": "MD5",
+                    "lines": [1],
+                    "justification": "algorithm name reference only",
+                }
+            ]
+        )
+        text = "name = 'MD5'\ncall = hashlib.md5(data)\nother = 'MD5'\n"
+        violations = policy_gate.scan_text(text, "app.py", policy)
+        self.assertEqual(
+            [(violation.line, violation.algorithm) for violation in violations],
+            [(2, "MD5"), (3, "MD5")],
+        )
+
+    def test_line_scoped_allowlist_does_not_suppress_ast_findings(self):
+        policy = build_policy(
+            allowlist=[
+                {
+                    "file": "app.py",
+                    "algorithm": "MD5",
+                    "lines": [2],
+                    "justification": "algorithm name reference only",
+                }
+            ]
+        )
+        self.assertIsNone(
+            policy_gate.is_allowlisted(
+                policy, "app.py", "MD5", line=2, from_ast=True
+            )
+        )
+        self.assertEqual(
+            policy_gate.is_allowlisted(policy, "app.py", "MD5", line=2),
+            "algorithm name reference only",
+        )
+        self.assertIsNone(
+            policy_gate.is_allowlisted(policy, "app.py", "MD5", line=3)
+        )
+        self.assertIsNone(policy_gate.is_allowlisted(policy, "app.py", "MD5"))
+
+    def test_policy_production_source_entries_are_line_scoped_and_never_exempt_ast(self):
+        policy = policy_gate.load_policy(str(GATE_DIR / "policy.yaml"))
+        production_files = (
+            "cbom/processor.py",
+            "scanner-python/risk_scoring.py",
+            "scanner-python/rules.py",
+            "scanner-python/ts_scanner.py",
+            "remediation-bot/main.go",
+            "tls-fingerprinter/main.go",
+        )
+        entries = [
+            entry
+            for entry in policy.allowlist
+            if policy_gate._normalize_path(entry.file) in production_files
+        ]
+        self.assertTrue(entries)
+        self.assertTrue(all(entry.lines for entry in entries))
+        for file_path in production_files:
+            for algorithm in ("MD5", "SHA1", "DES", "RC4"):
+                with self.subTest(file=file_path, algorithm=algorithm):
+                    self.assertIsNone(
+                        policy_gate.is_allowlisted(
+                            policy, file_path, algorithm, from_ast=True
+                        )
+                    )
+
+    def test_cbom_fixture_allowlist_is_limited_to_data_json_files(self):
+        policy = policy_gate.load_policy(str(GATE_DIR / "policy.yaml"))
+        entries = [
+            entry
+            for entry in policy.allowlist
+            if policy_gate._normalize_path(entry.file).startswith("cbom/fixtures/")
+        ]
+        self.assertTrue(entries)
+        self.assertTrue(all(entry.file.endswith(".json") for entry in entries))
+        self.assertTrue(all(not any(ch in entry.file for ch in "*?[") for entry in entries))
+
+    def test_schema_allowlist_covers_schema_data_not_python_source(self):
+        policy = policy_gate.load_policy(str(GATE_DIR / "policy.yaml"))
+
+        schema_path = "schema-validation/schemas/example.schema.json"
+        self.assertEqual(
+            policy_gate.scan_text('{"enum": ["MD5"]}', schema_path, policy), []
+        )
+
+        source_path = "services/auth/password_hash.py"
+        source_text = "import hashlib\n\nhashlib.md5(password.encode())\n"
+        violations = policy_gate.scan_text(source_text, source_path, policy)
+        self.assertEqual(
+            [
+                (violation.file, violation.line, violation.algorithm)
+                for violation in violations
+            ],
+            [(source_path, 3, "MD5")],
+        )
 
     def test_global_exclude_paths(self):
         policy = build_policy(exclude_paths=["reports/*"])
@@ -690,9 +831,22 @@ banned_algorithms:
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_oversized_file_is_skipped(self):
+        # Security hardening: oversized supported AST source files (e.g. .py)
+        # must fail closed (exit 2) when AST enforcement is enabled rather than
+        # silently passing. Unrelated non-AST files remain skipped with warning.
         self.init_base()
         self.write("big.py", "hash = hashlib.md5(data)\n" + "x" * 100 + "\n")
-        self.commit("big file")
+        self.commit("big supported source file")
+        result = self.run_gate(
+            "--base", "HEAD~1", "--head", "HEAD", "--max-file-bytes", "10"
+        )
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("exceeds limit", result.stderr)
+
+    def test_oversized_unrelated_file_is_still_skipped(self):
+        self.init_base()
+        self.write("notes.txt", "hash = hashlib.md5(data)\n" + "x" * 100 + "\n")
+        self.commit("big unrelated file")
         result = self.run_gate(
             "--base", "HEAD~1", "--head", "HEAD", "--max-file-bytes", "10"
         )

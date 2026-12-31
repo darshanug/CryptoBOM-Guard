@@ -2,175 +2,362 @@
 
 **Automated Cryptographic Inventory & Crypto-Agility Engine**
 
-**Domain:** Post-Quantum Readiness & Cryptographic Governance
+Domain: Post-Quantum Readiness and Cryptographic Governance
 
-## Project Overview
+## Overview
 
-CryptoBOM-Guard is a security-focused project designed to help organizations discover, inventory, assess, and manage cryptographic assets across software repositories, compiled binaries, container images, and live TLS endpoints.
+CryptoBOM-Guard discovers cryptographic assets across source code,
+compiled binaries, container images and TLS network traffic.
 
-With the growing concern of *Harvest Now, Decrypt Later* attacks, organizations need visibility into legacy cryptographic algorithms and a practical path toward Post-Quantum Cryptography (PQC) readiness. The current modules focus on **discovery and governance of existing cryptography**; they do not claim to detect or validate post-quantum implementations yet.
+It combines scanner findings into a standardized CycloneDX 1.6
+Cryptographic Bill of Materials (CBOM), integrates quantum risk
+metadata and visualizes cryptographic dependencies through a
+React and D3.js dashboard.
 
-The project aims to automate cryptographic discovery and governance through the following key modules:
+The project also includes a cryptographic policy gate and a
+remediation bot to support migration planning.
 
-### Key Modules
+## Project Objectives
 
-- **Multi-Layer Crypto Scanner:** Rust binary signature scanning is implemented in this repository. A Tree-sitter source-code layer is planned to detect algorithms, library imports, key sizes, and weak cryptographic practices in source files.
-- **Passive TLS Fingerprinter:** A separate project module that uses Go to inspect TLS handshakes and identify negotiated cipher suites and certificate metadata.
-- **CBOM Generator:** A separate project module that produces a Cryptographic Bill of Materials (CBOM) using the CycloneDX standard to represent discovered cryptographic assets.
-- **Crypto-Agility Dashboard:** A separate project module that uses React and D3.js to visualize cryptographic inventory, security risks, and remediation progress.
-- **Quantum Risk Scoring (planned):** Will help identify cryptographic assets that may be vulnerable to future quantum computing threats.
-- **CI/CD Policy Gate:** Checks changed files against cryptographic security policies and helps prevent the introduction of deprecated algorithms (implemented in this repository).
+- Discover cryptographic algorithms and weak implementations.
+- Identify cryptographic signatures in binaries and containers.
+- Inspect TLS cipher suites and certificate metadata.
+- Generate and validate a standardized cryptographic inventory.
+- Assess quantum exposure and prioritize cryptographic risks.
+- Visualize dependencies and quantum readiness.
+- Support remediation planning and automated pull requests.
+- Prevent deprecated cryptography through CI/CD policies.
 
-## Repository Layout
+## Architecture
 
-```text
-CryptoBOM-Guard/
-├── .github/workflows/        CI workflows for the policy gate and Rust scanner
-├── binary-scanner/           Rust signature scanner and signature database
-├── policy-gate/              Python policy gate, policy, tests and pre-commit example
-├── samples/mock-repo/        Intentional weak-crypto fixtures per language
-├── docs/                     CBOM schema validation notes
-└── reports/                  Internship and week-by-week reports
+```mermaid
+flowchart TD
+    A[Source Code] --> D[AST Scanner]
+    B[Binaries and Containers] --> E[Binary Scanner]
+    C[TLS Traffic] --> F[TLS Fingerprinter]
+
+    D --> G[Common JSON Findings]
+    E --> G
+    F --> G
+
+    G --> H[CBOM Engine]
+    H --> I[CycloneDX 1.6 CBOM]
+    I --> J[React and D3 Dashboard]
+
+    G -. Risk enrichment .-> K[Quantum Risk Scoring]
+    K -. Risk metadata .-> H
+
+    K -. Targeted findings .-> L[Remediation Bot]
+    L -. Recommendation integration .-> H
+    L --> M[Configuration Preview or GitHub PR]
+
+    N[Changed Source Files] --> O[CI/CD Policy Gate]
+    O --> P[Policy Pass or Fail]
 ```
 
-## Policy Gate
+Solid arrows represent implemented module workflows.
+Dashed arrows represent enrichment and integration paths
+that require further end-to-end verification.
 
-The policy gate blocks pull requests that introduce deprecated cryptography in
-changed files. It is configured entirely through `policy-gate/policy.yaml`.
+## Project Modules
 
-Capabilities:
+| Module | Technology | Responsibility |
+|---|---|---|
+| AST Scanner | Python, Tree-sitter | Member 1 |
+| Quantum Risk Scoring | Python | Member 1 |
+| Binary Scanner | Rust | Member 2 |
+| CI/CD Policy Gate | Python, GitHub Actions | Member 2 |
+| TLS Fingerprinter | Go, gopacket, libpcap | Member 3 |
+| Remediation Bot | Go, GitHub API | Member 3 |
+| CBOM Engine | Python, CycloneDX 1.6 | Member 4 |
+| Dashboard | React, D3.js | Member 4 |
 
-- changed-file scanning for pull requests (`git diff` against the base branch)
-- staged-index scanning for pre-commit hooks (`--staged`)
-- untracked-file scanning for local checks (`--include-untracked`)
-- literal rules plus precise regular expressions (for example, `DES` with word
-  boundaries so that `DESCRIPTION` and `MODES` are not flagged)
-- per-rule and global path scoping, allow-lists with mandatory justification
-- fail-fast policy validation and CI-safe exit codes
-  (`0` clean, `1` violation, `2` configuration/git error)
-- pure JSON output for automation (`--format json`)
+## Repository Structure
 
-Run it:
+    scanner-python/      Source code scanner and risk scoring
+    binary-scanner/      Binary and container signature scanner
+    tls-fingerprinter/   Passive TLS analysis
+    remediation-bot/     Remediation configuration generation
+    cbom/                Inventory generation and validation
+    dashboard/           React and D3 visualization
+    policy-gate/         Changed-file cryptographic policy checks
+    schema-validation/   Independent CBOM validation
+    samples/             Intentional test fixtures
+    docs/                Technical documentation
+    reports/             Project progress reports
+    .github/workflows/   Continuous integration workflows
 
-```bash
-python policy-gate/policy_gate.py \
-  --policy policy-gate/policy.yaml \
-  --repo . \
-  --base origin/main \
-  --head HEAD
-```
+## Prerequisites
 
-Pre-commit usage:
+- Python 3
+- Rust and Cargo
+- Go compatible with the module go.mod files
+- Node.js and npm compatible with the dashboard dependencies
+- Git
+- libpcap or a compatible capture environment for TLS analysis
 
-```bash
-cp policy-gate/pre-commit.example .git/hooks/pre-commit
-chmod +x .git/hooks/pre-commit
-```
+Use the dependency manifests and individual module guides
+for installation details.
 
-See `policy-gate/README.md` for the full policy schema and matching semantics.
+## Quick Start: Integrated Inventory Demo
 
-## Binary Scanner
+Run the following commands from the repository root.
 
-The Rust scanner performs byte-constant and ELF-symbol matching against
-`binary-scanner/signatures.json`. It accepts a single file, a directory, or a
-`docker save` tar archive and emits findings as JSON.
+Install the CBOM dependencies:
 
-```bash
-cd binary-scanner
-cargo run -- --input <file-or-directory> --signatures signatures.json
-cargo test
-```
+    python -m pip install -r cbom/requirements.txt
 
-A Rust toolchain is required to build and test this module. Current coverage is
-signature-based (AES/SHA/RSA/DES constants and ELF crypto symbols); PE import
-symbol extraction and source/AST scanning are not implemented in this scanner.
+Generate an inventory from the committed scanner reports:
 
-Scanner behaviour:
+    python cbom/cbom_engine.py findings-local.json binary-scanner/examples/cbom/binary-fixtures.json tls-fingerprinter/tls-findings.json
 
-- Byte signatures report the first matching offset per signature per scanned
-  file; empty or malformed `pattern_hex` entries are skipped without aborting
-  the scan, and empty ELF symbol patterns never match.
-- Empty files and text-like files (fewer than roughly 10% non-text bytes in the
-  first 1024 bytes) are skipped. A missing `--input` path, an invalid signature
-  database, or an unreadable tar archive exits non-zero with an error on stderr;
-  unreadable files encountered during a file or directory scan are skipped with
-  a warning.
-- Archive entries whose paths would escape the extraction directory (for
-  example `../` entries in an outer tar or in a nested `layer.tar`) are skipped
-  with a warning instead of being written outside the scanner's temporary
-  directory.
-- The scanner exits `0` when a scan completes, even when findings are reported.
+Validate the generated inventory:
 
-Automated tests live in `binary-scanner/src/main.rs` (unit tests for signature
-matching, database loading, file handling, and ELF symbol detection) and
-`binary-scanner/tests/cli.rs` (end-to-end CLI tests for JSON output, exit codes,
-directory scanning, and tar/layer archives). Tests use isolated temporary
-fixtures and require no network access or external tools.
+    python cbom/schema_validator.py
 
-Validation commands (run from `binary-scanner/`):
+On Windows PowerShell, copy the inventory into the dashboard:
 
-```bash
-cargo fmt --all -- --check
-cargo test
-cargo check
-cargo clippy --all-targets --all-features -- -D warnings
-```
+    Copy-Item cbom/examples/combined-cbom.json dashboard/public/cbom.json -Force
 
-GitHub Actions runs these four Rust checks on `ubuntu-latest` through the
-dedicated **Rust Binary Scanner** workflow
-(`.github/workflows/rust-binary-scanner.yml`), independently of the Python
-Policy Gate workflow. It runs on pushes to `member2-final-report`, on pull
-requests targeting `main` or `master`, and on manual dispatch
-(`workflow_dispatch`). Results are available in the repository's **Actions**
-tab.
+On Linux or macOS:
 
-## Running the Tests
+    cp cbom/examples/combined-cbom.json dashboard/public/cbom.json
 
-Policy gate (Python 3.9+, PyYAML recommended for YAML policies):
+Start the dashboard:
 
-```bash
-python -m unittest discover -s policy-gate -p "test_*.py" -v
-```
+    cd dashboard
+    npm ci
+    npm run dev
 
-Binary scanner (Rust):
+Open the local URL printed by Vite.
 
-```bash
-cd binary-scanner
-cargo test
-```
+This demonstration uses previously generated scanner reports.
+It does not perform a new live scan.
 
-The Crypto Policy Gate workflow runs the policy-gate unit tests and then the
-gate itself on the pull request diff. The Rust Binary Scanner workflow is
-independent and runs the four Rust checks listed above.
+## Dashboard Capabilities
 
-## Current Capabilities
+- Cryptographic inventory and scanner observations
+- Algorithm and severity filtering
+- Risk scores and supporting evidence
+- Native certificate and public-key relationships
+- Interactive D3 dependency graph
+- Quantum safety classification colors
+- Quantum Readiness Score and historical snapshots
+- Service-level risk prioritization
+- Remediation recommendation coverage
+- Automatic refresh of the loaded CBOM snapshot
 
-- Detect MD5, SHA-1, DES/3DES and RC4 usage in changed source files
-- Detect AES, SHA-1, SHA-256, RSA and DES constants plus common crypto symbols in binaries
-- Scan `docker save` layer archives for crypto signatures
-- Enforce policy exceptions through a documented allow-list
-- Provide evidence and remediation guidance for every finding
-- Validate the policy itself before evaluating code
+Missing risk scores, safety classifications and service mappings
+are represented as unavailable rather than invented.
+
+Recommendation coverage does not represent verified fixes.
+
+## Automated Testing
+
+Python dependencies for AST scanning, schema validation and policy gate:
+
+    python -m pip install -r scanner-python/requirements.txt jsonschema pyyaml
+
+AST scanner and risk scoring (**must be run from `scanner-python/`** because
+`test_scanner.py` uses a relative `samples/` directory):
+
+    cd scanner-python
+    python -m unittest discover -s . -p "test_*.py" -v
+    cd ..
+
+From the repository root:
+
+    python -m unittest discover -s cbom -p "test_*.py" -v
+
+    python -m unittest discover -s policy-gate -p "test_*.py" -v
+
+    python -m unittest discover -s schema-validation -p "test_*.py" -v
+
+Schema validation of the published combined CBOM:
+
+    Copy-Item cbom/examples/combined-cbom.json cbom/cbom-output.json -Force
+    python cbom/schema_validator.py
+    python schema-validation/validate_cbom.py cbom/examples/combined-cbom.json
+
+`cbom/schema_validator.py` expects `cbom/cbom-output.json`, whereas
+`schema-validation/validate_cbom.py` accepts a file path argument.
+
+Dashboard:
+
+    cd dashboard
+    npm test
+    npm run lint
+    npm run build
+
+Binary scanner (return to the repository root first):
+
+    cd binary-scanner
+    cargo test --locked
+
+TLS fingerprinter and remediation bot:
+
+    go test -v ./...
+
+Run the Go command separately inside each Go module.
+
+## Historical Baseline Verification (`0effc5f`)
+
+*Superseded by the final release verification below; retained for traceability.*
+
+| Check | Historical baseline |
+|---|---:|
+| AST input findings | 47 |
+| Binary input findings | 13 |
+| TLS input findings | 1 |
+| Total unique findings | 61 |
+| Invalid findings | 0 |
+| Duplicate findings | 0 |
+| Cryptographic asset entries | 43 |
+| Scanner observations | 23 |
+| Total passing tests across 8 suites | 462 |
+
+One TLS finding can produce multiple related cryptographic
+asset entries. Asset entries are therefore not equivalent
+to the number of original scanner findings.
+
+These results establish compatibility with the tested inputs.
+They do not establish exhaustive discovery accuracy.
 
 ## Known Limitations
 
-- Algorithm coverage is policy/ signature driven, not exhaustive.
-- The binary scanner does not yet parse PE import tables or Go symbol tables.
-- The policy gate scans whole files, so a touched file may surface pre-existing
-  violations; it does not analyse only added lines.
-- No post-quantum algorithm inventory or quantum-risk scoring is implemented in
-  this repository yet; those modules are planned.
-- The TLS fingerprinter, CBOM generator, dashboard and risk engine live in other
-  project modules/branches and are not part of this Member 2 codebase.
+- The AST scanner uses Python and Tree-sitter rather than
+  the Rust implementation originally proposed.
+- Discovery is rule-based and signature-based, not exhaustive.
+- TLS inspection depends on available handshake evidence.
+- Certificate entries represent observed metadata.
+- Data sensitivity, retention scoring, per-service risk aggregation, and
+  Tree-sitter AST policy gate integration are implemented and locally verified;
+  controlled demo service metadata is not authoritative production metadata.
+- Remote GitHub Actions verification and required branch protection remain
+  pending independent verification.
+- Five Nginx configuration weaknesses in `samples/mock-repo/configs/tls.conf`
+  were manually verified, not detected by automated AST scanning.
+- Actual quantum readiness remains unavailable (`N/A`) when safety
+  classifications are incomplete.
+- Structured remediation recommendation integration is verified using mocked
+  API tests and dry-run previews; live GitHub PR publishing remains unverified.
+- The published combined CBOM (`cbom/examples/combined-cbom.json` and
+  `dashboard/public/cbom.json`, identical SHA-256 hashes) includes historical
+  TLS capture evidence (`weak-tls-lab/tls10.pcap`) and controlled acceptance
+  fixtures.
+- The Windows binary archive path regression was resolved; all 67 applicable
+  Windows tests passed.
+- Presentation, final rehearsal, updated dashboard screenshots, team approval,
+  and final submission remain pending. Production/cloud deployment is outside
+  the original required project scope (not a pending mandatory deliverable).
 
-## Week 2 Documentation
+## Security Guidelines
 
-- `reports/GITHUB_HISTORY_AUDIT.md` - repository and contribution audit
-- `reports/WEEK_2_PROGRESS_REPORT.md` - Week 2 technical progress report
-- `reports/WEEK_2_TEST_REPORT.md` - tests executed and their results
+- Scan only authorized repositories, binaries and network traffic.
+- Never commit access tokens, credentials or private keys.
+- Use dry-run mode when evaluating remediation configurations.
+- Review generated configurations before deployment.
+- Publish test pull requests only to authorized repositories.
+- Treat intentionally weak cryptographic samples as test fixtures.
+
+## Documentation
+
+- [Common Findings Format](docs/findings-format.md)
+- [CBOM Mapping](docs/cbom-mapping.md)
+- [CBOM Engine](cbom/README.md)
+- [Dashboard](dashboard/README.md)
+- [AST Scanner](scanner-python/README.md)
+- [Binary Scanner](binary-scanner/README.md)
+- [TLS Demonstration](docs/week4-demo-guide.md)
+- [Discovery Audit](docs/discovery-audit.md)
+- [Policy Gate](policy-gate/README.md)
+- [Schema Validation](schema-validation/README.md)
+- [Remediation Bot](remediation-bot/README.md)
+- [Member 2 Final Module Report](docs/MEMBER2_MODULES.md)
+- [Combined CBOM Example](cbom/examples/combined-cbom.json)
+- [Dashboard Demonstration Evidence](docs/demo-evidence/README.md)
+- [Final Demonstration Script](docs/final-demo-script.md)
+- [Final Acceptance Checklist](docs/final-acceptance-checklist.md)
+
+## Contribution Guidelines
+
+Develop on feature branches, use meaningful commits, run
+relevant tests and obtain teammate review before merging.
 
 ## Project Goal
 
-To improve cryptographic visibility, strengthen security governance, support
-Post-Quantum Cryptography migration planning, and help organizations move toward
-crypto-agile infrastructure.
+Improve cryptographic visibility and support evidence-based
+migration toward crypto-agile and quantum-resistant systems.
+
+## Independent Real-World Testing (Historical)
+
+*Historical assessment conducted prior to the latest AST scanner and
+`cryptobom-risk-v2` updates; not rerun with the latest scanner.*
+
+CryptoBOM-Guard was evaluated against the open-source
+Python Requests repository.
+
+- 37 source files scanned.
+- 12 cryptographic findings identified.
+- 3 legacy algorithm calls manually examined.
+- 9 informational library-import observations.
+- Both CycloneDX 1.6 schema validators passed.
+
+See the [real-world testing report](docs/real-world-testing/README.md)
+for reproduction instructions, findings, limitations,
+validated CBOM and dashboard evidence.
+
+## Recorded Module Verification Results
+
+Verification date: 30 December 2026 (`integration/final-release`, independently verified on commit `dc05cbe`, baseline `0effc5f`).
+
+| Module | Passed tests |
+|---|---:|
+| AST scanner and risk scoring (`scanner-python`, Python/Tree-sitter*) | 60 |
+| Binary scanner (Windows) | 67 |
+| TLS fingerprinter (Go) | 7 |
+| Remediation engine (Go) | 25 |
+| CBOM engine (`cbom`) | 162 |
+| React dashboard (`dashboard`) | 102 |
+| CI/CD policy gate (`policy-gate`, incl. 6 AST integration tests) | 74 |
+| Independent schema validation (`schema-validation`) | 12 |
+| Total | 509 |
+
+*\*Disclosed deviation: the AST scanner is implemented with Python and Tree-sitter rather than the originally proposed Rust AST.*
+
+These results were collected across separate module test runs.
+Go counts represent top-level tests. The prior baseline total at
+`0effc5f` was 462 passing tests.
+
+Member 2 additionally reported 72 passing Linux binary scanner
+tests, including five Unix-specific tests. These are not added
+to the Windows total.
+
+### Final Audit Corrections Summary
+
+- **Independent 71-case AST audit**: 71/71 pass (up from historical baseline 37 pass / 34 fail).
+- **Official 19-case mock-repo audit**: 19/19 accounted for — **13** automated active-usage detections, **1** automated header-presence detection (`#include <openssl/des.h>`), and **5** manually verified Nginx config entries.
+- **Risk scoring (`cryptobom-risk-v2` formula marker)**: sensitivity, retention, exact token matching, mixed-TLS authentication exposure, distinct `AES-128` vs `AES-256` Grover margins, invalid key-size rejection, UTF-8 BOM CLI support, and per-service explanations.
+- **Policy gate AST integration**: GitHub Actions workflow installs `scanner-python/requirements.txt`, staged index content is scanned directly, and missing Tree-sitter dependencies fail closed (exit code `2`). Remote CI run and branch protection remain pending independent verification.
+- **Fresh combined CBOM**: 141 findings (0 invalid), 94 CycloneDX 1.6 components published identically to `cbom/examples/combined-cbom.json` and `dashboard/public/cbom.json` (same SHA-256 hash); both CycloneDX 1.6 validators passed.
+- **Quality & security checks**: Rust Clippy, Rust formatting, Go vet (both modules), dashboard lint/build, and `npm audit` (0 vulnerabilities) passed.
+- **Python environment note**: Independent verification installed `jsonschema 4.19.2` and `PyYAML 6.0.3` into the existing AST virtual environment.
+- **Remaining external blockers**: Live GitHub PR creation (mocked/dry-run only), remote CI/branch protection verification, authoritative production service ownership/Tier-0 metadata, presentation, final rehearsal, team approval, and submission.
+
+### Policy Gate Demonstration
+
+- Weak cryptography: https://github.com/darshanug/CryptoBOM-Guard/pull/16
+- Compliant cryptography: https://github.com/darshanug/CryptoBOM-Guard/pull/17
+
+The respective failure and success results were reported by
+Member 2. Both demonstration PRs must remain unmerged.
+
+### Discovery and Remediation Verification
+
+- Official 19-case mock-repo audit: 19/19 accounted for (13 automated active-usage detections, 1 automated header-presence detection, 5 manually verified Nginx configuration entries).
+- Original `scanner-python/samples/` planted-weakness checks: 27/27 non-import detections + 20 library imports (47 total).
+- Independent 71-case AST audit: 71/71 pass (up from historical 37 pass / 34 fail).
+- Mock GitHub PR workflow: eight API operations verified (live PR publishing unverified).
+
+These results do not establish exhaustive real-world discovery
+accuracy or successful live GitHub remediation publishing.

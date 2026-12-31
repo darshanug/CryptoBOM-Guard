@@ -1,0 +1,82 @@
+[
+  {
+    "source_type": "container_layer",
+    "file_path": "weak_service.elf",
+    "layer_id": "layer_a",
+    "offset": "0x40",
+    "matched_signature": "AES_SBOX_63_7C_77_7B",
+    "algorithm": "AES",
+    "severity": "info",
+    "confidence": "high",
+    "evidence": "matched constant bytes 637c777bf26b6fc5",
+    "scanner": "binary-signature-engine"
+  },
+  {
+    "source_type": "container_layer",
+    "file_path": "weak_service.elf",
+    "layer_id": "layer_a",
+    "offset": "0x48",
+    "matched_signature": "SHA1_INIT_H0",
+    "algorithm": "SHA-1",
+    "severity": "high",
+    "confidence": "high",
+    "evidence": "matched constant bytes 67452301",
+    "scanner": "binary-signature-engine"
+  },
+  {
+    "source_type": "container_layer",
+    "file_path": "weak_service.elf",
+    "layer_id": "layer_a",
+    "offset": "0x4C",
+    "matched_signature": "RSA_OID_1_2_840_113549_1_1_1",
+    "algorithm": "RSA",
+    "severity": "warning",
+    "confidence": "high",
+    "evidence": "matched constant bytes 2a864886f70d010101",
+    "scanner": "binary-signature-engine"
+  },
+  {
+    "source_type": "container_layer",
+    "file_path": "weak_service.elf",
+    "layer_id": "layer_a",
+    "matched_signature": "OPENSSL_MD5_INIT",
+    "algorithm": "MD5",
+    "severity": "high",
+    "confidence": "high",
+    "evidence": "symbol/import matched: MD5_Init",
+    "scanner": "binary-signature-engine"
+  },
+  {
+    "source_type": "container_layer",
+    "file_path": "weak_service.elf",
+    "layer_id": "layer_a",
+    "matched_signature": "OPENSSL_SHA1_INIT",
+    "algorithm": "SHA-1",
+    "severity": "high",
+    "confidence": "high",
+    "evidence": "symbol/import matched: SHA1_Init",
+    "scanner": "binary-signature-engine"
+  },
+  {
+    "source_type": "container_layer",
+    "file_path": "weak_service.elf",
+    "layer_id": "layer_a",
+    "matched_signature": "OPENSSL_EVP_DES_CBC",
+    "algorithm": "DES",
+    "severity": "high",
+    "confidence": "high",
+    "evidence": "symbol/import matched: EVP_des_cbc",
+    "scanner": "binary-signature-engine"
+  },
+  {
+    "source_type": "container_layer",
+    "file_path": "weak_service.elf",
+    "layer_id": "layer_a",
+    "matched_signature": "OPENSSL_RSA_GENERATE_KEY",
+    "algorithm": "RSA",
+    "severity": "warning",
+    "confidence": "high",
+    "evidence": "symbol/import matched: RSA_generate_key",
+    "scanner": "binary-signature-engine"
+  }
+]

@@ -52,7 +52,8 @@ RULE_KEYS = (
     "paths",
     "exclude_paths",
 )
-ALLOWLIST_KEYS = ("file", "algorithm", "justification")
+ALLOWLIST_REQUIRED_KEYS = ("file", "algorithm", "justification")
+ALLOWLIST_KEYS = (*ALLOWLIST_REQUIRED_KEYS, "lines")
 
 # Detector definitions intentionally contain deprecated algorithm names. They are
 # skipped even when a custom policy does not list them explicitly.
@@ -102,6 +103,7 @@ class AllowlistEntry:
     file: str
     algorithm: str
     justification: str
+    lines: Tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -228,7 +230,7 @@ def _parse_allowlist(
                 f"allowlist[{index}] has unknown key(s): {', '.join(unknown)}"
             )
         values: Dict[str, str] = {}
-        for key in ALLOWLIST_KEYS:
+        for key in ALLOWLIST_REQUIRED_KEYS:
             value = item.get(key)
             if not isinstance(value, str) or not value.strip():
                 raise PolicyError(
@@ -236,11 +238,33 @@ def _parse_allowlist(
                     f"'{key}' (justification is mandatory)"
                 )
             values[key] = value.strip()
+        lines: Tuple[int, ...] = ()
+        if "lines" in item:
+            raw_lines = item["lines"]
+            if not isinstance(raw_lines, (list, tuple)) or not raw_lines:
+                raise PolicyError(
+                    f"{source}: allowlist[{index}] 'lines' must be a non-empty "
+                    "list of positive integers"
+                )
+            parsed_lines: List[int] = []
+            for line_number in raw_lines:
+                if (
+                    isinstance(line_number, bool)
+                    or not isinstance(line_number, int)
+                    or line_number <= 0
+                ):
+                    raise PolicyError(
+                        f"{source}: allowlist[{index}] 'lines' must contain only "
+                        "positive integers"
+                    )
+                parsed_lines.append(line_number)
+            lines = tuple(sorted(set(parsed_lines)))
         entries.append(
             AllowlistEntry(
                 file=values["file"],
                 algorithm=values["algorithm"],
                 justification=values["justification"],
+                lines=lines,
             )
         )
     return tuple(entries)
@@ -337,14 +361,34 @@ def is_excluded(policy: Policy, file_path: str) -> bool:
     return _matches_any(normalized, policy.exclude_paths)
 
 
-def is_allowlisted(policy: Policy, file_path: str, algorithm: str) -> Optional[str]:
+def is_allowlisted(
+    policy: Policy,
+    file_path: str,
+    algorithm: str,
+    line: Optional[int] = None,
+    *,
+    from_ast: bool = False,
+) -> Optional[str]:
+    """Return the matching exemption justification, if any.
+
+    Entries without ``lines`` exempt an entire file for one algorithm (used for
+    non-executable data, fixtures and intentional scanner test samples). Entries
+    with ``lines`` are reference-only exemptions for text/regex matches on those
+    exact lines and never suppress AST-detected calls.
+    """
     normalized = _normalize_path(file_path)
     for entry in policy.allowlist:
         if entry.algorithm.upper() != algorithm.upper():
             continue
         pattern = _normalize_path(entry.file)
-        if normalized == pattern or _matches_any(normalized, (pattern,)):
-            return entry.justification
+        if normalized != pattern and not _matches_any(normalized, (pattern,)):
+            continue
+        if entry.lines:
+            if from_ast:
+                continue
+            if line is None or line not in entry.lines:
+                continue
+        return entry.justification
     return None
 
 
@@ -397,6 +441,10 @@ def scan_text(text: str, rel_path: str, policy: Union[Policy, dict]) -> List[Vio
         if is_allowlisted(resolved, normalized, rule.algorithm):
             continue
         for line_number, line in enumerate(lines, start=1):
+            if is_allowlisted(
+                resolved, normalized, rule.algorithm, line=line_number
+            ):
+                continue
             if _match_line(rule, line):
                 violations.append(
                     Violation(
@@ -416,18 +464,160 @@ def is_probably_binary(data: bytes) -> bool:
     return b"\x00" in data[:BINARY_SNIFF_BYTES]
 
 
+AST_SCANNER_DIR = Path(__file__).resolve().parent.parent / "scanner-python"
+_AST_SCANNER_CACHE: Dict[str, object] = {}
+
+
+def _load_ast_scanner(required: bool = False):
+    """Lazily load scanner-python/ts_scanner.py; fail closed when required."""
+    if "module" in _AST_SCANNER_CACHE:
+        cached = _AST_SCANNER_CACHE["module"]
+        if cached is None and required:
+            raise GateError(
+                "Tree-sitter AST scanner is required but unavailable. "
+                "Install scanner-python/requirements.txt or pass --no-ast explicitly."
+            )
+        return cached
+    scanner_file = AST_SCANNER_DIR / "ts_scanner.py"
+    if not scanner_file.is_file():
+        _AST_SCANNER_CACHE["module"] = None
+        if required:
+            raise GateError(
+                f"Tree-sitter AST scanner not found at {scanner_file}. "
+                "Pass --no-ast explicitly to disable mandatory AST scanning."
+            )
+        return None
+    dir_str = str(AST_SCANNER_DIR)
+    if dir_str not in sys.path:
+        sys.path.insert(0, dir_str)
+    try:
+        import ts_scanner  # type: ignore
+    except Exception as exc:
+        _AST_SCANNER_CACHE["module"] = None
+        if required:
+            raise GateError(
+                f"Tree-sitter AST scanner failed to load ({exc}). "
+                "Install scanner-python/requirements.txt or pass --no-ast explicitly."
+            ) from exc
+        return None
+    _AST_SCANNER_CACHE["module"] = ts_scanner
+    return ts_scanner
+
+
+def _normalize_algo_id(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(name or "").lower())
+
+
+# AST scanner names that map to a broader policy rule when no exact rule exists.
+_ALGORITHM_RULE_ALIASES = {
+    "3des": "des",
+    "des3": "des",
+    "tripledes": "des",
+}
+
+
+def ast_findings_to_violations(
+    findings: Sequence[dict],
+    policy: Union[Policy, dict],
+) -> List[Violation]:
+    """Convert AST scanner findings into policy Violation objects honoring allowlists."""
+    resolved = _coerce_policy(policy)
+    rules_by_norm = {
+        _normalize_algo_id(rule.algorithm): rule
+        for rule in resolved.rules
+    }
+    violations: List[Violation] = []
+    for finding in findings:
+        if not isinstance(finding, dict):
+            continue
+        category = str(finding.get("category", "")).strip().lower()
+        if category in {"library-import", "inventory", "post-quantum"}:
+            continue
+        raw_file = finding.get("file")
+        if not isinstance(raw_file, str) or not raw_file.strip():
+            continue
+        normalized = _normalize_path(raw_file)
+        if is_excluded(resolved, normalized):
+            continue
+        algo_name = str(finding.get("algorithm", "")).strip()
+        normalized_algo = _normalize_algo_id(algo_name)
+        rule = rules_by_norm.get(normalized_algo)
+        if rule is None:
+            alias = _ALGORITHM_RULE_ALIASES.get(normalized_algo)
+            rule = rules_by_norm.get(alias) if alias is not None else None
+        if rule is None:
+            continue
+        if not _rule_applies(rule, normalized):
+            continue
+        if is_allowlisted(
+            resolved, normalized, rule.algorithm, from_ast=True
+        ):
+            continue
+        line_no = finding.get("line")
+        if not isinstance(line_no, int) or isinstance(line_no, bool) or line_no <= 0:
+            line_no = 1
+        evidence = str(finding.get("evidence") or algo_name).strip()[:200]
+        violations.append(
+            Violation(
+                file=normalized,
+                line=line_no,
+                algorithm=rule.algorithm,
+                severity=rule.severity,
+                replacement=rule.replacement,
+                message=f"{rule.message} (AST rule: {finding.get('rule_id', 'unknown')})",
+                evidence=evidence,
+            )
+        )
+    return _sorted_unique(violations)
+
+
+def _scan_ast_text(text: str, normalized_path: str, policy: Policy) -> List[Violation]:
+    scanner = _load_ast_scanner(required=True)
+    suffix = Path(normalized_path).suffix.lower()
+    lang = scanner.EXT_LANG.get(suffix)
+    if lang is None:
+        return []
+    if not hasattr(scanner, "scan_source_with_meta"):
+        raise GateError(
+            "AST scanner is missing required scan_source_with_meta() interface"
+        )
+    try:
+        findings, has_parse_error = scanner.scan_source_with_meta(
+            text, lang, normalized_path
+        )
+    except Exception as exc:
+        raise GateError(f"AST scan failed for {normalized_path}: {exc}") from exc
+    if has_parse_error:
+        raise GateError(
+            f"AST syntax error in {normalized_path}: reliable analysis unavailable"
+        )
+    return ast_findings_to_violations(findings, policy)
+
+
+SUPPORTED_AST_EXTENSIONS = frozenset({
+    ".py", ".java", ".go", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hh",
+})
+
+
 def scan_bytes(
     data: bytes,
     rel_path: str,
     policy: Union[Policy, dict],
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
+    use_ast: bool = False,
 ) -> List[Violation]:
-    """Scan raw file bytes, applying the same skips as the CLI."""
+    """Scan raw file bytes; fail closed on unanalyzable supported source files when AST is enabled."""
     resolved = _coerce_policy(policy)
     normalized = _normalize_path(rel_path)
     if is_excluded(resolved, normalized):
         return []
+    is_supported_source = Path(normalized).suffix.lower() in SUPPORTED_AST_EXTENSIONS
     if len(data) > max_file_bytes:
+        if use_ast and is_supported_source:
+            raise GateError(
+                f"supported source file {normalized} exceeds limit "
+                f"({len(data)} > {max_file_bytes} bytes); reliable AST analysis unavailable"
+            )
         print(
             f"[policy-gate] WARNING: skipping {normalized}: {len(data)} bytes "
             f"exceeds limit {max_file_bytes}",
@@ -435,9 +625,25 @@ def scan_bytes(
         )
         return []
     if is_probably_binary(data):
+        if use_ast and is_supported_source:
+            raise GateError(
+                f"supported source file {normalized} appears binary; "
+                "reliable AST analysis unavailable"
+            )
         return []
-    text = data.decode("utf-8-sig", errors="replace")
-    return scan_text(text, normalized, resolved)
+    if use_ast and is_supported_source:
+        try:
+            text = data.decode("utf-8-sig", errors="strict")
+        except UnicodeDecodeError as exc:
+            raise GateError(
+                f"supported source file {normalized} is not valid UTF-8: {exc}"
+            ) from exc
+    else:
+        text = data.decode("utf-8-sig", errors="replace")
+    violations = scan_text(text, normalized, resolved)
+    if use_ast:
+        violations.extend(_scan_ast_text(text, normalized, resolved))
+    return _sorted_unique(violations)
 
 
 def scan_file(
@@ -445,16 +651,25 @@ def scan_file(
     rel_path: str,
     policy: Union[Policy, dict],
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
+    use_ast: bool = False,
 ) -> List[Violation]:
     abs_path = os.path.join(repo, rel_path)
     if not os.path.isfile(abs_path):
         return []
+    is_supported_source = Path(_normalize_path(rel_path)).suffix.lower() in SUPPORTED_AST_EXTENSIONS
     try:
         size = os.path.getsize(abs_path)
     except OSError as exc:
+        if use_ast and is_supported_source:
+            raise GateError(f"cannot stat supported source file {rel_path}: {exc}") from exc
         print(f"[policy-gate] WARNING: cannot stat {rel_path}: {exc}", file=sys.stderr)
         return []
     if size > max_file_bytes:
+        if use_ast and is_supported_source:
+            raise GateError(
+                f"supported source file {rel_path} exceeds limit "
+                f"({size} > {max_file_bytes} bytes); reliable AST analysis unavailable"
+            )
         print(
             f"[policy-gate] WARNING: skipping {rel_path}: {size} bytes "
             f"exceeds limit {max_file_bytes}",
@@ -463,11 +678,13 @@ def scan_file(
         return []
     try:
         with open(abs_path, "rb") as handle:
-            data = handle.read()
+            data = handle.read(max_file_bytes + 1)
     except OSError as exc:
+        if use_ast and is_supported_source:
+            raise GateError(f"cannot read supported source file {rel_path}: {exc}") from exc
         print(f"[policy-gate] WARNING: cannot read {rel_path}: {exc}", file=sys.stderr)
         return []
-    return scan_bytes(data, rel_path, policy, max_file_bytes)
+    return scan_bytes(data, rel_path, policy, max_file_bytes, use_ast=use_ast)
 
 
 def _run_git(repo: str, arguments: Sequence[str]) -> str:
@@ -580,6 +797,15 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--format", choices=["text", "json"], default="text")
     parser.add_argument(
+        "--ast-findings",
+        help="Optional path to a pre-computed Tree-sitter AST scanner JSON report",
+    )
+    parser.add_argument(
+        "--no-ast",
+        action="store_true",
+        help="Disable automatic Tree-sitter AST scanning on changed source files",
+    )
+    parser.add_argument(
         "--max-file-bytes",
         type=int,
         default=DEFAULT_MAX_FILE_BYTES,
@@ -659,6 +885,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
         violations: List[Violation] = []
         scanned = 0
+        use_ast = not bool(args.no_ast)
+        if use_ast:
+            # Fail closed before scanning if Tree-sitter AST dependencies are missing.
+            _load_ast_scanner(required=True)
         for relative_path in targets:
             if scan_index:
                 try:
@@ -671,7 +901,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     continue
                 scanned += 1
                 violations.extend(
-                    scan_bytes(data, relative_path, policy, args.max_file_bytes)
+                    scan_bytes(
+                        data,
+                        relative_path,
+                        policy,
+                        args.max_file_bytes,
+                        use_ast=use_ast,
+                    )
                 )
             else:
                 abs_path = os.path.join(args.repo, relative_path)
@@ -679,8 +915,42 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     continue
                 scanned += 1
                 violations.extend(
-                    scan_file(args.repo, relative_path, policy, args.max_file_bytes)
+                    scan_file(
+                        args.repo,
+                        relative_path,
+                        policy,
+                        args.max_file_bytes,
+                        use_ast=use_ast,
+                    )
                 )
+
+        if args.ast_findings:
+            try:
+                raw_ast = json.loads(
+                    Path(args.ast_findings).read_text(encoding="utf-8-sig")
+                )
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise GateError(f"failed to read --ast-findings: {exc}") from exc
+            if isinstance(raw_ast, dict) and isinstance(raw_ast.get("findings"), list):
+                if raw_ast.get("scan_status") == "incomplete":
+                    raise GateError(
+                        "external --ast-findings report is incomplete; "
+                        "reliable enforcement unavailable"
+                    )
+                ast_list = raw_ast["findings"]
+            elif isinstance(raw_ast, list):
+                ast_list = raw_ast
+            else:
+                raise GateError(
+                    "--ast-findings must be a JSON object with a 'findings' list or a JSON array"
+                )
+            changed_set = set(targets)
+            filtered_ast = [
+                item for item in ast_list
+                if isinstance(item, dict)
+                and _normalize_path(str(item.get("file") or "")) in changed_set
+            ]
+            violations.extend(ast_findings_to_violations(filtered_ast, policy))
 
         return _report(_sorted_unique(violations), scanned, args.format)
     except GateError as exc:

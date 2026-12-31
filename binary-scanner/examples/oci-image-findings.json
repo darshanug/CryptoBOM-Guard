@@ -1,0 +1,14 @@
+[
+  {
+    "source_type": "container_layer",
+    "file_path": "usr/lib/liba.so",
+    "layer_id": "0123456789ab",
+    "offset": "0x8",
+    "matched_signature": "AES_SBOX_63_7C_77_7B",
+    "algorithm": "AES",
+    "severity": "info",
+    "confidence": "high",
+    "evidence": "matched constant bytes 637c777bf26b6fc5",
+    "scanner": "binary-signature-engine"
+  }
+]

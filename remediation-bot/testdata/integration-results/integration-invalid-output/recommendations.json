@@ -1,0 +1,46 @@
+[
+  {
+    "finding_id": "INVALID-001",
+    "source": "tls",
+    "service": "",
+    "host": "missing-service.example.com",
+    "port": 443,
+    "issue": "TLS 1.0 enabled",
+    "severity": "high",
+    "status": "skipped",
+    "skip_reason": "common finding has no target service; cannot select a configuration template"
+  },
+  {
+    "finding_id": "INVALID-002",
+    "source": "tls",
+    "service": "nginx",
+    "host": "missing-issue.example.com",
+    "port": 443,
+    "issue": "",
+    "severity": "high",
+    "status": "skipped",
+    "skip_reason": "common finding has no actionable vulnerability description"
+  },
+  {
+    "finding_id": "INVALID-003",
+    "source": "tls",
+    "service": "haproxy",
+    "host": "unsupported.example.com",
+    "port": 443,
+    "issue": "TLS 1.0 enabled",
+    "severity": "high",
+    "status": "skipped",
+    "skip_reason": "unsupported service: haproxy"
+  },
+  {
+    "finding_id": "INVALID-004",
+    "source": "tls",
+    "service": "apache",
+    "host": "unknown-issue.example.com",
+    "port": 443,
+    "issue": "Expired certificate",
+    "severity": "high",
+    "status": "skipped",
+    "skip_reason": "no remediation rule available for this vulnerability"
+  }
+]

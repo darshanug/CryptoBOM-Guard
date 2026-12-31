@@ -1,0 +1,597 @@
+
+.dashboard {
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 32px;
+}
+
+.dashboard-header {
+    margin-bottom: 32px;
+    border-bottom: 1px solid #334155;
+    padding-bottom: 20px;
+}
+
+.dashboard-header h1 {
+    color: #38bdf8;
+    font-size: 32px;
+    margin: 0;
+}
+
+.dashboard-header p {
+    color: #94a3b8;
+}
+
+.data-label {
+    display: inline-block;
+    background: #1e293b;
+    color: #94a3b8;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.summary-grid {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit, minmax(200px, 1fr)
+    );
+    gap: 20px;
+    margin-bottom: 32px;
+}
+
+.summary-card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 24px;
+}
+
+.summary-card h3 {
+    color: #94a3b8;
+    font-size: 14px;
+    margin: 0;
+}
+
+.summary-card h2 {
+    color: #38bdf8;
+    font-size: 36px;
+    margin: 12px 0 0;
+}
+
+.inventory {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 24px;
+}
+
+.table-wrapper {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+
+th, td {
+    text-align: left;
+    padding: 14px;
+    border-bottom: 1px solid #334155;
+}
+
+th {
+    color: #94a3b8;
+    font-size: 13px;
+    text-transform: uppercase;
+}
+
+td {
+    font-size: 14px;
+}
+
+tbody tr:hover {
+    background: #273449;
+}
+
+footer {
+    text-align: center;
+    color: #94a3b8;
+    margin-top: 32px;
+    font-size: 13px;
+}
+
+.error {
+    color: #f87171;
+    padding: 24px;
+}
+
+@media (max-width: 600px) {
+    .dashboard {
+        padding: 16px;
+    }
+
+    .inventory {
+        padding: 12px;
+    }
+}
+
+
+.readiness-panel {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 32px;
+}
+
+.readiness-panel h2 {
+    margin-top: 0;
+}
+
+.readiness-content {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 32px;
+}
+
+.readiness-ring {
+    width: 180px;
+    max-width: 100%;
+}
+
+.readiness-categories {
+    flex: 1;
+    min-width: 200px;
+}
+
+.readiness-category {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid #334155;
+}
+
+.readiness-category strong {
+    margin-left: auto;
+}
+
+.status-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+}
+
+.readiness-notice {
+    background: #0f172a;
+    color: #94a3b8;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.refresh-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 16px;
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+.refresh-dot {
+    width: 10px;
+    height: 10px;
+    background: #22c55e;
+    border-radius: 50%;
+}
+
+.refresh-error {
+    background: #ef4444;
+}
+
+.refresh-warning {
+    background: #422006;
+    color: #fcd34d;
+    padding: 14px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+
+.remediation-panel {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 24px;
+    margin-top: 32px;
+}
+
+.remediation-panel h2 {
+    margin-top: 0;
+}
+
+.remediation-description {
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+.remediation-grid {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit, minmax(min(100%, 280px), 1fr)
+    );
+    gap: 20px;
+    margin-top: 24px;
+}
+
+.remediation-card {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 20px;
+    overflow-wrap: anywhere;
+}
+
+.remediation-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.remediation-header h3 {
+    margin: 0;
+    color: #38bdf8;
+}
+
+.remediation-score {
+    color: #fbbf24;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.remediation-card p {
+    color: #cbd5e1;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.recommendation {
+    background: #1e293b;
+    padding: 14px;
+    border-radius: 8px;
+    margin: 16px 0;
+}
+
+.recommendation strong {
+    font-size: 14px;
+}
+
+.recommendation-status {
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+
+.trend-panel {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 32px;
+}
+
+.trend-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.trend-header h2 {
+    margin: 0;
+}
+
+.trend-header select {
+    background: #0f172a;
+    color: #e2e8f0;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    padding: 10px;
+}
+
+.trend-description {
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+.trend-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    padding: 12px 0;
+    color: #cbd5e1;
+    font-size: 14px;
+}
+
+.trend-chart {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+/* ========================================
+   Professional Dashboard UI Improvements
+   ======================================== */
+
+.dashboard {
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 32px;
+}
+
+.dashboard h1 {
+    font-size: 32px;
+    letter-spacing: -0.8px;
+    color: #38bdf8;
+}
+
+.dashboard h2 {
+    font-size: 21px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    color: #f1f5f9;
+}
+
+.dashboard p {
+    line-height: 1.6;
+}
+
+/* Summary Cards */
+
+.summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    margin-bottom: 28px;
+}
+
+.summary-grid > * {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 14px;
+    padding: 24px;
+    transition: border-color 0.2s ease;
+}
+
+.summary-grid > *:hover {
+    border-color: #38bdf8;
+}
+
+/* Dashboard Panels */
+
+.graph-panel,
+.readiness-panel,
+.trend-panel,
+.inventory,
+.inventory-panel,
+.remediation-panel {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 28px;
+}
+
+/* Dependency Graph */
+
+.graph-panel svg {
+    display: block;
+    width: 100%;
+    height: 450px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    touch-action: none;
+}
+
+.graph-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 20px;
+    margin: 16px 0;
+    color: #cbd5e1;
+    font-size: 13px;
+}
+
+.graph-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+/* Inventory Controls */
+
+.inventory-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0;
+}
+
+.inventory-controls input,
+.inventory-controls select,
+.inventory-controls button,
+.trend-panel select {
+    background: #0f172a;
+    color: #e2e8f0;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    padding: 11px 14px;
+    font-size: 14px;
+    min-height: 42px;
+}
+
+.inventory-controls input {
+    flex: 1;
+    min-width: 220px;
+}
+
+.inventory-controls input::placeholder {
+    color: #94a3b8;
+}
+
+.inventory-controls button {
+    cursor: pointer;
+}
+
+.inventory-controls button:hover {
+    border-color: #38bdf8;
+    color: #38bdf8;
+}
+
+.inventory-controls input:focus,
+.inventory-controls select:focus,
+.inventory-controls button:focus-visible,
+.trend-panel select:focus {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+}
+
+/* Risk Inventory Table */
+
+.dashboard table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.dashboard th {
+    background: #0f172a;
+    color: #94a3b8;
+    text-align: left;
+    font-weight: 600;
+    padding: 14px;
+}
+
+.dashboard td {
+    padding: 14px;
+    border-bottom: 1px solid #334155;
+    color: #e2e8f0;
+}
+
+.dashboard tbody tr:hover {
+    background: #27364b;
+}
+
+.table-wrapper,
+.table-container {
+    overflow-x: auto;
+}
+
+/* Historical Trend */
+
+.trend-panel svg {
+    display: block;
+    width: 100%;
+    max-height: 340px;
+    background: #0f172a;
+    border-radius: 12px;
+}
+
+/* Remediation Cards */
+
+.remediation-card {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.remediation-card:hover {
+    border-color: #64748b;
+}
+
+/* Responsive Dashboard */
+
+@media (max-width: 1000px) {
+    .summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard {
+        padding: 20px;
+    }
+}
+
+@media (max-width: 600px) {
+    .dashboard {
+        padding: 14px;
+    }
+
+    .dashboard h1 {
+        font-size: 25px;
+    }
+
+    .summary-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .inventory-controls {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .inventory-controls input {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .graph-panel,
+    .readiness-panel,
+    .trend-panel,
+    .inventory,
+    .inventory-panel,
+    .remediation-panel {
+        padding: 16px;
+    }
+
+    .graph-panel svg {
+        height: 320px;
+    }
+}
+
+.asset-evidence {
+    margin-top: 10px;
+    min-width: 180px;
+}
+
+.asset-evidence summary {
+    cursor: pointer;
+    color: #60a5fa;
+    font-size: 0.85rem;
+}
+
+.asset-evidence dl {
+    margin: 10px 0;
+}
+
+.asset-evidence dt {
+    font-size: 0.75rem;
+    font-weight: 600;
+    opacity: 0.8;
+}
+
+.asset-evidence dd {
+    margin: 3px 0 10px;
+    overflow-wrap: anywhere;
+    font-size: 0.85rem;
+}

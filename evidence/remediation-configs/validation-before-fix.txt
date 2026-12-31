@@ -1,0 +1,29 @@
+== versions
+OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)
+nginx version: nginx/1.28.3 (Ubuntu)
+Server version: Apache/2.4.66 (Ubuntu)
+Server built:   2026-12-10T13:47:31
+== nginx
+nginx: the configuration file /tmp/validate-8VDT3a/nginx.conf syntax is ok
+nginx: configuration file /tmp/validate-8VDT3a/nginx.conf test is successful
+exit 0
+== apache
+AH00526: Syntax error on line 20 of /tmp/validate-8VDT3a/vhost.conf:
+protocol 'TLSv1.2' not supported
+exit 1
+== go
+exit 0
+== java
+Command 'javac' not found, but can be installed with:
+sudo apt install openjdk-25-jdk-headless       # version 25.0.3+9-2~26.04.2, or
+sudo apt install default-jdk                   # version 2:1.25-77
+sudo apt install openjdk-11-jdk-headless       # version 11.0.31+11-1ubuntu1~26.04.2
+sudo apt install openjdk-17-crac-jdk-headless  # version 17.0.19+10-0ubuntu1~26.04.1
+sudo apt install openjdk-17-jdk-headless       # version 17.0.19+10-1~26.04.2
+sudo apt install openjdk-21-crac-jdk-headless  # version 21.0.11+10-0ubuntu1~26.04.1
+sudo apt install openjdk-21-jdk-headless       # version 21.0.11+10-1~26.04.2
+sudo apt install openjdk-25-crac-jdk-headless  # version 25.0.3+9-0ubuntu1~26.04.1
+sudo apt install openjdk-26-jdk-headless       # version 26.0.1+8-2~26.04.2
+sudo apt install openjdk-8-jdk-headless        # version 8u492-ga~us2-0ubuntu1~26.04.1
+sudo apt install ecj                           # version 3.35.0+eclipse4.29-2build1
+exit 127

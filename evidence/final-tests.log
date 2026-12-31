@@ -1,0 +1,30 @@
+===== tls-fingerprinter =====
+test exit 0
+18
+--- PASS: TestParseCertificateRejectsInvalidMessage (0.00s)
+--- PASS: TestParseServerHelloRejectsMalformedKeyShare (0.00s)
+--- PASS: TestParseServerHelloRejectsMalformedSupportedVersions (0.00s)
+--- PASS: TestParseServerHelloRejectsTrailingMalformedExtensionBytes (0.00s)
+Certificate trust verification: FAILED
+vet exit 0
+build exit 0
+===== remediation-bot =====
+test exit 0
+53
+--- PASS: TestValidateFinding (0.00s)
+--- PASS: TestSafeWriteNewFileRejectsTraversal (0.00s)
+--- PASS: TestSafeWriteRecommendationRejectsOutsidePath (0.00s)
+--- PASS: TestSafeWriteRecommendationRejectsSymlink (0.00s)
+--- PASS: TestValidateFindingRejectsInjection (0.00s)
+--- PASS: TestValidateFindingRejectsUnsupportedGoPort (0.00s)
+--- PASS: TestPublishFilesRejectsOutsideOutputDirectory (0.00s)
+--- PASS: TestPublishFilesRejectsSymlink (0.00s)
+--- PASS: TestPublishFilesRejectsDuplicateDestinationFilenames (0.00s)
+--- PASS: TestPublishFilesRejectsDestinationTraversal (0.00s)
+--- PASS: TestPublishFilesCompletesMockGitHubPRWorkflow (0.01s)
+--- PASS: TestLoadServiceMapRejectsInvalidEntries (0.00s)
+vet exit 0
+build exit 0
+===== SECRET SCAN (filenames only) =====
+tls-fingerprinter/weak-tls-lab/server.key
+===== end of scan =====

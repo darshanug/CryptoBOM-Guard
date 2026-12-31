@@ -1,0 +1,13 @@
+[
+  {
+    "finding_id": "TLS-127-0-0-1-8444-002F",
+    "source": "tls",
+    "service": "",
+    "host": "127.0.0.1:8444",
+    "port": 8444,
+    "issue": "TLS 1.0 enabled",
+    "severity": "unknown",
+    "status": "skipped",
+    "skip_reason": "common finding has no target service; cannot select a configuration template"
+  }
+]

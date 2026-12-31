@@ -1,0 +1,58 @@
+[
+  {
+    "finding_id": "TLS-001",
+    "source": "",
+    "service": "nginx",
+    "host": "example.com",
+    "port": 443,
+    "issue": "TLS 1.0 enabled",
+    "severity": "high",
+    "remediation_type": "legacy_protocol",
+    "action": "Disable legacy TLS protocols",
+    "reason": "Allow TLS 1.2 and TLS 1.3 only.",
+    "config_file": "TLS-001-nginx.conf",
+    "status": "generated"
+  },
+  {
+    "finding_id": "TLS-002",
+    "source": "",
+    "service": "apache",
+    "host": "test.example.com",
+    "port": 443,
+    "issue": "Weak TLS configuration",
+    "severity": "medium",
+    "remediation_type": "weak_cipher",
+    "action": "Disable weak cipher suites",
+    "reason": "Use approved modern cipher suites.",
+    "config_file": "TLS-002-apache.conf",
+    "status": "generated"
+  },
+  {
+    "finding_id": "TLS-003",
+    "source": "",
+    "service": "go",
+    "host": "api.example.com",
+    "port": 443,
+    "issue": "Outdated TLS configuration",
+    "severity": "high",
+    "remediation_type": "legacy_protocol",
+    "action": "Disable legacy TLS protocols",
+    "reason": "Allow TLS 1.2 and TLS 1.3 only.",
+    "config_file": "TLS-003-go.go",
+    "status": "generated"
+  },
+  {
+    "finding_id": "TLS-004",
+    "source": "",
+    "service": "java",
+    "host": "app.example.com",
+    "port": 443,
+    "issue": "TLS 1.0 enabled",
+    "severity": "critical",
+    "remediation_type": "legacy_protocol",
+    "action": "Disable legacy TLS protocols",
+    "reason": "Allow TLS 1.2 and TLS 1.3 only.",
+    "config_file": "TLS-004-java.java",
+    "status": "generated"
+  }
+]

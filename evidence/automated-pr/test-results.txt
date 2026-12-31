@@ -1,0 +1,21 @@
+===== MOCK GITHUB PR WORKFLOW =====
+=== RUN   TestPublishFilesCompletesMockGitHubPRWorkflow
+Created branch: demo-branch
+Created commit: commit-sha
+Uploaded current-run files: 1
+Pull request #42 created: https://example.test/pull/42
+--- PASS: TestPublishFilesCompletesMockGitHubPRWorkflow (0.23s)
+PASS
+ok  	github.com/darshanug/CryptoBOM-Guard/remediation-bot	0.232s
+
+===== PUBLISHING SECURITY TESTS =====
+=== RUN   TestPublishFilesRejectsOutsideOutputDirectory
+--- PASS: TestPublishFilesRejectsOutsideOutputDirectory (0.00s)
+=== RUN   TestPublishFilesRejectsSymlink
+--- PASS: TestPublishFilesRejectsSymlink (0.00s)
+=== RUN   TestPublishFilesRejectsDuplicateDestinationFilenames
+--- PASS: TestPublishFilesRejectsDuplicateDestinationFilenames (0.00s)
+=== RUN   TestPublishFilesRejectsDestinationTraversal
+--- PASS: TestPublishFilesRejectsDestinationTraversal (0.00s)
+PASS
+ok  	github.com/darshanug/CryptoBOM-Guard/remediation-bot	0.007s

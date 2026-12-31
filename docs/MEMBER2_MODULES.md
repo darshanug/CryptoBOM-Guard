@@ -6,7 +6,7 @@ This document covers the three Member 2 modules in this repository:
 - `policy-gate`
 - `schema-validation`
 
-Verification date: **2026-12-30**. Commands were run from the paths stated below. Rust checks used Rust/Cargo `1.100.1` in WSL/Linux. Python checks used Python `3.14.4`, PyYAML `6.0.3`, `jsonschema 4.19.2`, and `referencing 0.36.2` in WSL/Linux. The policy gate evidence runs used Windows Python `3.15.2` with PyYAML `6.0.4`.
+Verification date: **2026-12-31**. Commands were run from the paths stated below. Rust checks used Rust/Cargo `1.100.1` in WSL/Linux. Python checks used Python `3.14.4`, PyYAML `6.0.3`, `jsonschema 4.19.2`, `referencing 0.36.2`, and the Tree-sitter runtime packages (`tree-sitter 0.27.0`, `tree-sitter-python 0.25.0`, `tree-sitter-java 0.23.5`, `tree-sitter-go 0.25.0`, `tree-sitter-cpp 0.23.4`) in a WSL/Linux virtual environment.
 
 ## 1. Binary Scanner (`binary-scanner`)
 
@@ -95,7 +95,7 @@ The earlier count in `binary-scanner/README.md` (23 unit + 48 CLI = 71) predates
 ### Pending requirements
 
 - PE import symbol extraction and Go symbol table parsing are not implemented.
-- Source/AST scanning is a separate planned scanner layer and is not part of this binary scanner.
+- Source/AST scanning is implemented separately in `scanner-python` (Tree-sitter) and is not part of this binary scanner.
 - The scanner exports findings (`--format cbom` for the common findings contract) but does not assemble a full CycloneDX CBOM document; CBOM generation and quantum-risk scoring are handled by other project modules.
 - The README's Docker fixture example requires a running Docker daemon, which was unavailable for this verification run.
 
@@ -103,16 +103,29 @@ The earlier count in `binary-scanner/README.md` (23 unit + 48 CLI = 71) predates
 
 ### Purpose
 
-`policy_gate.py` is a lightweight Python CI/CD gate that fails when banned or deprecated cryptographic algorithms appear in changed files. It is policy-driven through `policy-gate/policy.yaml`, supports literal substring `patterns` and Python `regex` rules, per-rule and global path scoping, allow-list entries with mandatory justifications, staged-index scanning, and untracked-file scanning. It uses exit codes `0` (clean), `1` (policy violations), and `2` (configuration or git execution error).
+`policy_gate.py` is a Python CI/CD gate that fails when banned or deprecated cryptographic algorithms appear in changed files. It is policy-driven through `policy-gate/policy.yaml`, supports literal substring `patterns` and Python `regex` rules, per-rule and global path scoping, allow-list entries with mandatory justifications, staged-index scanning, and untracked-file scanning. It also integrates the Tree-sitter AST scanner in `scanner-python` (`scanner-python/ts_scanner.py`) and enables it by default alongside regex scanning. It uses exit codes `0` (clean), `1` (policy violations), and `2` (configuration, git execution, or AST analysis error; the gate fails closed rather than reporting a partial pass).
 
 ### Required inputs
 
 - `--policy <FILE>`: required policy file (YAML or JSON; YAML requires PyYAML). The bundled policy is `policy-gate/policy.yaml`.
 - A Git repository and valid refs for changed-file mode (`--base`, `--head`); staged mode reads the Git index; `--include-untracked` adds untracked files.
 - The default policy scans changed files for MD5, SHA-1, DES/3DES, and RC4, excludes documentation/detector-definition paths, and allowlists intentional fixtures/schema files.
-- Python 3 with `PyYAML` for YAML policies. In this environment: Python `3.14.4` and PyYAML `6.0.3` in WSL; Python `3.15.2` and PyYAML `6.0.4` on Windows used for the evidence runs below.
+- Python 3 with `PyYAML` for YAML policies. AST scanning additionally requires the Tree-sitter packages in `scanner-python/requirements.txt`. In this environment: Python `3.14.4`, PyYAML `6.0.3`, and Tree-sitter `0.27.0` with the Python/Java/Go/C++ grammar packages in WSL.
+- Optional `--ast-findings <FILE>`: path to a pre-computed Tree-sitter scanner JSON report (a JSON array, or an object with a `findings` list). Optional `--no-ast` explicitly disables automatic AST scanning.
 
-### Execution commands (copied from `policy-gate/README.md` and verified)
+### AST integration and fail-closed behavior
+
+The behavior below was confirmed in `policy-gate/policy_gate.py` (`_load_ast_scanner`, `_scan_ast_text`, `scan_bytes`, `scan_file`, and `main`) and verified by the policy-gate AST integration tests and the targeted checks reported below:
+
+- Automatic Tree-sitter AST scanning is **enabled by default** for changed/staged source files with extensions `.py`, `.java`, `.go`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hpp`, or `.hh`. The gate first loads `scanner-python/ts_scanner.py`; if the scanner is missing or its Tree-sitter dependencies cannot be loaded, the gate raises an error and exits `2`.
+- For supported source files the gate fails closed (exit `2`) when Tree-sitter reports a syntax error, when the file appears binary (NUL byte in the first 8 KiB), when the file is not valid UTF-8, or when it exceeds `--max-file-bytes` (default 2 MiB). It does not downgrade these cases to a regex-only pass.
+- External `--ast-findings` reports can only add violations, never remove them. Automatic regex scanning and automatic AST scanning continue to run unless `--no-ast` is explicitly supplied, and external findings are merged into the violation set after filtering to changed target files and applying policy rules, exclusions, and allowlists. An empty or stale external report therefore cannot remove or suppress violations produced by the gate's own checks.
+- An external `--ast-findings` report fails closed (exit `2`) when it cannot be read, is not valid JSON, has the wrong shape (neither a JSON array nor an object with a `findings` list), or declares `"scan_status": "incomplete"`. Malformed or incomplete external reports are never treated as a clean scan.
+- `--no-ast` explicitly disables automatic AST scanning (and its dependency requirement); the normal regex/substring policy rules still run and exit code `2` still applies to configuration errors. `--ast-findings` may be combined with `--no-ast` to enforce only the external report plus the regex rules.
+
+The `policy-gate/README.md` Usage section documents the four baseline commands below and the policy matching semantics; the two AST flag examples that follow are confirmed from the `policy_gate.py` CLI parser and `--help` output.
+
+### Execution commands (baseline README commands plus AST flags from `policy_gate.py`)
 
 Run from the repository root:
 
@@ -145,14 +158,39 @@ python policy-gate/policy_gate.py --policy policy-gate/policy.yaml --repo . \
   --base origin/main --head HEAD --format json
 ```
 
-Verification results from the repository root:
+Generate an external AST report and pass it to the gate (`--ast-findings` is additive):
 
-- CI/changed-file mode: exit 0; `[policy-gate] Scanning 64 changed file(s)...` and `PASS - no banned/deprecated cryptography found in changed files.`
-- Staged mode (`--staged`): exit 0; `[policy-gate] No changed files detected. PASS`.
-- Local working-tree mode (`--include-untracked`): exit 0; `Scanning 66 changed file(s)...` and `PASS - no banned/deprecated cryptography found in changed files.`
-- JSON mode (`--format json`): exit 0; stdout was the valid JSON array `[]` (no violations), with the PASS status line on stderr.
+```bash
+python scanner-python/ts_scanner.py path/to/src --out /tmp/ast-findings.json
 
-The WSL environment has no `python` command by that name; verification exposed Python `3.14.4` through a temporary `python` symlink so the exact README command forms above were exercised.
+python policy-gate/policy_gate.py \
+  --policy policy-gate/policy.yaml \
+  --repo . \
+  --base origin/main \
+  --head HEAD \
+  --ast-findings /tmp/ast-findings.json
+```
+
+Run without automatic Tree-sitter AST scanning (explicit fallback):
+
+```bash
+python policy-gate/policy_gate.py \
+  --policy policy-gate/policy.yaml \
+  --repo . \
+  --base origin/main \
+  --head HEAD \
+  --no-ast
+```
+
+Verification results on **2026-12-31** using the target-branch `policy_gate.py` and the Python/Tree-sitter environment above:
+
+- Staged mode (`--staged`, AST enabled by default): exit 0; `[policy-gate] No changed files detected. PASS`.
+- Staged mode with explicit `--no-ast`: exit 0; `[policy-gate] No changed files detected. PASS`.
+- Missing AST dependencies: system `/usr/bin/python3` without the Tree-sitter packages exited `2` on `--staged` with `Tree-sitter AST scanner failed to load (...)`; adding `--no-ast` exited `0`. This confirms the dependency fail-closed path and the explicit opt-out.
+- Isolated-repository checks with the target-branch gate and scanner: weak `hashlib.md5`/`hashlib.sha1` file -> 2 violations, exit `1`; clean SHA-256 file -> PASS, exit `0`; AST syntax error, oversized supported `.py` (`--max-file-bytes 10`), and binary `.py` -> exit `2`.
+- External report checks: malformed JSON, wrong-shape JSON, and an object with `"scan_status": "incomplete"` all exited `2`; a clean file plus an external MD5 finding exited `1`; a weak staged file plus an empty `{"findings": []}` report still exited `1`.
+
+The WSL environment has no `python` command by that name; verification put the Python `3.14.4` virtual-environment interpreter on `PATH` as `python` so the command forms above were exercised.
 
 ### Output format
 
@@ -162,7 +200,7 @@ The WSL environment has no `python` command by that name; verification exposed P
   - ends with `Policy gate exit code: 1`.
 - With no changed files, prints `[policy-gate] No changed files detected. PASS` and exits 0.
 - `--format json` writes a pure JSON array to stdout; each violation object has `file`, `line`, `algorithm`, `severity`, `replacement`, `message`, and `evidence`. Violation runs exit 1; PASS/FAILED summaries go to stderr.
-- Exit code `2` is used for invalid policy/configuration or git execution errors, with a diagnostic on stderr and no false pass/violation classification.
+- Exit code `2` is used for invalid policy/configuration, git execution errors, missing/unloadable AST dependencies, unanalyzable supported source files, and incomplete/malformed external `--ast-findings` reports, with a diagnostic on stderr and no false pass/violation classification.
 
 ### Tests
 
@@ -172,32 +210,32 @@ From the repository root:
 python -m unittest discover -s policy-gate -p "test_*.py" -v
 ```
 
-Real current result: **68 tests passed, 0 failed** (exit 0), covering policy parsing/validation, matching precision, path scoping, allowlists, binary/oversize handling, CLI modes (changed, staged, untracked, JSON), and error paths.
+Real current result: **75 tests passed, 0 failed** (exit 0): 69 core policy-gate tests plus 6 AST integration tests. Coverage includes policy parsing/validation, matching precision, path scoping, allowlists, binary/oversize handling, CLI modes (changed, staged, untracked, JSON), error paths, AST alias detection, AST allowlist handling, staged AST scanning, stale external reports not bypassing violations, and missing-scanner fail-closed behavior.
 
 ### Known limitations
 
-- **Regex rules, no AST integration:** the gate uses policy literal substring patterns and Python regular expressions over text lines; it does not parse source code and does not consume AST scanner output.
+- **Static analysis limits:** Tree-sitter AST scanning resolves direct APIs, import aliases, and selected variable-to-literal patterns, but static analysis cannot see algorithm names or implementations selected or built at runtime (for example reflection, dynamic configuration, computed identifiers, or external native code). AST findings are also limited to algorithms mapped to policy rules; the default policy covers MD5, SHA-1, DES/3DES, and RC4 only.
 - **All severities fail:** violations fail the gate at `high`, `warning`, and `info` alike; severity is reporting metadata until a `--fail-on` threshold is added.
 - **Whole-file scanning:** the gate scans the full content of each changed file, not only added lines, so touching a file can surface pre-existing violations.
 - **Documentation and detector exclusions:** default policy excludes `*.md`, `docs/*`, `reports/*`, and detector-definition files (`policy-gate/policy.yaml`, `binary-scanner/signatures.json`, `binary-scanner/src/main.rs`), plus allowlisted fixtures/schema files.
 - **Trusted regexes:** user-supplied regexes run through Python's `re` module with no match timeout; do not load policy files from untrusted sources.
-- **Coverage is policy-driven:** the default policy covers MD5, SHA-1, DES/3DES, and RC4 only; algorithms not listed in the policy are not reported.
-- **Skipped files:** binary files (NUL byte in the first 8 KiB) and files larger than `--max-file-bytes` (default 2 MiB) are skipped with a warning where applicable; path matching normalizes to POSIX paths for Windows/Linux consistency.
+- **Coverage is policy-driven:** algorithms not listed in `policy-gate/policy.yaml` are not reported, and AST output is converted only for rules present in the policy.
+- **Fail-closed source handling and limits:** for supported AST source extensions, syntax errors, binary content, invalid UTF-8, or files larger than `--max-file-bytes` (default 2 MiB) cause exit `2` rather than a partial pass. Non-source binary files are skipped (NUL byte in the first 8 KiB); oversized non-source files are skipped with a warning. AST scanning requires the Tree-sitter packages from `scanner-python/requirements.txt` unless `--no-ast` is explicitly supplied. Path matching normalizes to POSIX paths for Windows/Linux consistency.
 
 ### Pending requirements
 
 - A `--fail-on` severity threshold is not implemented.
-- Integration with AST scanner findings is not implemented; the gate does not consume AST scanner output.
+- The Tree-sitter AST scanner supports Python, Java, Go, and C/C++ source files only; runtime-constructed algorithm names remain outside static analysis.
 - Added-lines-only diff scanning is not implemented; the whole changed file is scanned.
 - Additional algorithm coverage requires adding policy rules; the default rules are not exhaustive.
-- The system Python's PEP 668 externally-managed setup means dependency installation may require a virtual environment or managed package install (`PyYAML` is needed for the bundled YAML policy).
+- The system Python's PEP 668 externally-managed setup means dependency installation may require a virtual environment or managed package install (`PyYAML` is needed for the bundled YAML policy, and AST scanning also needs `scanner-python/requirements.txt`).
 
 ## Policy gate evidence
 
-These two runs were executed on **2026-12-30** in a temporary Git worktree detached at `team/main` (`ce7984f92f455bf56bfea03d52c64c8316894916`), not on `member2-final-report`. In each run, the new file `services/demo/checksum.py` was an untracked file scanned with the README's `--include-untracked` mode. The worktree was removed after the runs. The command was invoked using Windows Python `3.15.2` from the worktree root:
+These two runs were executed on **2026-12-31** in an isolated temporary Git repository using the `policy-gate` implementation, bundled policy, and `scanner-python` Tree-sitter dependencies from `team/integration/security-final` (`4aeccd9011f65264c76d13846fa17a8ce2f6cbab`). In each run, `services/demo/checksum.py` was an untracked file scanned with `--include-untracked`, with automatic Tree-sitter AST scanning enabled by default. The temporary repository was removed after the runs. The command was invoked from the repository root using the Python/Tree-sitter environment described above:
 
 ```bash
-python policy-gate/policy_gate.py --policy policy-gate/policy.yaml --repo . --base team/main --head HEAD --include-untracked
+python policy-gate/policy_gate.py --policy policy-gate/policy.yaml --repo . --base HEAD --head HEAD --include-untracked
 ```
 
 ### (a) Weak file: `hashlib.md5` and `hashlib.sha1` -> FAILED, exit 1
@@ -258,6 +296,15 @@ Exact output:
 
 Process exit code: **0**.
 
+### Demonstration PRs kept unmerged
+
+The two demonstration pull requests on `darshanug/CryptoBOM-Guard` are kept open and unmerged as evidence, verified via the GitHub API on **2026-12-31** (`state: open`, `merged: false`):
+
+- Weak change (expected failure): <https://github.com/darshanug/CryptoBOM-Guard/pull/16> (`demo/weak-crypto-gate`)
+- Compliant change (expected pass): <https://github.com/darshanug/CryptoBOM-Guard/pull/17> (`demo/clean-crypto-gate`)
+
+Both demonstration PRs must remain unmerged.
+
 ## 3. Schema Validation (`schema-validation`)
 
 ### Purpose
@@ -290,6 +337,14 @@ These were verified from the repository root using a CBOM example extracted from
 
 - `python3 schema-validation/validate_cbom.py /tmp/cbom-schema-example.json` -> output `OK`, exit 0.
 - `python3 schema-validation/validate_cbom.py --spec-version 1.6 /tmp/cbom-schema-example.json` -> output `OK`, exit 0.
+
+#### Final combined CBOM verification (2026-12-31)
+
+The final combined CBOM `cbom/examples/combined-cbom.json` declares `specVersion: "1.6"` and validates successfully against the bundled official CycloneDX 1.6 schema:
+
+- `python3 schema-validation/validate_cbom.py cbom/examples/combined-cbom.json` -> output `OK`, exit 0.
+- Running the CBOM engine's `cbom/schema_validator.py` with the combined CBOM supplied as `cbom-output.json` (the copy step documented in `cbom/examples/combined-cbom.md`) -> output `SUCCESS: Valid CycloneDX 1.6 CBOM`, exit 0.
+- `cbom/examples/combined-cbom.json` and `dashboard/public/cbom.json` are byte-identical.
 
 ### Output format
 

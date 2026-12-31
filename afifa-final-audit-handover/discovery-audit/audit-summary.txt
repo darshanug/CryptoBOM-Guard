@@ -1,0 +1,36 @@
+CryptoBOM-Guard final discovery audit
+
+Binary fixtures:
+Expected: 13
+Found: 13
+Missed: 0
+Extra: 0
+
+Classic container:
+Expected: 7
+Found: 7
+Missed: 0
+Extra: 0
+
+OCI container:
+Expected: 7
+Found: 7
+Missed: 0
+Extra: 0
+
+Binary and container total:
+Expected: 27
+Found: 27
+Missed: 0
+Extra: 0
+
+Source-level planted items:
+14 accounted for:
+13 active AST detections and 1 C++ DES header reference.
+
+Known automated detection gap:
+Five weak settings in samples/mock-repo/configs/tls.conf
+were manually identified but not detected by the source scanner:
+TLSv1, TLSv1.1, DES-CBC3-SHA, RC4-SHA and MD5.
+
+These five entries must not be counted as automated detections.

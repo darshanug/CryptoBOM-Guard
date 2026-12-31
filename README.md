@@ -362,25 +362,29 @@ to the Windows total.
 - Official 19-case mock audit has 13 automated active-usage detections, 1 header-presence detection, and 5 manually verified configuration weaknesses (no claim of 100% automated discovery or complete quantum safety).
 - Integrated `TLS -> Remediation -> CBOM` E2E verification passed locally using `evidence/e2e/tls-findings-with-service.json`; recreated lab captures (`evidence/recreated-lab/`) and historical captures (`evidence/historical-tls10/`) are distinct from the published `weak-tls-lab/tls10.pcap` replay.
 - Member 3 provided live test-repo PR evidence (`https://github.com/Afifafirdous/cryptobom-remediation-test/pull/2`, sample findings) alongside mocked API and dry-run verification; generated remediation proposals do **not** represent deployed production fixes.
-- Production policy allow-list has been scoped to reviewed reference-only lines (which never suppress AST findings) and exact inspected data/evidence files; all 84 changed/new files pass with `0` violations, and all 7 production files block injected weak calls.
-- Remote CI and branch protection remain reported by team members / demonstration PRs `#16` and `#17` (kept unmerged) pending final PR check confirmation.
+- Production policy allow-list has been scoped to reviewed reference-only lines (which never suppress AST findings) and exact inspected data/evidence files; full-repository policy gate checked `331` candidate files (`252` scanned, `46` excluded, `33` binary skipped) with `0` violations and `0` errors, and all 7 production files block injected weak calls.
+- Five Member 2 remote GitHub Actions CI runs were independently verified via the GitHub REST API (see *Policy Gate Demonstration* below); required branch protection remains unverified.
 - Controlled demonstration metadata (`[DEMO]`) is not authoritative production metadata.
 - Updated dashboard screenshots captured (`docs/demo-evidence/final/`); final team approval, presentation, rehearsal, and submission remain pending.
 
-### Policy Gate Demonstration
+### Policy Gate Demonstration (Verified Remote CI Runs)
 
-- Weak cryptography: https://github.com/darshanug/CryptoBOM-Guard/pull/16
-- Compliant cryptography: https://github.com/darshanug/CryptoBOM-Guard/pull/17
+- Weak cryptography PR (`closed`, unmerged): https://github.com/darshanug/CryptoBOM-Guard/pull/16
+- Compliant cryptography PR (`closed`, unmerged): https://github.com/darshanug/CryptoBOM-Guard/pull/17
 
-The respective failure and success results were reported by
-Member 2. Both demonstration PRs must remain unmerged.
+Independently verified GitHub Actions runs:
+- `52740938098` — `Crypto Policy Gate` on `demo/weak-crypto-gate` (`2fa62e7`): `completed` / **`failure`** (expected)
+- `52740938044` — `Rust Binary Scanner` on `demo/weak-crypto-gate` (`2fa62e7`): `completed` / **`success`**
+- `52741088289` — `Crypto Policy Gate` on `demo/clean-crypto-gate` (`3575fe6`): `completed` / **`success`** (expected)
+- `52741088249` — `Rust Binary Scanner` on `demo/clean-crypto-gate` (`3575fe6`): `completed` / **`success`**
+- `52940731208` — `Crypto Policy Gate` on `fix/member2-policy-allowlist` (`09f6639`): `completed` / **`success`**
 
 ### Discovery and Remediation Verification
 
 - Official 19-case mock-repo audit: 19/19 accounted for (13 automated active-usage detections, 1 automated header-presence detection, 5 manually verified Nginx configuration entries).
 - Original `scanner-python/samples/` planted-weakness checks: 27/27 non-import detections + 20 library imports (47 total).
 - Independent 71-case AST audit: 71/71 pass (up from historical 37 pass / 34 fail).
-- Mock GitHub PR workflow: eight API operations verified (live PR publishing unverified).
+- Mock GitHub PR workflow: eight API operations verified locally; separate live test-repository PR `#2` (`Afifafirdous/cryptobom-remediation-test`) verified with supplied fixture findings (see `docs/discovery-audit.md` §8G). No separate `27/27` binary/container remediation cross-check commit is present.
 
 These results do not establish exhaustive real-world discovery
-accuracy or successful live GitHub remediation publishing.
+accuracy or deployed production remediation.

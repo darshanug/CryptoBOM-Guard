@@ -224,7 +224,7 @@ Date: 30 December 2026 (baseline `0effc5f`)
 | Schema validation (`schema-validation`) | 12 | 0 |
 | **Total** | **569** | **0** |
 
-Additional integrated checks passed (exit `0`): changed-files policy gate (`84` files, `0` violations), Rust `cargo fmt --check` & `cargo clippy --all-targets -- -D warnings`, Go `go vet ./...` (both modules), dashboard `eslint`, `vite build`, `npm audit --audit-level=low` (`0` vulnerabilities), both CycloneDX 1.6 validators, and `TLS -> Remediation -> CBOM -> Validators` E2E check.
+Additional integrated checks passed (exit `0`): full-repository policy gate (`331` candidate files, `252` scanned, `46` excluded, `33` binary skipped, `0` violations, `0` errors), Rust `cargo fmt --check` & `cargo clippy --all-targets -- -D warnings`, Go `go vet ./...` (both modules), dashboard `eslint`, `vite build`, `npm audit --audit-level=low` (`0` vulnerabilities), fresh `npm ci` + `vite preview` HTTP `200`, both CycloneDX 1.6 validators, and `TLS -> Remediation -> CBOM -> Validators` E2E check.
 
 ### Pipeline, CBOM & Dashboard Evidence
 
@@ -244,7 +244,8 @@ Additional integrated checks passed (exit `0`): changed-files policy gate (`84` 
 - Official 19-case mock audit: 13 automated active-usage detections, 1 header-presence detection, 5 manually verified configuration weaknesses (no claim of 100% automated discovery or complete quantum safety).
 - Member 3 evidence clearly separates historical captures (`evidence/historical-tls10/`), recreated labs (`evidence/recreated-lab/`), and current integrated verification (`TLS -> Remediation -> CBOM` E2E pass); the published CBOM uses `weak-tls-lab/tls10.pcap` replay.
 - Remediation includes Member 3's test-repo PR `#2` evidence (sample findings), mocked API tests, and dry-run previews; generated remediation proposals do **not** establish deployed production fixes.
-- Line-scoped policy allow-list updated for integrated `remediation-bot/main.go` (`[279, 280]`, RC4 `[280]`) and `tls-fingerprinter/main.go` (`[463, 466, 475, 478]`), plus exact file exemptions for 14 inspected Member 3 data/evidence files (`84` changed files, `0` violations; weak calls remain blocked in all 7 production files).
-- Remote CI and branch protection reported by team members (demo PRs `#16`/`#17` kept unmerged), awaiting final PR verification.
+- Line-scoped policy allow-list updated for integrated `remediation-bot/main.go` (`[279, 280]`, RC4 `[280]`) and `tls-fingerprinter/main.go` (`[463, 466, 475, 478]`), plus exact file exemptions for 14 inspected Member 3 data/evidence files (full-repo policy gate: `331` candidate files, `0` violations, `0` errors; weak calls remain blocked in all 7 production files).
+- Five Member 2 remote GitHub Actions CI runs independently verified via GitHub REST API (`52740938098` `failure` on weak demo, `52740938044` `success`, `52741088289` `success` on clean demo, `52741088249` `success`, `52940731208` `success` on `09f6639`); PRs `#16`/`#17` are closed/unmerged. Required branch protection remains unverified.
+- No separate `27/27` binary/container remediation cross-check commit is present in this repository.
 - Controlled demonstration metadata (`[DEMO]`) is not authoritative production metadata.
 - Final team approval, presentation, rehearsal, and submission pending.

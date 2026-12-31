@@ -112,7 +112,7 @@ The certificate's RSA-2048 public-key size and the cipher's AES-128 encryption k
 Limitation:
 This validates one controlled weak-TLS configuration. It does not establish detection accuracy across different TLS servers or network environments.
 
-## 5. Consolidated Controlled Test Results
+## 5. Initial Consolidated Controlled Test Results
 
 | Detection layer | Expected positive cases | Detected |
 |-----------------|-------------------------|----------|
@@ -140,7 +140,7 @@ This is a preliminary controlled-test result, not a measurement of general real-
 
 Source-code scanner: Controlled audit completed.
 Binary scanner: Controlled audit completed.
-TLS fingerprinter: Controlled weak-TLS test completed; additional capture mapping partially verified.
+TLS fingerprinter: Initial controlled weak-TLS test completed; subsequent TLS capture mapping is documented in Section 8C.
 Consolidated report: Preliminary; final evidence review pending.
 
 ## 8. Additional Official Mock Repository Validation
@@ -226,15 +226,39 @@ Verification:
 - go vet ./... passed.
 - Main remediation executable built successfully.
 
-The mock returned pull request number 42 and a test URL. This was a local simulation, not a live GitHub pull request.
+The mock returned pull request number 42 and a test URL. This was the earlier local simulation, not a live GitHub pull request. A separate live GitHub publishing run was subsequently completed and is documented in Section 8G.
 
 ### E. Updated limitations
 
 - The official mock-repository source scan is a separate test run from the earlier 27/27 source audit.
 - The TLS configuration answer key was manually inspected; automated configuration scanner detection was not established.
 - Server implementation on ports 8444 and 8445 remains independently unverified.
-- The mocked GitHub workflow does not prove live GitHub publishing.
+- The mocked GitHub workflow does not prove live GitHub publishing (see Section 8G for the separate test-repository live PR run using supplied fixtures).
 - The results are controlled-test evidence and not general real-world detection accuracy.
+
+### G. Live GitHub remediation PR validation
+
+Date: 31 December 2026 (incorporated from Afifa's commits `ae11ea9` and `3b0d12d`)
+
+A live GitHub publishing run successfully created:
+
+- Pull request: https://github.com/Afifafirdous/cryptobom-remediation-test/pull/2
+- Branch: `remediation/demo-20261231-110431`
+- Generated configuration files: 4 (Nginx, Apache, Go and Java)
+- Structured recommendations: `recommendations.json`
+- Total uploaded files: 5
+- Findings processed: 4
+- Successful generations: 4
+- Skipped findings: 0
+
+The safe-service test was also repeated. The unsupported TLS finding was skipped, publishing stopped, and the pull-request count remained unchanged (2 before, 2 after).
+
+Evidence:
+- `evidence/automated-pr/pr-2.json`
+- `evidence/automated-pr/publish.log`
+- `evidence/automated-pr/safe-service-test.log`
+
+Limitation: The live PR demonstration used supplied fixture findings. It validates live GitHub publishing and generated remediation artifacts, but does not establish that the four PR findings originated directly from a fresh scanner run or that any production fix was deployed. No separate `27/27` binary/container remediation cross-check commit is present in this repository.
 
 ## 9. Updated Audit Status
 
@@ -244,7 +268,7 @@ Binary scanner: Earlier controlled audit completed.
 
 TLS fingerprinter: Controlled TLS 1.2 service verified; two additional TLS 1.0 captures inspected. Official TLS configuration answer key manually verified.
 
-Automated remediation PR workflow: Local mocked API integration test passed; live GitHub PR not demonstrated.
+Automated remediation PR workflow: Local mocked API integration test passed; separate live test-repository PR `#2` demonstrated using supplied fixtures (Section 8G).
 
 Consolidated report: Evidence collected; final review and outstanding validation remain pending.
 

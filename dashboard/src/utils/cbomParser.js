@@ -64,6 +64,8 @@ function toText(value) {
     return text.length > 0 ? text : null;
 }
 
+const MAX_COMPONENTS = 5000;
+
 export function parseCBOM(cbom) {
     if (
         !cbom ||
@@ -76,14 +78,33 @@ export function parseCBOM(cbom) {
         );
     }
 
+    if (cbom.components.length > MAX_COMPONENTS) {
+        throw new Error(
+            `CBOM component count exceeds limit (${MAX_COMPONENTS})`
+        );
+    }
+
+    const seenRefs = new Set();
+
     return cbom.components
         .filter(
             component =>
                 component &&
                 component.type === "cryptographic-asset"
         )
-        .map(component => ({
-            id: toText(component["bom-ref"]),
+        .map(component => {
+            const id = toText(component["bom-ref"]);
+            if (id !== null) {
+                if (seenRefs.has(id)) {
+                    throw new Error(
+                        `Duplicate bom-ref identifier: ${id}`
+                    );
+                }
+                seenRefs.add(id);
+            }
+
+            return {
+            id,
 
             algorithm:
                 toText(component.name) ?? "Unknown",
@@ -301,5 +322,6 @@ export function parseCBOM(cbom) {
             recommendation: toText(
                 getProperty(component, "recommendation")
             )
-        }));
+            };
+        });
 }

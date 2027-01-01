@@ -611,7 +611,7 @@ def _scan_ast_text_rust(
     tmp_path: Optional[Path] = None
     try:
         with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", suffix=suffix, delete=False
+            mode="w", encoding="utf-8", newline="", suffix=suffix, delete=False
         ) as tmp:
             tmp.write(text)
             tmp_path = Path(tmp.name)

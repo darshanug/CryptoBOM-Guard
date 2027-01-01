@@ -7,6 +7,7 @@ use std::os::unix::fs::MetadataExt as UnixMetadataExt;
 #[cfg(windows)]
 use std::os::windows::fs::MetadataExt as WinMetadataExt;
 
+#[cfg(windows)]
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
 
 pub fn is_reparse_point(path: &Path) -> bool {

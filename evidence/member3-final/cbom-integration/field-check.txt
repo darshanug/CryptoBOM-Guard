@@ -1,0 +1,40 @@
+in CBOM  source
+in CBOM  host
+MISSING  algorithm
+in CBOM  key_size
+in CBOM  severity
+in CBOM  protocol
+in CBOM  cipher_suite
+in CBOM  key_exchange
+in CBOM  encryption_algorithm
+in CBOM  certificate_subject
+in CBOM  certificate_issuer
+in CBOM  certificate_not_before
+in CBOM  certificate_not_after
+in CBOM  certificate_signature_algorithm
+in CBOM  certificate_public_key_algorithm
+in CBOM  certificate_public_key_size
+MISSING  certificate_metadata_source
+MISSING  certificate_validity_status
+MISSING  certificate_verification_status
+MISSING  certificate_verification_error
+in CBOM  id
+in CBOM  port
+in CBOM  issue
+in CBOM  evidence
+MISSING  negotiated_group
+MISSING  negotiated_group_id
+MISSING  offered_cipher_suites
+MISSING  offered_cipher_suite_ids
+MISSING  supported_groups
+MISSING  supported_group_ids
+in CBOM  risk_score
+in CBOM  risk_level
+in CBOM  quantum_classification
+in CBOM  quantum_exposure_score
+in CBOM  quantum_status
+in CBOM  risk_methodology
+in CBOM  risk_formula_version
+in CBOM  risk_reason
+MISSING  key_size_status
+in CBOM  service

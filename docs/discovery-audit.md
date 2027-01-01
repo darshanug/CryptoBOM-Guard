@@ -295,7 +295,9 @@ A live GitHub publishing run successfully created:
 - Successful generations: 4
 - Skipped findings: 0
 
-The safe-service test was also repeated. The unsupported TLS finding was skipped, publishing stopped, and the pull-request count remained unchanged (2 before, 2 after).
+The safe-service test was also repeated. The unsupported TLS finding was skipped, and because no configurations were generated, publishing was blocked. The pull-request count remained unchanged (2 before, 2 after).
+
+A subsequent mixed-report regression test confirmed that a skipped finding does not block publishing when another finding generates a valid configuration. A separate test confirms that publishing is blocked when no configurations are generated. See the Remediation Bot test `TestPublishingBlockReason`.
 
 Evidence:
 - evidence/automated-pr/pr-2.json
@@ -303,3 +305,16 @@ Evidence:
 - evidence/automated-pr/safe-service-test.log
 
 Limitation: The live PR demonstration used supplied fixture findings. It validates live GitHub publishing and generated remediation artifacts, but does not establish that the four PR findings originated directly from a fresh scanner run.
+
+## OCI re-check (1 Jan 2027)
+The release-branch binary scanner matched 7/7 expected OCI findings. An earlier 0-finding result came from the older scanner on the review branch. Evidence: evidence/member3-final/oci-audit.
+
+## CBOM integration validation (1 Jan 2027)
+
+The release-branch CBOM generator successfully processed one supplied hybrid TLS 1.3 finding and generated a valid CycloneDX 1.6 document (1 valid, 0 invalid).
+
+Preserved fields include the TLS protocol, cipher suite, key exchange, encryption algorithm representation, certificate subject/issuer and key details, service, severity, and risk metadata. The algorithm value AES is represented as the generated component name, not as a separate property.
+
+The following input metadata was not preserved in the generated CBOM: negotiated group and ID, offered cipher suites and IDs, supported groups and IDs, certificate metadata source, certificate validity and verification status/error, and key_size_status.
+
+Limitation: The test input's service value (nginx) was manually supplied. This test validates CBOM generation and field preservation, not automatic service mapping. Evidence: evidence/member3-final/cbom-integration.

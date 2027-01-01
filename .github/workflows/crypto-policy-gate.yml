@@ -22,12 +22,24 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install dependencies
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: scanner-rust -> target
+
+      - name: Build native Rust AST scanner
+        working-directory: scanner-rust
+        run: cargo build --locked
+
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           pip install pyyaml -r scanner-python/requirements.txt
 
-      - name: Run policy gate unit tests
+      - name: Run policy gate unit tests (including Rust AST backend)
         run: python -m unittest discover -s policy-gate -p "test_*.py" -v
 
       - name: Resolve base branch
@@ -40,10 +52,11 @@ jobs:
           fi
           echo "ref=$base" >> "$GITHUB_OUTPUT"
 
-      - name: Run Crypto Policy Gate (changed files only)
+      - name: Run Crypto Policy Gate (changed files, Rust AST backend)
         run: |
           python policy-gate/policy_gate.py \
             --policy policy-gate/policy.yaml \
             --repo . \
             --base "origin/${{ steps.base.outputs.ref }}" \
-            --head "HEAD"
+            --head "HEAD" \
+            --ast-backend rust

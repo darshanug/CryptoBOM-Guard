@@ -318,9 +318,12 @@ Verification date: 31 December 2026 (`integration/pre-release-merge`, based on `
 | React dashboard (`dashboard`) | 114 |
 | CI/CD policy gate (`policy-gate`) | 83 |
 | Independent schema validation (`schema-validation`) | 12 |
-| Total | 569 |
+| Native Rust AST scanner (`scanner-rust`, Tree-sitter*) | 14 |
+| Total | 569 (+14 Rust AST in `feature/rust-ast-scanner`) |
 
-*\*Disclosed deviation: the AST scanner is implemented with Python and Tree-sitter rather than the originally proposed Rust AST.*
+*\*Native Rust + Tree-sitter AST scanner (`scanner-rust/`) implements the original Rust AST requirement for Python, Java, Go, and C/C++ with exact finding parity against the retained Python reference scanner (`scanner-python/`). `scanner-python/risk_scoring.py` remains the risk engine (`cryptobom-risk-v2`). Linux CI verification for `scanner-rust` is defined in `.github/workflows/rust-ast-scanner.yml` and remains pending until executed on GitHub Actions.*
+
+See [`scanner-rust/README.md`](scanner-rust/README.md) for build, CLI, downstream pipeline, policy-gate `--ast-backend rust`, and Windows filesystem limitation details.
 
 These results were collected across separate module test runs (569/569 passed).
 Go counts represent top-level tests. Prior historical totals: `0effc5f` had 462

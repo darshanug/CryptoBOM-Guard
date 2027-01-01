@@ -25,6 +25,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple, Union
@@ -571,7 +572,119 @@ def ast_findings_to_violations(
     return _sorted_unique(violations)
 
 
-def _scan_ast_text(text: str, normalized_path: str, policy: Policy) -> List[Violation]:
+DEFAULT_AST_TIMEOUT = 60
+DEFAULT_RUST_SCANNER_CANDIDATES = (
+    Path(__file__).resolve().parent.parent / "scanner-rust" / "target" / "release" / "scanner-rust.exe",
+    Path(__file__).resolve().parent.parent / "scanner-rust" / "target" / "debug" / "scanner-rust.exe",
+    Path(__file__).resolve().parent.parent / "scanner-rust" / "target" / "release" / "scanner-rust",
+    Path(__file__).resolve().parent.parent / "scanner-rust" / "target" / "debug" / "scanner-rust",
+)
+
+
+def _resolve_rust_scanner(explicit_path: Optional[str] = None) -> Path:
+    if explicit_path:
+        candidate = Path(explicit_path)
+        if not candidate.is_file():
+            raise GateError(f"configured Rust AST scanner not found: {explicit_path}")
+        return candidate
+    for candidate in DEFAULT_RUST_SCANNER_CANDIDATES:
+        if candidate.is_file():
+            return candidate
+    raise GateError(
+        "Rust AST scanner binary not found; build scanner-rust or pass --rust-scanner <path>"
+    )
+
+
+def _scan_ast_text_rust(
+    text: str,
+    normalized_path: str,
+    policy: Policy,
+    rust_scanner: Optional[str] = None,
+    ast_timeout: int = DEFAULT_AST_TIMEOUT,
+) -> List[Violation]:
+    suffix = Path(normalized_path).suffix.lower()
+    if suffix not in SUPPORTED_AST_EXTENSIONS:
+        return []
+    binary = _resolve_rust_scanner(rust_scanner)
+    if ast_timeout <= 0:
+        raise GateError("--ast-timeout must be a positive integer")
+    tmp_path: Optional[Path] = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", suffix=suffix, delete=False
+        ) as tmp:
+            tmp.write(text)
+            tmp_path = Path(tmp.name)
+        proc = subprocess.run(
+            [str(binary), str(tmp_path)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=ast_timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise GateError(
+            f"Rust AST scanner timed out after {ast_timeout}s for {normalized_path}"
+        ) from exc
+    except OSError as exc:
+        raise GateError(f"failed to execute Rust AST scanner for {normalized_path}: {exc}") from exc
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+
+    if proc.returncode != 0:
+        raise GateError(
+            f"Rust AST scanner failed (exit {proc.returncode}) for {normalized_path}: "
+            f"{(proc.stderr or '').strip()[:240]}"
+        )
+    try:
+        report = json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        raise GateError(
+            f"Rust AST scanner returned malformed JSON for {normalized_path}: {exc}"
+        ) from exc
+    if not isinstance(report, dict) or not isinstance(report.get("findings"), list):
+        raise GateError(f"Rust AST scanner returned invalid report schema for {normalized_path}")
+    if report.get("scan_status") != "complete":
+        raise GateError(
+            f"Rust AST scan incomplete for {normalized_path} "
+            f"(status={report.get('scan_status')!r}); reliable analysis unavailable"
+        )
+    completeness = report.get("scan_completeness")
+    if isinstance(completeness, dict) and completeness.get("parse_errors"):
+        raise GateError(
+            f"AST syntax error in {normalized_path}: reliable analysis unavailable"
+        )
+    remapped: List[dict] = []
+    for item in report["findings"]:
+        if not isinstance(item, dict):
+            continue
+        copy = dict(item)
+        copy["file"] = normalized_path
+        remapped.append(copy)
+    return ast_findings_to_violations(remapped, policy)
+
+
+def _scan_ast_text(
+    text: str,
+    normalized_path: str,
+    policy: Policy,
+    ast_backend: str = "python",
+    rust_scanner: Optional[str] = None,
+    ast_timeout: int = DEFAULT_AST_TIMEOUT,
+) -> List[Violation]:
+    if ast_backend == "rust":
+        return _scan_ast_text_rust(
+            text,
+            normalized_path,
+            policy,
+            rust_scanner=rust_scanner,
+            ast_timeout=ast_timeout,
+        )
+    if ast_backend != "python":
+        raise GateError(f"unsupported --ast-backend: {ast_backend!r}")
     scanner = _load_ast_scanner(required=True)
     suffix = Path(normalized_path).suffix.lower()
     lang = scanner.EXT_LANG.get(suffix)
@@ -605,6 +718,9 @@ def scan_bytes(
     policy: Union[Policy, dict],
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
     use_ast: bool = False,
+    ast_backend: str = "python",
+    rust_scanner: Optional[str] = None,
+    ast_timeout: int = DEFAULT_AST_TIMEOUT,
 ) -> List[Violation]:
     """Scan raw file bytes; fail closed on unanalyzable supported source files when AST is enabled."""
     resolved = _coerce_policy(policy)
@@ -642,7 +758,16 @@ def scan_bytes(
         text = data.decode("utf-8-sig", errors="replace")
     violations = scan_text(text, normalized, resolved)
     if use_ast:
-        violations.extend(_scan_ast_text(text, normalized, resolved))
+        violations.extend(
+            _scan_ast_text(
+                text,
+                normalized,
+                resolved,
+                ast_backend=ast_backend,
+                rust_scanner=rust_scanner,
+                ast_timeout=ast_timeout,
+            )
+        )
     return _sorted_unique(violations)
 
 
@@ -652,6 +777,9 @@ def scan_file(
     policy: Union[Policy, dict],
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
     use_ast: bool = False,
+    ast_backend: str = "python",
+    rust_scanner: Optional[str] = None,
+    ast_timeout: int = DEFAULT_AST_TIMEOUT,
 ) -> List[Violation]:
     abs_path = os.path.join(repo, rel_path)
     if not os.path.isfile(abs_path):
@@ -684,7 +812,16 @@ def scan_file(
             raise GateError(f"cannot read supported source file {rel_path}: {exc}") from exc
         print(f"[policy-gate] WARNING: cannot read {rel_path}: {exc}", file=sys.stderr)
         return []
-    return scan_bytes(data, rel_path, policy, max_file_bytes, use_ast=use_ast)
+    return scan_bytes(
+        data,
+        rel_path,
+        policy,
+        max_file_bytes,
+        use_ast=use_ast,
+        ast_backend=ast_backend,
+        rust_scanner=rust_scanner,
+        ast_timeout=ast_timeout,
+    )
 
 
 def _run_git(repo: str, arguments: Sequence[str]) -> str:
@@ -806,6 +943,22 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Disable automatic Tree-sitter AST scanning on changed source files",
     )
     parser.add_argument(
+        "--ast-backend",
+        choices=["python", "rust"],
+        default="python",
+        help="AST scanner backend to run on changed source files (default: python)",
+    )
+    parser.add_argument(
+        "--rust-scanner",
+        help="Optional explicit path to scanner-rust binary when --ast-backend rust is used",
+    )
+    parser.add_argument(
+        "--ast-timeout",
+        type=int,
+        default=DEFAULT_AST_TIMEOUT,
+        help=f"Timeout in seconds per file for --ast-backend rust (default {DEFAULT_AST_TIMEOUT})",
+    )
+    parser.add_argument(
         "--max-file-bytes",
         type=int,
         default=DEFAULT_MAX_FILE_BYTES,
@@ -887,8 +1040,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         scanned = 0
         use_ast = not bool(args.no_ast)
         if use_ast:
-            # Fail closed before scanning if Tree-sitter AST dependencies are missing.
-            _load_ast_scanner(required=True)
+            if args.ast_backend == "rust":
+                _resolve_rust_scanner(args.rust_scanner)
+            else:
+                # Fail closed before scanning if Tree-sitter AST dependencies are missing.
+                _load_ast_scanner(required=True)
         for relative_path in targets:
             if scan_index:
                 try:
@@ -907,6 +1063,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         policy,
                         args.max_file_bytes,
                         use_ast=use_ast,
+                        ast_backend=args.ast_backend,
+                        rust_scanner=args.rust_scanner,
+                        ast_timeout=args.ast_timeout,
                     )
                 )
             else:
@@ -921,6 +1080,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         policy,
                         args.max_file_bytes,
                         use_ast=use_ast,
+                        ast_backend=args.ast_backend,
+                        rust_scanner=args.rust_scanner,
+                        ast_timeout=args.ast_timeout,
                     )
                 )
 

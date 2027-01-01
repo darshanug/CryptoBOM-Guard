@@ -141,3 +141,26 @@ test("quantum metrics handle empty inventories and do not inflate readiness with
     assert.equal(mixed.postQuantum, 1);
     assert.equal(mixed.notAssessed, 1);
 });
+
+test("genuine hybrid-e2e lifecycle record maps TLS-127-0-0-1-8460-002F cleanly", () => {
+    const genuineRecord = {
+        finding_id: "TLS-127-0-0-1-8460-002F",
+        status: "rescan_verified",
+        target: "127.0.0.1:8460",
+        pr_url: "https://github.com/Afifafirdous/cryptobom-remediation-test/pull/3",
+        fix_evidence: "evidence/member3-final/hybrid-e2e/after/after.conf (nginx -t passed)",
+        rescan_id: "hybrid-e2e-after-tls-findings",
+        rescan_status: "complete",
+        rescan_confirmed_absent: true,
+        evidence: "TLS 1.0 rejected; TLS 1.3 X25519MLKEM768 observed (RSA-2048 cert remains Shor-vulnerable, residual risk 68 high)"
+    };
+    assert.equal(validateLifecycleRecord(genuineRecord).valid, true);
+    const summary = summarizeRemediationProgress({
+        baselineFindingIds: ["TLS-127-0-0-1-8460-002F", "TLS-127-0-0-1-8460-1302"],
+        lifecycleRecords: [genuineRecord],
+        currentScanStatus: "complete"
+    });
+    assert.equal(summary.totalBaseline, 2);
+    assert.equal(summary.verifiedCount, 1);
+    assert.equal(summary.verifiedPercent, 50);
+});

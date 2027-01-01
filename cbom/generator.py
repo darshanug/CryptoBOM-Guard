@@ -41,6 +41,13 @@ def generate_cbom(findings, include_dependencies=False):
             "properties": []
         }
 
+        seen_prop_names = set()
+        array_tls_fields = {
+            "offered_cipher_suites",
+            "offered_cipher_suite_ids",
+            "supported_groups",
+            "supported_group_ids",
+        }
         for field in [
             "source", "file", "host", "line",
             "library", "key_size", "severity",
@@ -49,21 +56,40 @@ def generate_cbom(findings, include_dependencies=False):
             "binary_path", "source_type", "layer_id",
             "offset", "matched_signature", "confidence",
             "scanner", "original_severity", "protocol", "cipher_suite",
-            "key_exchange", "encryption_algorithm",
+            "key_exchange", "negotiated_group", "negotiated_group_id",
+            "offered_cipher_suites", "offered_cipher_suite_ids",
+            "supported_groups", "supported_group_ids",
+            "encryption_algorithm",
             "mac_algorithm", "certificate_subject",
             "certificate_issuer", "certificate_not_before",
             "certificate_not_after",
             "certificate_signature_algorithm",
             "certificate_public_key_algorithm",
             "certificate_public_key_size",
+            "certificate_metadata_source",
+            "certificate_validity_status",
+            "certificate_verification_status",
+            "certificate_verification_error",
             "quantum_status",
             "recommendation", "id", "issue", "port"
         ]:
-            if finding.get(field) is not None:
-                component["properties"].append({
-                    "name": f"cryptobom-guard:{field}",
-                    "value": str(finding.get(field))
-                })
+            val = finding.get(field)
+            if val is None:
+                continue
+            prop_name = f"cryptobom-guard:{field}"
+            if prop_name in seen_prop_names:
+                continue
+            if field in array_tls_fields:
+                if not isinstance(val, list):
+                    continue
+                serialized = json.dumps(val, separators=(",", ":"))
+            else:
+                serialized = str(val)
+            seen_prop_names.add(prop_name)
+            component["properties"].append({
+                "name": prop_name,
+                "value": serialized
+            })
 
         components.append(component)
 

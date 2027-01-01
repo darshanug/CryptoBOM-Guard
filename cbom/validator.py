@@ -5,7 +5,7 @@ REQUIRED_FIELDS = {
     "algorithm", "library", "key_size", "severity"
 }
 
-VALID_SOURCES = {"static", "binary", "tls"}
+VALID_SOURCES = {"static", "binary", "tls", "config"}
 
 VALID_SEVERITIES = {
     "critical", "high", "medium",

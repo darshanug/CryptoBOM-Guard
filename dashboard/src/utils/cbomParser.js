@@ -261,6 +261,46 @@ export function parseCBOM(cbom) {
                 getProperty(component, "encryption_algorithm")
             ),
 
+            negotiatedGroup: toText(
+                getProperty(component, "negotiated_group")
+            ),
+
+            negotiatedGroupId: toPositiveInteger(
+                getProperty(component, "negotiated_group_id")
+            ),
+
+            offeredCipherSuites: toText(
+                getProperty(component, "offered_cipher_suites")
+            ),
+
+            offeredCipherSuiteIds: toText(
+                getProperty(component, "offered_cipher_suite_ids")
+            ),
+
+            supportedGroups: toText(
+                getProperty(component, "supported_groups")
+            ),
+
+            supportedGroupIds: toText(
+                getProperty(component, "supported_group_ids")
+            ),
+
+            certificateMetadataSource: toText(
+                getProperty(component, "certificate_metadata_source")
+            ),
+
+            certificateValidityStatus: toText(
+                getProperty(component, "certificate_validity_status")
+            ),
+
+            certificateVerificationStatus: toText(
+                getProperty(component, "certificate_verification_status")
+            ),
+
+            certificateVerificationError: toText(
+                getProperty(component, "certificate_verification_error")
+            ),
+
             macAlgorithm: toText(
                 getProperty(component, "mac_algorithm")
             ),

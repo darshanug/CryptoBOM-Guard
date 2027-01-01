@@ -7,6 +7,7 @@ import {
     createSnapshot,
     appendSnapshot
 } from "../utils/scanHistory.js";
+import { parseRemediationLifecycle } from "../utils/remediationLifecycle.js";
 
 export const MAX_CBOM_BYTES = 10 * 1024 * 1024;
 export const MIN_REFRESH_INTERVAL_MS = 1000;
@@ -71,6 +72,8 @@ export async function readResponseTextBounded(
 export function useCBOM(refreshInterval = 5000) {
     const safeInterval = normalizeRefreshInterval(refreshInterval);
     const [assets, setAssets] = useState([]);
+    const [nativeCbom, setNativeCbom] = useState(null);
+    const [lifecycleRecords, setLifecycleRecords] = useState([]);
     const [findingCount, setFindingCount] = useState(null);
     const [scanStatus, setScanStatus] = useState("unverified");
     const [observations, setObservations] = useState([]);
@@ -113,10 +116,13 @@ export function useCBOM(refreshInterval = 5000) {
                     const parsedObservations = parseObservations(data);
                     const parsedFindingCount = parseFindingCount(data);
                     const parsedScanStatus = parseScanStatus(data);
+                    const parsedLifecycle = parseRemediationLifecycle(data);
 
                     const now = new Date();
 
 setAssets(parsedAssets);
+                    setNativeCbom(data);
+                    setLifecycleRecords(parsedLifecycle);
                     setObservations(parsedObservations);
                     setFindingCount(parsedFindingCount);
                     setScanStatus(parsedScanStatus);
@@ -166,6 +172,8 @@ setHistory((previous) =>
 
     return {
         assets,
+        nativeCbom,
+        lifecycleRecords,
         findingCount,
         scanStatus,
         observations,

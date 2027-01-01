@@ -4,14 +4,14 @@ import * as d3 from "d3";
 import { buildGraph } from "../utils/graphBuilder.js";
 import { getNodeColor } from "../utils/graphColors.js";
 
-function DependencyGraph({ assets }) {
+function DependencyGraph({ assets, nativeCbom = null }) {
     const svgRef = useRef(null);
 
     useEffect(() => {
         const width = 1000;
         const height = 650;
 
-        const { nodes, links } = buildGraph(assets);
+        const { nodes, links } = buildGraph(assets, nativeCbom);
 
         const svg = d3.select(svgRef.current);
 
@@ -194,7 +194,7 @@ function DependencyGraph({ assets }) {
             svg.selectAll("*").remove();
         };
 
-    }, [assets]);
+    }, [assets, nativeCbom]);
 
     return (
         <section className="graph-panel">

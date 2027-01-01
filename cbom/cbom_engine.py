@@ -5,6 +5,7 @@ from pathlib import Path
 from validator import validate_finding
 from remediation_mapper import merge_recommendations
 from generator import generate_cbom, save_cbom
+from ownership import apply_ownership, load_ownership_map
 from processor import remove_duplicates, summarize_algorithms
 
 
@@ -102,6 +103,12 @@ def main():
     )
 
     parser.add_argument(
+        "--ownership-map",
+        type=Path,
+        help="Explicit JSON mapping of source prefixes and TLS host:port endpoints to services/owners"
+    )
+
+    parser.add_argument(
         "--allow-incomplete",
         action="store_true",
         help="Allow ingestion of partial findings from reports with scan_status='incomplete'"
@@ -157,6 +164,11 @@ def main():
             )
             print("Remediation recommendations processed.")
 
+        if args.ownership_map:
+            ownership_map = load_ownership_map(args.ownership_map)
+            unique_findings = apply_ownership(unique_findings, ownership_map)
+            print("Explicit ownership mappings applied.")
+
         # Classify cryptographic algorithms
         summary = summarize_algorithms(unique_findings)
 
@@ -166,7 +178,7 @@ def main():
             print(f"{category}: {count}")
 
         # Generate and save CycloneDX CBOM
-        cbom = generate_cbom(unique_findings)
+        cbom = generate_cbom(unique_findings, include_dependencies=True)
         cbom.setdefault("metadata", {}).setdefault("properties", []).append({
             "name": "cryptobom-guard:scan_status",
             "value": combined_status,

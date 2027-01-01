@@ -1,5 +1,7 @@
 
-function RemediationPanel({ assets }) {
+import { summarizeRemediationProgress } from "../utils/remediationLifecycle";
+
+function RemediationPanel({ assets, lifecycleRecords = [], currentScanStatus = "unverified" }) {
     const prioritizedAssets = [...assets].sort((a, b) => {
         if (a.riskScore === null && b.riskScore === null) {
             return 0;
@@ -18,6 +20,12 @@ function RemediationPanel({ assets }) {
     const recommendationCoverage = assets.length > 0
         ? availableRecommendations / assets.length * 100
         : null;
+
+    const lifecycle = summarizeRemediationProgress({
+        baselineFindingIds: assets.map((a) => a.id).filter(Boolean),
+        lifecycleRecords,
+        currentScanStatus
+    });
 
     return (
         <section className="remediation-panel">
@@ -52,6 +60,14 @@ function RemediationPanel({ assets }) {
             <p className="remediation-description">
                 Recommendation availability does not establish
                 that a fix has been applied or verified.
+            </p>
+
+            <p className="remediation-description">
+                Verified remediation (rescan_verified):{" "}
+                {lifecycle.verifiedCount} of {lifecycle.totalBaseline}
+                {lifecycle.verifiedPercent !== null
+                    ? ` (${lifecycle.verifiedPercent.toFixed(1)}%)`
+                    : ""}
             </p>
 
             <div className="remediation-grid">

@@ -3,9 +3,10 @@ import uuid
 from datetime import datetime, timezone
 from processor import classify_algorithm
 from native_assets import build_native_assets
+from dependencies import build_dependency_graph
 
 
-def generate_cbom(findings):
+def generate_cbom(findings, include_dependencies=False):
     components = []
     observations = []
 
@@ -43,7 +44,7 @@ def generate_cbom(findings):
         for field in [
             "source", "file", "host", "line",
             "library", "key_size", "severity",
-            "service", "repository", "evidence",
+            "service", "repository", "owner", "ownership_source", "evidence",
             "risk_score", "risk_level", "quantum_classification", "quantum_exposure_score", "risk_methodology", "risk_formula_version", "risk_reason", "data_sensitivity", "retention_years", "language", "rule_id", "category",
             "binary_path", "source_type", "layer_id",
             "offset", "matched_signature", "confidence",
@@ -73,6 +74,11 @@ def generate_cbom(findings):
             )
         )
 
+    extra_components = []
+    dependencies = []
+    if include_dependencies:
+        extra_components, dependencies = build_dependency_graph(components)
+
     cbom = {
         "bomFormat": "CycloneDX",
         "specVersion": "1.6",
@@ -96,8 +102,11 @@ def generate_cbom(findings):
                 ]
             }
         },
-        "components": components
+        "components": components + extra_components
     }
+
+    if include_dependencies and dependencies:
+        cbom["dependencies"] = dependencies
 
     return cbom
 

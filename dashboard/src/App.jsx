@@ -12,6 +12,8 @@ import TopRiskyServices from "./components/TopRiskyServices.jsx";
 function App() {
     const {
         assets,
+        nativeCbom,
+        lifecycleRecords,
         findingCount,
         scanStatus,
         observations,
@@ -138,12 +140,16 @@ function App() {
             <QuantumReadiness assets={assets} scanStatus={scanStatus} />
             <RiskTrend history={history} />
 
-            <DependencyGraph assets={assets} />
+            <DependencyGraph assets={assets} nativeCbom={nativeCbom} />
 
             <TopRiskyServices assets={assets} />
             <RiskInventory assets={assets} />
             <ScannerObservations observations={observations} />
-            <RemediationPanel assets={assets} />
+            <RemediationPanel
+                assets={assets}
+                lifecycleRecords={lifecycleRecords}
+                currentScanStatus={scanStatus}
+            />
 
             <footer>
                 CryptoBOM-Guard | CycloneDX 1.6

@@ -35,7 +35,8 @@ const fields = [
     ["Certificate valid until", "certificateNotAfter"],
     ["Certificate signature", "certificateSignatureAlgorithm"],
     ["Certificate public key", "certificatePublicKeyAlgorithm"],
-    ["Certificate key size (bits)", "certificatePublicKeySize"]
+    ["Certificate key size (bits)", "certificatePublicKeySize"],
+    ["Certificate DNS names (SANs)", "certificateDnsNames"]
 ];
 
 function AssetEvidence({ asset }) {

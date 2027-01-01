@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/binary"
+	"encoding/json"
 	"math/big"
 	"net"
 	"net/http"
@@ -482,5 +483,66 @@ func TestUint16Pointer(t *testing.T) {
 	got := uint16Pointer(0x11ec)
 	if got == nil || *got != 0x11ec {
 		t.Fatalf("hybrid group ID pointer = %v, want 0x11ec", got)
+	}
+}
+
+func TestFindingJSONSerializationTLSFields(t *testing.T) {
+	gid := uint16(0x11ec)
+	host := "127.0.0.1:8460"
+	f := TLSFinding{
+		Source:                "tls",
+		Host:                  &host,
+		Algorithm:             "AES",
+		OfferedCipherSuites:   []string{"TLS_AES_256_GCM_SHA384", "TLS_AES_128_GCM_SHA256"},
+		OfferedCipherSuiteIDs: []uint16{0x1302, 0x1301},
+		SupportedGroups:       []string{"X25519MLKEM768"},
+		SupportedGroupIDs:     []uint16{0x11ec},
+		NegotiatedGroup:       "X25519MLKEM768",
+		NegotiatedGroupID:     &gid,
+		CertificateDNSNames:   []string{"localhost", "example.com"},
+	}
+
+	raw, err := json.Marshal(f)
+	if err != nil {
+		t.Fatalf("marshal failed: %v", err)
+	}
+
+	var decoded map[string]any
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+
+	for _, key := range []string{
+		"offered_cipher_suites",
+		"offered_cipher_suite_ids",
+		"supported_groups",
+		"supported_group_ids",
+		"certificate_dns_names",
+	} {
+		if _, ok := decoded[key]; !ok {
+			t.Errorf("missing expected JSON field %q in %s", key, string(raw))
+		}
+	}
+
+	minHost := "127.0.0.1:443"
+	minimal := TLSFinding{Source: "tls", Host: &minHost, Algorithm: "AES"}
+	minRaw, err := json.Marshal(minimal)
+	if err != nil {
+		t.Fatalf("marshal minimal failed: %v", err)
+	}
+	var minDecoded map[string]any
+	if err := json.Unmarshal(minRaw, &minDecoded); err != nil {
+		t.Fatalf("unmarshal minimal failed: %v", err)
+	}
+	for _, key := range []string{
+		"offered_cipher_suites",
+		"offered_cipher_suite_ids",
+		"supported_groups",
+		"supported_group_ids",
+		"certificate_dns_names",
+	} {
+		if _, ok := minDecoded[key]; ok {
+			t.Errorf("expected optional field %q to be omitted when empty", key)
+		}
 	}
 }

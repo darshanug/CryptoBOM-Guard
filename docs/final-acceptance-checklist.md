@@ -212,20 +212,20 @@ Date: 30 December 2026 (baseline `0effc5f`)
 
 *Prior `0effc5f` (462), `dc05cbe` (509), `4aeccd9` (549), and `5e4477a` (569) records remain preserved as historical baselines.*
 
-### Fresh Integrated Test Suite Counts (**623 / 623 Passed, 0 Failed**)
+### Fresh Integrated Test Suite Counts (**623 / 623** Phase 14 baseline; **315 / 315** affected-module re-run; **625 / 625** cumulative across all 9 modules)
 
-| Module | Passed | Failed |
-|---|---:|---:|
-| CBOM engine (`cbom`) | 178 | 0 |
-| React dashboard (`dashboard`, lint + build OK) | 119 | 0 |
-| Policy gate (`policy-gate`, incl. Rust backend & TLS 1.0/1.1 rules) | 101 | 0 |
-| AST scanner & risk scoring (`scanner-python`) | 82 | 0 |
-| Binary scanner (`binary-scanner`, Windows) | 67 | 0 |
-| Remediation bot (`remediation-bot`, Go `vet` OK) | 34 | 0 |
-| TLS fingerprinter (`tls-fingerprinter`, Go `vet` OK) | 16 | 0 |
-| Native Rust AST scanner (`scanner-rust`, `fmt`/`clippy --locked` OK) | 14 | 0 |
-| Schema validation (`schema-validation`) | 12 | 0 |
-| **Total** | **623** | **0** |
+| Module | Passed | Failed | Verification Pass |
+|---|---:|---:|---|
+| CBOM engine (`cbom`) | 179 | 0 | Targeted re-run (`+1` `certificate_dns_names` test) |
+| React dashboard (`dashboard`, lint + build OK) | 119 | 0 | Targeted re-run (`eslint` + `vite build` OK) |
+| Policy gate (`policy-gate`, incl. Rust backend & TLS 1.0/1.1 rules) | 101 | 0 | Phase 14 baseline (`0258851`) |
+| AST scanner & risk scoring (`scanner-python`) | 82 | 0 | Phase 14 baseline (`0258851`) |
+| Binary scanner (`binary-scanner`, Windows) | 67 | 0 | Phase 14 baseline (`0258851`) |
+| Remediation bot (`remediation-bot`, Go `vet` OK) | 34 | 0 | Phase 14 baseline (`0258851`) |
+| TLS fingerprinter (`tls-fingerprinter`, Go `vet` OK) | 17 | 0 | Targeted re-run (`+1` JSON serialization test) |
+| Native Rust AST scanner (`scanner-rust`, `fmt`/`clippy --locked` OK) | 14 | 0 | Phase 14 baseline (`0258851`) |
+| Schema validation (`schema-validation`) | 12 | 0 | Phase 14 baseline (`0258851`) |
+| **Cumulative Total (all 9 modules)** | **625** | **0** | `623` Phase 14 + `2` new targeted tests (`315` affected re-run) |
 
 ### Final Published CBOM & Evidence (SHA-256 Verified Identical)
 
@@ -244,4 +244,8 @@ Date: 30 December 2026 (baseline `0effc5f`)
 - Windows stdlib lacks atomic `O_NOFOLLOW` + POSIX inode/dev `fstat` identity verification (mitigated via pre/post-open metadata checks, reparse-point filtering, containment, and bounded reads).
 - Controlled `[DEMO]` ownership metadata is not authoritative production CMDB ownership.
 - Raw trailing spaces (`Server Name (SNI): `) in Member 3's 6 captured console logs under `evidence/member3-final/` are preserved verbatim.
+- **Docker provenance attestation warning (non-fatal):** When scanning BuildKit OCI archives, the binary scanner logs a non-fatal stderr warning for the in-toto/SLSA provenance attestation blob (`docs/evidence/docker-e2e-verification.md`). All expected 10/10 findings still match (`missed=0 extra=0`, exit `0`).
+- **Extensionless configuration files:** Policy gate TLS 1.0/1.1 configuration rules are extension-scoped; extensionless config files without matching extensions are outside current rule coverage.
+- **Member 3 27/27 binary/container cross-check:** No separate `27/27` binary/container remediation cross-check commit is present in this repository (distinct from the verified `27/27` source sample check and Member 2's `10/10` Docker E2E comparison).
+- **TLS metadata limitations:** Optional fields may be absent; certificate validity/verification come from active inspection; TLS 1.2 negotiated groups are not currently collected; the lab self-signed/IP-SAN certificate verification failure is preserved accurately.
 - Required GitHub branch protection and presentation/rehearsal/submission remain pending.

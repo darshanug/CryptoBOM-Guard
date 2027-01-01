@@ -289,6 +289,10 @@ export function parseCBOM(cbom) {
                 getProperty(component, "certificate_metadata_source")
             ),
 
+            certificateDnsNames: toText(
+                getProperty(component, "certificate_dns_names")
+            ),
+
             certificateValidityStatus: toText(
                 getProperty(component, "certificate_validity_status")
             ),

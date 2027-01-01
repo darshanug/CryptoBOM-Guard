@@ -47,6 +47,7 @@ def generate_cbom(findings, include_dependencies=False):
             "offered_cipher_suite_ids",
             "supported_groups",
             "supported_group_ids",
+            "certificate_dns_names",
         }
         for field in [
             "source", "file", "host", "line",
@@ -66,6 +67,7 @@ def generate_cbom(findings, include_dependencies=False):
             "certificate_signature_algorithm",
             "certificate_public_key_algorithm",
             "certificate_public_key_size",
+            "certificate_dns_names",
             "certificate_metadata_source",
             "certificate_validity_status",
             "certificate_verification_status",

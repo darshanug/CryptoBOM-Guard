@@ -54,8 +54,35 @@ class TlsMetadataPreservationTests(unittest.TestCase):
         self.assertEqual(pmap["cryptobom-guard:certificate_validity_status"], "valid")
         self.assertEqual(pmap["cryptobom-guard:certificate_verification_status"], "failed")
         self.assertEqual(len(json.loads(pmap["cryptobom-guard:offered_cipher_suites"])), 30)
+        self.assertEqual(len(json.loads(pmap["cryptobom-guard:offered_cipher_suite_ids"])), 30)
         self.assertEqual(json.loads(pmap["cryptobom-guard:supported_groups"]), ["X25519MLKEM768"])
         self.assertEqual(json.loads(pmap["cryptobom-guard:supported_group_ids"]), [4588])
+
+    def test_preserves_certificate_dns_names_and_rejects_malformed(self):
+        finding = {
+            "source": "tls",
+            "host": "127.0.0.1:8460",
+            "port": 8460,
+            "algorithm": "AES",
+            "certificate_dns_names": ["localhost", "example.com"],
+        }
+        cbom = generate_cbom([finding])
+        pmap = {p["name"]: p["value"] for p in cbom["components"][0]["properties"]}
+        self.assertEqual(
+            json.loads(pmap["cryptobom-guard:certificate_dns_names"]),
+            ["localhost", "example.com"],
+        )
+
+        malformed = {
+            "source": "tls",
+            "host": "127.0.0.1:8460",
+            "port": 8460,
+            "algorithm": "AES",
+            "certificate_dns_names": "localhost",
+        }
+        cbom_bad = generate_cbom([malformed])
+        pmap_bad = {p["name"]: p["value"] for p in cbom_bad["components"][0]["properties"]}
+        self.assertNotIn("cryptobom-guard:certificate_dns_names", pmap_bad)
 
     def test_handles_missing_and_non_list_optional_tls_fields(self):
         legacy = {

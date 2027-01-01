@@ -158,6 +158,11 @@ type TLSFinding struct {
 	Issue                         string   `json:"issue,omitempty"`
 	Evidence                      string   `json:"evidence,omitempty"`
 	NegotiatedGroup               string   `json:"negotiated_group,omitempty"`
+	NegotiatedGroupID             *uint16  `json:"negotiated_group_id,omitempty"`
+	OfferedCipherSuites           []string `json:"offered_cipher_suites,omitempty"`
+	OfferedCipherSuiteIDs         []uint16 `json:"offered_cipher_suite_ids,omitempty"`
+	SupportedGroups               []string `json:"supported_groups,omitempty"`
+	SupportedGroupIDs             []uint16 `json:"supported_group_ids,omitempty"`
 }
 
 type packetStats struct {
@@ -168,6 +173,12 @@ type packetStats struct {
 	handshakeRecords int
 	findings         []TLSFinding
 	hosts            map[string]string
+	clientHello      map[string]clientHelloMetadata
+}
+
+type clientHelloMetadata struct {
+	cipherSuites    []uint16
+	supportedGroups []uint16
 }
 
 func connectionKey(packet gopacket.Packet, tcp *layers.TCP) string {
@@ -256,24 +267,29 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 				)
 
 				stats.findings = append(stats.findings, TLSFinding{
-					ID:                  findingID,
-					Source:              "tls",
-					File:                nil,
-					Host:                &hostWithPort,
-					Line:                nil,
-					Algorithm:           algorithm,
-					Library:             nil,
-					KeySize:             &keySize,
-					Severity:            "unknown",
-					Port:                int(tcp.SrcPort),
-					Issue:               issue,
-					Evidence:            evidence,
-					Protocol:            tlsVersionName(negotiated),
-					CipherSuite:         suiteName,
-					KeyExchange:         keyExchange,
-					EncryptionAlgorithm: encryption,
-					MACAlgorithm:        mac,
-					NegotiatedGroup:     negotiatedGroupName,
+					ID:                    findingID,
+					Source:                "tls",
+					File:                  nil,
+					Host:                  &hostWithPort,
+					Line:                  nil,
+					Algorithm:             algorithm,
+					Library:               nil,
+					KeySize:               &keySize,
+					Severity:              "unknown",
+					Port:                  int(tcp.SrcPort),
+					Issue:                 issue,
+					Evidence:              evidence,
+					Protocol:              tlsVersionName(negotiated),
+					CipherSuite:           suiteName,
+					KeyExchange:           keyExchange,
+					EncryptionAlgorithm:   encryption,
+					MACAlgorithm:          mac,
+					NegotiatedGroup:       negotiatedGroupName,
+					NegotiatedGroupID:     uint16Pointer(group),
+					OfferedCipherSuites:   cipherSuiteNames(stats.clientHello[key].cipherSuites),
+					OfferedCipherSuiteIDs: append([]uint16(nil), stats.clientHello[key].cipherSuites...),
+					SupportedGroups:       supportedGroupNames(stats.clientHello[key].supportedGroups),
+					SupportedGroupIDs:     append([]uint16(nil), stats.clientHello[key].supportedGroups...),
 				})
 
 				if inspectCert {
@@ -327,6 +343,15 @@ func processPacket(data []byte, linkType layers.LinkType, stats *packetStats, in
 			supportedVersions, supportedGroups := parseClientHello(payload)
 
 		if isClientHello {
+			if key != "" {
+				if stats.clientHello == nil {
+					stats.clientHello = make(map[string]clientHelloMetadata)
+				}
+				stats.clientHello[key] = clientHelloMetadata{
+					cipherSuites:    append([]uint16(nil), cipherSuites...),
+					supportedGroups: append([]uint16(nil), supportedGroups...),
+				}
+			}
 			if key != "" {
 				host := serverName
 
@@ -631,6 +656,37 @@ func parseClientHelloExtensions(body []byte, offset int) (string, []uint16, []ui
 	}
 
 	return serverName, supportedVersions, supportedGroups
+}
+
+func uint16Pointer(value uint16) *uint16 {
+	if value == 0 {
+		return nil
+	}
+	return &value
+}
+
+func cipherSuiteNames(ids []uint16) []string {
+	names := make([]string, 0, len(ids))
+	for _, id := range ids {
+		name := cipherSuiteName(id)
+		if name == "Unknown cipher suite" {
+			name = fmt.Sprintf("Unknown (0x%04x)", id)
+		}
+		names = append(names, name)
+	}
+	return names
+}
+
+func supportedGroupNames(ids []uint16) []string {
+	names := make([]string, 0, len(ids))
+	for _, id := range ids {
+		name := supportedGroupName(id)
+		if name == "Unknown supported group" {
+			name = fmt.Sprintf("Unknown (0x%04x)", id)
+		}
+		names = append(names, name)
+	}
+	return names
 }
 
 func supportedGroupName(id uint16) string {

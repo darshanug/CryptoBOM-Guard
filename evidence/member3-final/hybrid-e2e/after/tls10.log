@@ -1,0 +1,2 @@
+--- TLS 1.0 attempt (should fail) ---
+curl: (35) TLS connect error: error:0A00042E:SSL routines::tlsv1 alert protocol version

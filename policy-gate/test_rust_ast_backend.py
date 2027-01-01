@@ -60,6 +60,20 @@ class RustAstBackendTests(unittest.TestCase):
         )
         self.assertEqual(vs_clean, [])
 
+    def test_crlf_source_does_not_trigger_false_parse_error(self) -> None:
+        if self.rust_bin is None:
+            self.skipTest("scanner-rust binary not built")
+        crlf_clean = b"import hashlib\r\ndef f():\r\n    return hashlib.sha256(b'x').hexdigest()\r\n"
+        vs = pg.scan_bytes(
+            crlf_clean,
+            "src/crlf_clean.py",
+            self.policy,
+            use_ast=True,
+            ast_backend="rust",
+            rust_scanner=str(self.rust_bin),
+        )
+        self.assertEqual(vs, [])
+
     def test_line_scoped_allowlist_does_not_suppress_rust_ast_violation(self) -> None:
         if self.rust_bin is None:
             self.skipTest("scanner-rust binary not built")

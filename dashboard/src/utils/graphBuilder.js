@@ -1,5 +1,4 @@
-
-export function buildGraph(assets) {
+export function buildGraph(assets, nativeCbom = null) {
     const nodes = new Map();
     const links = [];
     const linkIds = new Set();
@@ -15,15 +14,81 @@ export function buildGraph(assets) {
         }
     }
 
-    function addLink(source, target) {
+    function addLink(source, target, origin = "inferred") {
         const id = JSON.stringify([source, target]);
 
         if (!linkIds.has(id)) {
             linkIds.add(id);
-            links.push({ source, target });
+            links.push({ source, target, origin });
         }
     }
 
+    const hasNativeDeps =
+        nativeCbom &&
+        Array.isArray(nativeCbom.components) &&
+        Array.isArray(nativeCbom.dependencies) &&
+        nativeCbom.dependencies.length > 0;
+
+    if (hasNativeDeps) {
+        const refToNodeId = new Map();
+        const assetById = new Map(
+            assets.filter(a => a.id).map(a => [a.id, a])
+        );
+
+        for (const comp of nativeCbom.components) {
+            if (!comp || typeof comp["bom-ref"] !== "string" || !comp["bom-ref"].trim()) {
+                continue;
+            }
+            const ref = comp["bom-ref"].trim();
+            if (comp.type === "cryptographic-asset") {
+                const a = assetById.get(ref);
+                const nodeId = `asset:${ref}`;
+                refToNodeId.set(ref, nodeId);
+                addNode(nodeId, a?.algorithm ?? comp.name ?? "Unknown", "asset", {
+                    quantumStatus: a?.quantumStatus ?? null,
+                    riskScore: a?.riskScore ?? null,
+                    severity: a?.severity ?? null,
+                    assetType: a?.assetType ?? comp.cryptoProperties?.assetType ?? null,
+                    evidence: a?.evidence ?? null,
+                    origin: "native"
+                });
+            } else if (comp.type === "application") {
+                const nodeId = `native:${ref}`;
+                refToNodeId.set(ref, nodeId);
+                addNode(nodeId, comp.name ?? ref, "service", {
+                    origin: "native"
+                });
+            } else if (comp.type === "library") {
+                const nodeId = `native:${ref}`;
+                refToNodeId.set(ref, nodeId);
+                addNode(nodeId, comp.name ?? ref, "library", {
+                    origin: "native"
+                });
+            }
+        }
+
+        for (const dep of nativeCbom.dependencies) {
+            if (!dep || typeof dep.ref !== "string" || !Array.isArray(dep.dependsOn)) {
+                continue;
+            }
+            const srcNode = refToNodeId.get(dep.ref.trim());
+            if (!srcNode) continue;
+            for (const targetRef of dep.dependsOn) {
+                if (typeof targetRef !== "string") continue;
+                const dstNode = refToNodeId.get(targetRef.trim());
+                if (dstNode && srcNode !== dstNode) {
+                    addLink(srcNode, dstNode, "native");
+                }
+            }
+        }
+
+        return {
+            nodes: Array.from(nodes.values()),
+            links
+        };
+    }
+
+    // Legacy fallback: infer service/library nodes from asset properties.
     assets.forEach((asset, index) => {
         const service =
             asset.service ??
@@ -32,10 +97,18 @@ export function buildGraph(assets) {
             asset.file ??
             "Unknown Service";
 
-        const serviceId = `service:${service}`;
+        // Scope same-name services by repository so distinct repos never collide.
+        const serviceKey =
+            asset.service && asset.repository
+                ? `${asset.repository}::${service}`
+                : service;
+        const serviceId = `service:${serviceKey}`;
         const assetId = `asset:${asset.id ?? index}`;
 
-        addNode(serviceId, service, "service");
+        addNode(serviceId, service, "service", {
+            repository: asset.repository ?? null,
+            origin: "inferred"
+        });
 
         addNode(
             assetId,
@@ -46,11 +119,12 @@ export function buildGraph(assets) {
                 riskScore: asset.riskScore,
                 severity: asset.severity,
                 assetType: asset.assetType,
-                evidence: asset.evidence
+                evidence: asset.evidence,
+                origin: "inferred"
             }
         );
 
-        addLink(serviceId, assetId);
+        addLink(serviceId, assetId, "inferred");
 
         if (asset.library) {
             const libraryId = `library:${asset.library}`;
@@ -58,10 +132,11 @@ export function buildGraph(assets) {
             addNode(
                 libraryId,
                 asset.library,
-                "library"
+                "library",
+                { origin: "inferred" }
             );
 
-            addLink(assetId, libraryId);
+            addLink(assetId, libraryId, "inferred");
         }
     });
 
@@ -87,7 +162,7 @@ export function buildGraph(assets) {
                 nodes.has(source) &&
                 nodes.has(target)
             ) {
-                addLink(source, target);
+                addLink(source, target, "native");
             }
         });
     });

@@ -334,8 +334,8 @@ allowlist:
   # normalized lookup; it never invokes weak cryptography.
   - file: "policy-gate/policy_gate.py"
     algorithm: "DES"
-    lines: [541]
-    justification: "AST rule-id alias map entry naming DES for normalized lookup (line 541); no weak algorithm is invoked."
+    lines: [542]
+    justification: "AST rule-id alias map entry naming DES for normalized lookup (line 542); no weak algorithm is invoked."
   - file: "cbom/processor.py"
     algorithm: "MD5"
     lines: [52]
@@ -360,13 +360,20 @@ allowlist:
     lines: [284, 285, 286, 370, 371]
     justification: "MD5 appears only in remediation recommendation messages (lines 284-286) and cipher-suite exclusion literals (lines 370-371); no weak algorithm is invoked."
   - file: "remediation-bot/main.go"
+    algorithm: "SHA1"
+    lines: [288, 289, 290]
+    justification: "SHA-1 appears only in remediation recommendation messages (lines 288-290); no weak algorithm is invoked."
+  - file: "remediation-bot/main.go"
     algorithm: "DES"
-    lines: [370, 371]
-    justification: "3DES appears only in cipher-suite config string literals that explicitly exclude it for remediation (lines 370-371); no weak algorithm is invoked."
+    lines: [292, 293, 294, 370, 371]
+    justification: "DES/3DES appear only in remediation recommendation messages (lines 292-294) and cipher-suite exclusion literals (lines 370-371); no weak algorithm is invoked."
   - file: "remediation-bot/main.go"
     algorithm: "RC4"
     lines: [371]
     justification: "RC4 appears only in a cipher-suite config string literal that explicitly excludes it for remediation (line 371); no weak algorithm is invoked."
+  - file: "remediation-bot/main_test.go"
+    algorithm: "MD5"
+    justification: "MD5 appears only in test expectation strings for remediation messages; no weak algorithm is invoked."
   - file: "remediation-bot/main_test.go"
     algorithm: "DES"
     justification: "3DES appears only in test expectation strings for weak-cipher remediation messages and config markers (lines 351 and 353); no weak algorithm is invoked."
@@ -696,3 +703,18 @@ allowlist:
   - file: "evidence/member3-final/tls12-8443/tls-findings.json"
     algorithm: "SHA1"
     justification: "Member 3 hybrid-e2e/TLS lab evidence naming SHA1 findings; not production configuration."
+  - file: "cbom/test_ownership_and_dependencies.py"
+    algorithm: "MD5"
+    justification: "Unit test fixture string naming MD5 for CBOM ownership/dependency testing."
+  - file: "cbom/test_ownership_and_dependencies.py"
+    algorithm: "SHA1"
+    justification: "Unit test fixture string naming SHA-1 for CBOM ownership/dependency testing."
+  - file: "cbom/test_ownership_and_dependencies.py"
+    algorithm: "DES"
+    justification: "Unit test fixture string naming DES for CBOM ownership/dependency testing."
+  - file: "dashboard/src/utils/phase6Compliance.test.js"
+    algorithm: "MD5"
+    justification: "Unit test fixture string naming MD5 for dashboard graph/metrics testing."
+  - file: "dashboard/src/utils/phase6Compliance.test.js"
+    algorithm: "SHA1"
+    justification: "Unit test fixture string naming SHA-1 for dashboard graph/metrics testing."

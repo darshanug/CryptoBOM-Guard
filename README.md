@@ -107,12 +107,12 @@ Install the CBOM dependencies:
 
     python -m pip install -r cbom/requirements.txt
 
-Option A — Inspect the pre-validated published combined CBOM (`cbom/examples/combined-cbom.json`, 56 findings, 44 components, SHA-256 `11193912C5424A2FB3E45EA26814DC1B51B5133C37789CC44AFA832369931620`):
+Option A — Inspect the pre-validated published combined CBOM (`cbom/examples/combined-cbom.json`, 59 findings, 45 cryptographic assets, Windows CRLF checkout SHA-256 `FE260B258685AE047C1451C1112B5DBBE61CB5998C3358909F2167AFE0F3E5BF` / Git LF blob SHA-256 `15F709A77361DF97C2C277FC6E5864770209E62E03CA394F93B657C86E1AA114`):
 
     python schema-validation/validate_cbom.py cbom/examples/combined-cbom.json
     Copy-Item cbom/examples/combined-cbom.json dashboard/public/cbom.json -Force
 
-Option B — Generate a new inventory to `cbom/cbom-output.json` from previously recorded scanner reports (this does **not** reproduce the exact published 56-finding acceptance dataset), validate it with both CycloneDX 1.6 validators, and publish it to the dashboard:
+Option B — Generate a new inventory to `cbom/cbom-output.json` from previously recorded scanner reports (this does **not** reproduce the exact published 59-finding acceptance dataset), validate it with both CycloneDX 1.6 validators, and publish it to the dashboard:
 
     python cbom/cbom_engine.py findings-local.json binary-scanner/examples/cbom/binary-fixtures.json tls-fingerprinter/tls-findings.json
     python cbom/schema_validator.py
@@ -310,39 +310,38 @@ Verification date: 1 January 2027 (`integration/final-release-v2`, all four memb
 
 | Module | Passed tests |
 |---|---:|
-| CBOM engine (`cbom`) | 178 |
+| CBOM engine (`cbom`) | 179 |
 | React dashboard (`dashboard`) | 119 |
 | CI/CD policy gate (`policy-gate`, incl. Rust backend & TLS 1.0/1.1 config rules) | 101 |
 | AST scanner and risk scoring (`scanner-python`, reference + `risk_scoring.py`) | 82 |
 | Binary scanner (`binary-scanner`, Windows) | 67 |
 | Remediation bot (`remediation-bot`, Go) | 34 |
-| TLS fingerprinter (`tls-fingerprinter`, Go) | 16 |
+| TLS fingerprinter (`tls-fingerprinter`, Go) | 17 |
 | Native Rust AST scanner (`scanner-rust`, Tree-sitter) | 14 |
 | Independent schema validation (`schema-validation`) | 12 |
-| **Total** | **623** |
+| **Total** | **625** |
 
-*Native Rust + Tree-sitter AST scanner (`scanner-rust/`) implements the original Rust AST requirement for Python, Java, Go, and C/C++ with exact finding parity (`173/173`) against the retained Python reference scanner (`scanner-python/`). `scanner-python/risk_scoring.py` remains the risk engine (`cryptobom-risk-v2`). Remote cross-platform CI run `53116405089` passed on both `windows-latest` and `ubuntu-latest`.*
+*Native Rust + Tree-sitter AST scanner (`scanner-rust/`) implements the original Rust AST requirement for Python, Java, Go, and C/C++ with exact finding parity (`173/173`) against the retained Python reference scanner (`scanner-python/`). `scanner-python/risk_scoring.py` remains the risk engine (`cryptobom-risk-v2`). PR `#21` (`cfdc057`) passed `4/4` CI checks and was merged to `main` (`b7d4544`); post-merge CI run `53183853295` passed on both `windows-latest` and `ubuntu-latest`.*
 
 See [`scanner-rust/README.md`](scanner-rust/README.md) and [`cbom/OWNERSHIP_AND_DEPENDENCIES.md`](cbom/OWNERSHIP_AND_DEPENDENCIES.md) for reproducible commands, ownership mapping, native CycloneDX 1.6 dependencies, and lifecycle evidence contracts.
 
-These results were collected freshly across all nine module test runs (**623/623 passed, 0 failed**).
+These results were collected freshly across all nine module test runs during Phase 20 (**625/625 passed, 0 failed**).
 Go counts represent top-level tests. Prior historical totals: `0effc5f` (462),
-`dc05cbe` (509), `4aeccd9`/`4a7fb16` (549), `146f645`/`5e4477a` (569).
+`dc05cbe` (509), `4aeccd9`/`4a7fb16` (549), `146f645`/`5e4477a` (569), `0258851` (623).
 
 Member 2 additionally reported 72 passing Linux binary scanner
 tests, including five Unix-specific tests, and verified Docker `29.10.1` E2E
 OCI image scanning (`docs/evidence/docker-e2e-verification.md`). These are not
 added to the Windows total.
 
-### Final End-to-End Acceptance Summary (1 January 2027)
+### Final End-to-End Acceptance Summary (2 January 2027)
 
-- **Independent AST audit**: `71/71` assertions passed (`scanner-rust/verify_independent_audit.py`).
+- **Reconstructed AST audit**: `71/71` assertions passed (`scanner-rust/verify_independent_audit.py`).
 - **Exact Python/Rust parity**: `173/173` exact match (`samples/mock-repo` 40, `scanner-python/samples` 47, 4 audit fixtures 86).
 - **Automated 5-item Nginx config detection (`samples/mock-repo/configs/tls.conf`)**: `5/5` detected by `policy-gate` (`TLS1.0`, `TLS1.1`, `DES`, `RC4`, `MD5`) and exported to CBOM via `cbom/config_adapter.py` (`source: "config"`).
-- **Published combined CBOM** (`cbom/examples/combined-cbom.json` & `dashboard/public/cbom.json`, byte-identical SHA-256 `FE260B258685AE047C1451C1112B5DBBE61CB5998C3358909F2167AFE0F3E5BF`): **59 findings** (`40` Rust AST + `13` binary + `1` post-fix TLS + `5` config), `0` invalid, **45 cryptographic components** (`40/45` scored, **`30/45` (`66.7%`) classified**: `23` broken, `7` vulnerable, `10` unknown, `5` unscored TLS child assets), `5` apps, `6` libraries, `14` dependency nodes, `55` dependency edges, `scan_status: unverified`, Quantum Readiness Score `N/A`. Both CycloneDX 1.6 validators passed.
+- **Published combined CBOM** (`cbom/examples/combined-cbom.json` & `dashboard/public/cbom.json`, byte-identical — Windows CRLF checkout SHA-256 `FE260B258685AE047C1451C1112B5DBBE61CB5998C3358909F2167AFE0F3E5BF`, Git LF blob SHA-256 `15F709A77361DF97C2C277FC6E5864770209E62E03CA394F93B657C86E1AA114`, Git blob SHA-1 `3c0b3de5c6981beb579ee97b6ec7109c012d32c9`): **59 findings** (`40` Rust AST + `13` binary + `1` post-fix TLS + `5` config), `0` invalid, **45 cryptographic assets** (`40/45` scored, **`30/45` (`66.7%`) classified**: `23` broken, `7` vulnerable, `10` unknown, `5` unscored TLS child assets), `19` scanner observations, `62.9` average risk, `5` apps, `6` libraries, `14` dependency nodes, `55` dependency edges, `scan_status: unverified`, Quantum Readiness Score `N/A`. Both CycloneDX 1.6 validators passed.
 - **Reproducible configs**: `cbom/config/final-ownership-map.json` and `cbom/config/final-lifecycle.json` (`TLS-127-0-0-1-8460-002F` genuine `rescan_verified` from Member 3 `hybrid-e2e`, `after/tls10.log` explicit TLS 1.0 rejection, residual `RSA-2048` risk `68 high`; PR `#3` merge status not assumed).
-- **Published CBOM SHA-256** (verified identical): `11193912C5424A2FB3E45EA26814DC1B51B5133C37789CC44AFA832369931620`.
-- **Dashboard evidence**: 44 cryptographic assets, 65 graph nodes, 73 graph links, readiness classification coverage `29/44 (65.9%)`, Quantum Readiness Score `N/A`, quantum exposure assessment coverage `39/44 (88.6%)`, `payment-service` (controlled demo) `100 Critical`, `nginx` `68 High`, `modern-tls-service` (controlled demo) `34 Low`.
+- **Live dashboard evidence**: Verified in isolated headless Chrome against the `59`-finding `FE260B25...` CBOM (overview, D3 graph `64` SVG nodes / `61` edges, MD5 search filter, severity filter, reset, `40` expandable evidence panels, live 5s auto-refresh `N/A → 33.3% → 50.0% → N/A`, `0` console/network errors). *(Historical `31 Dec 2026` baseline screenshots in `docs/demo-evidence/final/` reflect `56` findings / `44` assets / `11193912...`.)*
 
 ### Implemented Security Controls
 

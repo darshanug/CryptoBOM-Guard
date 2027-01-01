@@ -1,9 +1,34 @@
 ﻿# CryptoBOM-Guard Dashboard Demonstration
 
-This directory contains two sets of dashboard screenshots:
+This directory contains three sets of dashboard screenshots:
 
-- **Final Acceptance Evidence (31 December 2026)** — captured from the published `integration/security-final` dataset (`final/`).
+- **Final Release v2 Evidence (2 January 2027)** — captured via isolated headless Chrome from the merged `main` (`b7d4544`) published CBOM (`final-v2/`).
+- **Final Acceptance Evidence (31 December 2026)** — historical baseline from `integration/security-final` (`final/`).
 - **Historical Baseline Evidence (30 December 2026)** — retained for traceability from the earlier `0effc5f` baseline.
+
+---
+
+## Final Release v2 Evidence (2 January 2027)
+
+Branch: `main` (`b7d4544` / `cfdc057`), captured via isolated headless Chrome (`1440×950`, `0` console errors, `0` failed network requests).
+
+Dataset: Published combined CycloneDX 1.6 CBOM (`cbom/examples/combined-cbom.json` and `dashboard/public/cbom.json`, byte-identical):
+- **Windows CRLF checkout SHA-256:** `FE260B258685AE047C1451C1112B5DBBE61CB5998C3358909F2167AFE0F3E5BF`
+- **Git LF blob SHA-256:** `15F709A77361DF97C2C277FC6E5864770209E62E03CA394F93B657C86E1AA114`
+- **Git blob SHA-1:** `3c0b3de5c6981beb579ee97b6ec7109c012d32c9`
+- **Composition:** `59` findings (`40` Rust AST + `13` binary + `1` post-fix TLS + `5` config), `45` crypto assets (`40/45` scored, `30/45` [`66.7%`] classified, `5` unscored TLS child assets), `19` observations, `62.9` avg risk, `scan_status: unverified`, Quantum Readiness Score **`N/A`**.
+
+| # | Screenshot | Section |
+|---:|---|---|
+| 1 | ![Final v2 Overview](final-v2/01-dashboard-overview.png) | Dashboard Overview (`59` findings, `45` assets, `19` obs, `62.9` avg risk) |
+| 2 | ![Final v2 Quantum Readiness](final-v2/02-quantum-readiness.png) | Quantum Readiness Score (`N/A`, `30/45` classified) |
+| 3 | ![Final v2 Dependency Graph](final-v2/03-dependency-graph.png) | Native CycloneDX 1.6 Dependency Graph (`64` SVG nodes, `61` edges/paths) |
+| 4 | ![Final v2 Top Risky Services](final-v2/04-service-risk-assessment.png) | Top Risky Services & explanations |
+| 5 | ![Final v2 Remediation & Lifecycle](final-v2/05-remediation-and-lifecycle.png) | Remediation Recommendations & Lifecycle (`TLS-127-0-0-1-8460-002F`) |
+| 6 | ![Final v2 Scanner Observations](final-v2/06-scanner-observations.png) | Scanner Observations (`19` entries incl. config findings) |
+| 7 | ![Final v2 Risk Inventory](final-v2/07-risk-inventory.png) | Cryptographic Asset Inventory (unfiltered) |
+| 8 | ![Final v2 MD5 Filter](final-v2/08-md5-filter.png) | MD5 Search Filter (`Showing 10 of 45`) |
+| 9 | ![Final v2 TLS Metadata](final-v2/09-tls-metadata-evidence.png) | Expanded TLS Metadata (`X25519MLKEM768`, `active_inspection`, `valid`, `failed`, `IP SANs`) |
 
 ---
 

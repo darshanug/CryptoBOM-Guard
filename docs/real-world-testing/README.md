@@ -117,3 +117,36 @@ after the independent Requests demonstration.
 The three high-severity detections represent actual
 cryptographic algorithm calls, not confirmed exploitable
 vulnerabilities.
+
+---
+
+## Native Rust AST Scanner Evaluation (2 January 2027)
+
+*Historical Python scanner results above are preserved verbatim.*
+
+Both public open-source repositories were shallow-cloned into temporary directories, scanned with the final native Rust + Tree-sitter AST scanner (`scanner-rust`), and deleted afterward (never executed or committed).
+
+### Summary Comparison
+
+| Repository | Pinned Commit | Files Scanned | Skipped | Parse Errors | Findings | Breakdown |
+|---|---|---:|---:|---:|---:|---|
+| **`psf/requests`** | `c184a0aa7339f34552864ca8adcd1b9b5191e9ea` | `37` | `0` | `0` | **`14`** | `9` library imports, `1` `MD5`, `2` `SHA-1`, `1` `SHA-256`, `1` `SHA-512` (`3` high, `11` info) — `+2` inventory detections (`SHA-256`, `SHA-512`) vs historical Python scan (`12`) |
+| **`pallets/itsdangerous`** | `672971d66a2ef9f85151e53283113f33d642dabd` | `15` | `0` | `0` | **`5`** | `4` library imports, `1` `SHA-1` (`broken/high` at `src/itsdangerous/signer.py:45`) |
+
+### Representative Verified Findings
+- `psf/requests`: `src/requests/__init__.py:131,141` (`library-import`), `src/requests/auth.py:10` (`library-import`), `:179` (`MD5`, `broken/high`), `:187` (`SHA-1`, `broken/high`), `:195` (`SHA-256`, `inventory/info`).
+- `pallets/itsdangerous`: `src/itsdangerous/signer.py:4,5` (`library-import`), `:45` (`SHA-1`, `broken/high`), `tests/test_itsdangerous/test_serializer.py:1` (`library-import`), `tests/test_itsdangerous/test_signer.py:1` (`library-import`).
+
+### Reproduction Commands
+
+    git clone --depth 50 https://github.com/psf/requests.git /tmp/requests
+    git -C /tmp/requests checkout c184a0aa7339f34552864ca8adcd1b9b5191e9ea
+    ./scanner-rust/target/release/scanner-rust /tmp/requests
+
+    git clone --depth 1 https://github.com/pallets/itsdangerous.git /tmp/itsdangerous
+    ./scanner-rust/target/release/scanner-rust /tmp/itsdangerous
+
+### Limitations
+- Raw JSON output files were not retained in-repo for these ephemeral runs (summary metrics and representative findings recorded directly from stdout).
+- Cryptographic algorithm detection does **not** prove exploitability or runtime reachability.
+- These two Python repository tests do **not** establish universal recall across all languages or codebases.

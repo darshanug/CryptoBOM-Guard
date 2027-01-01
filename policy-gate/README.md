@@ -96,6 +96,7 @@ banned_algorithms:
     message: "DES/3DES are deprecated; use AES-256-GCM."
     paths: ["**/*.c", "**/*.java"] # optional include scope
     exclude_paths: ["vendor/*"]    # optional rule-level exclusion
+    extensions: [".conf", ".cfg"]  # optional lowercase file-suffix scope
 
 allowlist:
   - file: "samples/mock-repo/*"
@@ -118,6 +119,10 @@ allowlist:
 - Path globs use `fnmatchcase` on normalized POSIX paths, so results are identical
   on Windows and Linux. In Python's `fnmatch`, `*` also matches `/`, so
   `reports/*` covers nested files.
+- Optional per-rule `extensions` is a list of lowercase file suffixes such as
+  `.conf` or `.yaml`; the rule applies only to files whose path ends with one of
+  those suffixes. Omitting `extensions` (or setting an empty list) applies the
+  rule to every path not otherwise scoped.
 - Allow-list entries without `lines` exempt the whole matched file for that
   algorithm, for data/fixtures/tests that only name or intentionally exercise
   weak algorithms.
@@ -142,6 +147,8 @@ message. Validation covers:
 - invalid or duplicate algorithm ids (case-insensitive)
 - invalid severity values
 - invalid regular expressions
+- invalid rule `extensions` values (must be a list of lowercase file suffixes
+  beginning with `.`)
 - allow-list entries missing `file`, `algorithm` or `justification`
 - allow-list `lines` values that are not a non-empty list of positive integers
 - unknown keys (reported as warnings, because they are usually typos)

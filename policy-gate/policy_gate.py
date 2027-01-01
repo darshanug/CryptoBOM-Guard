@@ -52,6 +52,7 @@ RULE_KEYS = (
     "message",
     "paths",
     "exclude_paths",
+    "extensions",
 )
 ALLOWLIST_REQUIRED_KEYS = ("file", "algorithm", "justification")
 ALLOWLIST_KEYS = (*ALLOWLIST_REQUIRED_KEYS, "lines")
@@ -97,6 +98,7 @@ class Rule:
     regexes: Tuple[Tuple[str, "re.Pattern[str]"], ...]
     paths: Tuple[str, ...]
     exclude_paths: Tuple[str, ...]
+    extensions: Tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -198,6 +200,26 @@ def _parse_rule(raw: object, source: str, index: int, warnings: List[str]) -> Ru
     if not isinstance(message, str) or not message.strip():
         raise PolicyError(f"{source}: rule '{algorithm}' has a non-string 'message'")
 
+    if "extensions" in raw and raw["extensions"] is None:
+        raise PolicyError(
+            f"{source}: 'extensions (rule {algorithm})' must be a list of strings"
+        )
+    extensions = _string_list(
+        raw.get("extensions"), f"extensions (rule {algorithm})", source
+    )
+    for extension in extensions:
+        if (
+            not extension.startswith(".")
+            or len(extension) == 1
+            or extension != extension.lower()
+            or extension != extension.strip()
+            or any(character in extension for character in ("/", "\\", " ", "\t"))
+        ):
+            raise PolicyError(
+                f"{source}: rule '{algorithm}' has invalid extension {extension!r}; "
+                "extensions must be lowercase file suffixes beginning with '.'"
+            )
+
     return Rule(
         algorithm=algorithm,
         severity=severity,
@@ -209,6 +231,7 @@ def _parse_rule(raw: object, source: str, index: int, warnings: List[str]) -> Ru
         exclude_paths=_string_list(
             raw.get("exclude_paths"), f"exclude_paths (rule {algorithm})", source
         ),
+        extensions=extensions,
     )
 
 
@@ -398,6 +421,10 @@ def _rule_applies(rule: Rule, file_path: str) -> bool:
         return False
     if rule.exclude_paths and _matches_any(file_path, rule.exclude_paths):
         return False
+    if rule.extensions:
+        lowered_path = file_path.lower()
+        if not any(lowered_path.endswith(extension) for extension in rule.extensions):
+            return False
     return True
 
 

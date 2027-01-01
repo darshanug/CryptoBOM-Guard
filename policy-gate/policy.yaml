@@ -2,8 +2,9 @@
 #
 # The gate fails pull requests that introduce banned/deprecated cryptography in
 # changed files. Rules support plain substring matching ("patterns") and precise
-# regular expressions ("regex"). All paths are repository-relative POSIX globs;
-# in Python's fnmatch a "*" also matches "/".
+# regular expressions ("regex"). Optional per-rule "extensions" (lowercase file
+# suffixes) limits a rule to matching files. All paths are repository-relative
+# POSIX globs; in Python's fnmatch a "*" also matches "/".
 
 version: 1
 
@@ -48,6 +49,25 @@ banned_algorithms:
     replacement: "AES-GCM or ChaCha20-Poly1305"
     message: "RC4 is insecure and prohibited."
 
+  - id: TLS1.0
+    # TLS 1.0 plus legacy SSLv2/SSLv3. The negative lookaheads keep TLSv1.1,
+    # TLSv1.2, TLSv1.3 and TLSv1.20 from matching; TLSv1 only matches as a
+    # standalone protocol token (not as a prefix of TLSv1.<digit>).
+    regex:
+      - '(?<![A-Za-z0-9])(?:SSLv[23]|TLSv1(?!\.\d)|TLSv1\.0(?!\d)|TLS\s+1\.0(?!\d))(?![A-Za-z0-9.])'
+    extensions: [.conf, .cfg, .cnf, .ini, .properties, .yaml, .yml, .toml]
+    severity: high
+    replacement: "TLS 1.2 or TLS 1.3"
+    message: "SSLv2, SSLv3 and TLS 1.0 are deprecated; use TLS 1.2 or TLS 1.3."
+
+  - id: TLS1.1
+    regex:
+      - '(?<![A-Za-z0-9])(?:TLSv1\.1(?!\d)|TLS\s+1\.1(?!\d))(?![A-Za-z0-9.])'
+    extensions: [.conf, .cfg, .cnf, .ini, .properties, .yaml, .yml, .toml]
+    severity: high
+    replacement: "TLS 1.2 or TLS 1.3"
+    message: "TLS 1.1 is deprecated; use TLS 1.2 or TLS 1.3."
+
 # Approved exceptions (must include justification). Entries without `lines`
 # exempt an entire matched file for that algorithm (data, fixtures and tests).
 # Entries with `lines` are reference-only text/regex exemptions for those exact
@@ -68,6 +88,15 @@ allowlist:
   - file: "samples/mock-repo/*"
     algorithm: "RC4"
     justification: "Intentional vulnerable test fixtures for scanner validation; not production code."
+
+  - file: "samples/mock-repo/configs/tls.conf"
+    algorithm: "TLS1.0"
+    lines: [2]
+    justification: "recorded weak lab config: intentional TLS test fixture used to validate policy rules; not production configuration."
+  - file: "samples/mock-repo/configs/tls.conf"
+    algorithm: "TLS1.1"
+    lines: [2]
+    justification: "recorded weak lab config: intentional TLS test fixture used to validate policy rules; not production configuration."
 
   - file: "schema-validation/schemas/*"
     algorithm: "MD5"
@@ -305,8 +334,8 @@ allowlist:
   # normalized lookup; it never invokes weak cryptography.
   - file: "policy-gate/policy_gate.py"
     algorithm: "DES"
-    lines: [515]
-    justification: "AST rule-id alias map entry naming DES for normalized lookup (line 515); no weak algorithm is invoked."
+    lines: [541]
+    justification: "AST rule-id alias map entry naming DES for normalized lookup (line 541); no weak algorithm is invoked."
   - file: "cbom/processor.py"
     algorithm: "MD5"
     lines: [52]
@@ -576,3 +605,56 @@ allowlist:
   - file: "scanner-rust/tests/fixtures/independent_audit/audit_cpp.cpp"
     algorithm: "SHA1"
     justification: "Intentional vulnerable C++ audit fixture; never executed by product."
+
+  # Extension-scoped TLS rules: exact-path, line-scoped exemptions for generated
+  # remediation outputs (only the finding header comments name the legacy
+  # protocol; the active configuration uses TLS 1.2/1.3) and recorded weak lab
+  # evidence configs. No real product configuration is exempted.
+  - file: "afifa-final-audit-handover/remediation-configs/MATRIX-001-nginx.conf"
+    algorithm: "TLS1.0"
+    lines: [2]
+    justification: "generated remediation output: finding header comment records the detected TLS 1.0 issue on line 2; active ssl_protocols uses TLS 1.2/1.3."
+  - file: "afifa-final-audit-handover/remediation-configs/MATRIX-003-apache.conf"
+    algorithm: "TLS1.1"
+    lines: [2]
+    justification: "generated remediation output: finding header comment records the detected TLS 1.1 issue on line 2; active SSLProtocol uses TLS 1.2/1.3."
+  - file: "evidence/checklist/nginx.conf"
+    algorithm: "TLS1.1"
+    lines: [7]
+    justification: "recorded weak lab config: captured checklist lab evidence deliberately enables TLSv1.1; not product configuration."
+  - file: "evidence/e2e/TLS-127-0-0-1-8448-002F-nginx.conf"
+    algorithm: "TLS1.0"
+    lines: [2]
+    justification: "generated remediation output: finding header comment records the detected TLS 1.0 issue on line 2; active ssl_protocols uses TLS 1.2/1.3."
+  - file: "evidence/e2e/nginx.conf"
+    algorithm: "TLS1.0"
+    lines: [7]
+    justification: "recorded weak lab config: captured e2e lab evidence deliberately enables TLSv1; not product configuration."
+  - file: "evidence/recreated-lab/hybrid.conf"
+    algorithm: "TLS1.0"
+    lines: [2]
+    justification: "generated remediation output: finding header comment records the detected TLS 1.0 issue on line 2; active ssl_protocols uses TLS 1.2/1.3."
+  - file: "evidence/recreated-lab/nginx.conf"
+    algorithm: "TLS1.0"
+    lines: [3, 4]
+    justification: "recorded weak lab config: captured recreated-lab evidence deliberately enables TLSv1 on the two test listeners; not product configuration."
+  - file: "evidence/remediation-configs/TLS-001-nginx.conf"
+    algorithm: "TLS1.0"
+    lines: [2]
+    justification: "generated remediation output: finding header comment records the detected TLS 1.0 issue on line 2; active ssl_protocols uses TLS 1.2/1.3."
+  - file: "remediation-bot/generated-preview/TLS-001-nginx.conf"
+    algorithm: "TLS1.0"
+    lines: [2]
+    justification: "generated remediation output: finding header comment records the detected TLS 1.0 issue on line 2; active ssl_protocols uses TLS 1.2/1.3."
+  - file: "remediation-bot/testdata/integration-results/integration-matrix-output/MATRIX-001-nginx.conf"
+    algorithm: "TLS1.0"
+    lines: [2]
+    justification: "generated remediation output: finding header comment records the detected TLS 1.0 issue on line 2; active ssl_protocols uses TLS 1.2/1.3."
+  - file: "remediation-bot/testdata/integration-results/integration-matrix-output/MATRIX-003-apache.conf"
+    algorithm: "TLS1.1"
+    lines: [2]
+    justification: "generated remediation output: finding header comment records the detected TLS 1.1 issue on line 2; active SSLProtocol uses TLS 1.2/1.3."
+  - file: "remediation-bot/testdata/integration-results/integration-output/INT-TLS-001-nginx.conf"
+    algorithm: "TLS1.0"
+    lines: [2]
+    justification: "generated remediation output: finding header comment records the detected TLS 1.0 issue on line 2; active ssl_protocols uses TLS 1.2/1.3."

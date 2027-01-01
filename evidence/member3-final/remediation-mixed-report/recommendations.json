@@ -1,0 +1,27 @@
+[
+  {
+    "finding_id": "INT-TLS-001",
+    "source": "tls",
+    "service": "nginx",
+    "host": "integration.example.com",
+    "port": 443,
+    "issue": "TLS 1.0 enabled",
+    "severity": "high",
+    "remediation_type": "legacy_protocol",
+    "action": "Disable legacy TLS protocols",
+    "reason": "Allow TLS 1.2 and TLS 1.3 only.",
+    "config_file": "INT-TLS-001-nginx.conf",
+    "status": "dry_run"
+  },
+  {
+    "finding_id": "INVALID-001",
+    "source": "tls",
+    "service": "",
+    "host": "missing-service.example.com",
+    "port": 443,
+    "issue": "TLS 1.0 enabled",
+    "severity": "high",
+    "status": "skipped",
+    "skip_reason": "common finding has no target service; cannot select a configuration template"
+  }
+]

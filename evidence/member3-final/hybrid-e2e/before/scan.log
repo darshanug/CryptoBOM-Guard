@@ -1,0 +1,33 @@
+
+ClientHello Detected!
+Legacy TLS Version: 0x0301
+Server Name (SNI): 
+Supported TLS Versions:
+Supported Groups:
+Cipher Suites Offered:
+  0x002f - TLS_RSA_WITH_AES_128_CBC_SHA
+  0x00ff - Unknown cipher suite
+
+ServerHello Detected!
+Legacy TLS Version: 0x0301
+Negotiated TLS Version: 0x0301
+Selected Cipher Suite: 0x002f - TLS_RSA_WITH_AES_128_CBC_SHA
+
+Connecting to server to inspect certificate metadata...
+Active certificate inspection failed: remote error: tls: protocol version not supported
+
+Certificate extracted from PCAP!
+Subject: CN=localhost
+Issuer: CN=localhost
+Public Key Algorithm: RSA
+Public Key Size: 2048
+
+PCAP Analysis Complete
+File: before.pcap
+Total packets: 18
+TCP packets: 18
+TCP packets containing data: 8
+TLS records detected: 8
+TLS handshake records: 3
+
+TLS findings saved to tls-findings.json

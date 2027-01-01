@@ -880,8 +880,8 @@ func main() {
 	fmt.Printf("Review required: %d\n", reviewRequired)
 
 	if *githubPublish {
-		if skipped > 0 || successful == 0 || reviewRequired > 0 {
-			fmt.Fprintln(os.Stderr, "Publishing stopped: skipped findings, review-required findings, or no configurations generated.")
+		if reason := publishingBlockReason(successful, reviewRequired); reason != "" {
+			fmt.Fprintf(os.Stderr, "Publishing stopped: %s.\n", reason)
 			os.Exit(1)
 		}
 
@@ -915,4 +915,16 @@ func main() {
 			os.Exit(1)
 		}
 	}
+}
+
+func publishingBlockReason(successful, reviewRequired int) string {
+	if successful == 0 {
+		return "no configurations generated"
+	}
+
+	if reviewRequired > 0 {
+		return "review-required findings need manual review"
+	}
+
+	return ""
 }

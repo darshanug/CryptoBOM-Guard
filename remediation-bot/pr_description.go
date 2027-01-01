@@ -21,6 +21,9 @@ func buildPRDescription(recommendations []Recommendation) string {
 		fmt.Fprintf(&b, "\n### %s: %s on %s\n", r.FindingID, r.Service, endpoint)
 		fmt.Fprintf(&b, "- Weakness: %s\n", strings.Join(strings.Fields(r.Issue), " "))
 		fmt.Fprintf(&b, "- Risk: %s severity\n", r.Severity)
+		if r.RiskScore != nil {
+			fmt.Fprintf(&b, "- Risk score: %.0f/100\n", *r.RiskScore)
+		}
 		fmt.Fprintf(&b, "- Proposed change: %s. %s\n", r.Action, r.Reason)
 		fmt.Fprintf(&b, "- Configuration file: `%s`\n", r.ConfigFile)
 	}

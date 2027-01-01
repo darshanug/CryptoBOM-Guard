@@ -1033,3 +1033,36 @@ func TestApplyServiceMapPreservesExplicitService(t *testing.T) {
 		t.Fatalf("explicit service was unexpectedly changed: %q", report.Findings[0].Service)
 	}
 }
+
+func TestPublishingBlockReason(t *testing.T) {
+	tests := []struct {
+		name           string
+		successful     int
+		reviewRequired int
+		want           string
+	}{
+		{
+			name:       "valid and skipped findings allow publishing",
+			successful: 1,
+		},
+		{
+			name: "no generated configurations blocks publishing",
+			want: "no configurations generated",
+		},
+		{
+			name:           "review required blocks publishing",
+			successful:     1,
+			reviewRequired: 1,
+			want:           "review-required findings need manual review",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := publishingBlockReason(tt.successful, tt.reviewRequired)
+			if got != tt.want {
+				t.Fatalf("publishingBlockReason() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

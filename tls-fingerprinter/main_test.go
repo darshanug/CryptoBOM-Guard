@@ -436,3 +436,51 @@ func TestInspectCertificateSelfSigned(t *testing.T) {
 		t.Error("expected a trust verification error for self-signed certificate")
 	}
 }
+
+func TestCipherSuiteNames(t *testing.T) {
+	got := cipherSuiteNames([]uint16{0x1301, 0x00ff})
+	want := []string{
+		"TLS_AES_128_GCM_SHA256",
+		"Unknown (0x00ff)",
+	}
+
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("entry %d = %q, want %q", i, got[i], want[i])
+		}
+	}
+}
+
+func TestSupportedGroupNames(t *testing.T) {
+	got := supportedGroupNames([]uint16{0x11ec, 0x001d, 0xffff})
+	want := []string{
+		"X25519MLKEM768",
+		"X25519",
+		"Unknown (0xffff)",
+	}
+
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("entry %d = %q, want %q", i, got[i], want[i])
+		}
+	}
+}
+
+func TestUint16Pointer(t *testing.T) {
+	if got := uint16Pointer(0); got != nil {
+		t.Fatalf("zero group ID should return nil, got %v", *got)
+	}
+
+	got := uint16Pointer(0x11ec)
+	if got == nil || *got != 0x11ec {
+		t.Fatalf("hybrid group ID pointer = %v, want 0x11ec", got)
+	}
+}

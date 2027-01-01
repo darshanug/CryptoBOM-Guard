@@ -48,3 +48,8 @@ Evidence is available under `evidence/member3-final/hybrid-tls13/`:
 - `cbom-integration-test.md`
 
 The CBOM mapping correction was tested only in an isolated copy; it has not been applied to the shared CBOM engine.
+
+## Hybrid end-to-end run (evidence/member3-final/hybrid-e2e)
+- TLS 1.0 lab service -> scan -> risk 68 (high) -> PR https://github.com/Afifafirdous/cryptobom-remediation-test/pull/3 -> config applied -> TLS 1.3 with X25519MLKEM768, TLS 1.0 rejected.
+- Mixed report: the unsupported finding was skipped and the valid finding was still published.
+- Risk remains 68 after the change because the RSA certificate is still quantum-vulnerable.

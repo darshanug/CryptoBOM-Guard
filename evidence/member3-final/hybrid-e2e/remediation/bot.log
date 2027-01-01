@@ -1,0 +1,15 @@
+
+Finding: TLS-127-0-0-1-8460-002F
+Service: nginx
+Host: 127.0.0.1:8460
+Issue: TLS 1.0 enabled
+Severity: unknown
+Remediation: Disable legacy TLS protocols
+Reason: Allow TLS 1.2 and TLS 1.3 only.
+Generated remediation file: /tmp/hyb-tzqDVG/generated/TLS-127-0-0-1-8460-002F-nginx.conf
+Structured recommendations: /tmp/hyb-tzqDVG/generated/recommendations.json\n
+===== SUMMARY =====
+Processed: 1
+Successful: 1
+Skipped: 0
+Review required: 0

@@ -1,0 +1,40 @@
+{
+    "findings": [
+        {
+            "source": "tls",
+            "file": null,
+            "host": "127.0.0.1:9443",
+            "line": null,
+            "algorithm": "AES",
+            "library": null,
+            "key_size": 128,
+            "severity": "unknown",
+            "protocol": "TLS 1.3",
+            "cipher_suite": "TLS_AES_128_GCM_SHA256",
+            "key_exchange": "X25519MLKEM768",
+            "encryption_algorithm": "AES-128-GCM",
+            "id": "TLS-127-0-0-1-9443-1301",
+            "port": 9443,
+            "issue": "TLS configuration observed; no supported remediation rule identified",
+            "evidence": "Negotiated protocol: TLS 1.3; Cipher suite: TLS_AES_128_GCM_SHA256; Key exchange: X25519MLKEM768; Encryption: AES-128-GCM; MAC: ; Negotiated group: X25519MLKEM768",
+            "negotiated_group": "X25519MLKEM768",
+            "negotiated_group_id": 4588,
+            "offered_cipher_suites": [
+                "TLS_AES_128_GCM_SHA256",
+                "TLS_AES_256_GCM_SHA384",
+                "TLS_CHACHA20_POLY1305_SHA256"
+            ],
+            "offered_cipher_suite_ids": [
+                4865,
+                4866,
+                4867
+            ],
+            "supported_groups": [
+                "X25519MLKEM768"
+            ],
+            "supported_group_ids": [
+                4588
+            ]
+        }
+    ]
+}

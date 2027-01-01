@@ -1,0 +1,99 @@
+{
+  "findings": [
+    {
+      "source": "tls",
+      "file": null,
+      "host": "127.0.0.1:8460",
+      "line": null,
+      "algorithm": "AES",
+      "library": null,
+      "key_size": 128,
+      "severity": "unknown",
+      "protocol": "TLS 1.0",
+      "cipher_suite": "TLS_RSA_WITH_AES_128_CBC_SHA",
+      "key_exchange": "RSA",
+      "encryption_algorithm": "AES-128-CBC",
+      "mac_algorithm": "SHA-1",
+      "certificate_subject": "CN=localhost",
+      "certificate_issuer": "CN=localhost",
+      "certificate_not_before": "2027-01-01T06:44:44Z",
+      "certificate_not_after": "2027-01-08T06:44:44Z",
+      "certificate_signature_algorithm": "SHA256-RSA",
+      "certificate_public_key_algorithm": "RSA",
+      "certificate_public_key_size": 2048,
+      "certificate_metadata_source": "pcap",
+      "id": "TLS-127-0-0-1-8460-002F",
+      "port": 8460,
+      "issue": "TLS 1.0 enabled",
+      "evidence": "Negotiated protocol: TLS 1.0; Cipher suite: TLS_RSA_WITH_AES_128_CBC_SHA; Key exchange: RSA; Encryption: AES-128-CBC; MAC: SHA-1; Negotiated group: ",
+      "offered_cipher_suites": [
+        "TLS_RSA_WITH_AES_128_CBC_SHA",
+        "Unknown (0x00ff)"
+      ],
+      "offered_cipher_suite_ids": [
+        47,
+        255
+      ],
+      "service": "nginx",
+      "risk_score": 68,
+      "risk_level": "high",
+      "quantum_classification": "shor-vulnerable",
+      "quantum_exposure_score": 85,
+      "quantum_status": "vulnerable",
+      "risk_methodology": "cryptobom-risk-v1",
+      "risk_formula_version": "cryptobom-risk-v2",
+      "risk_reason": "Base severity 'unknown' (55); quantum classification 'shor-vulnerable' (+13); AES-128 retains reduced (~64-bit) margin under Grover's algorithm; data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.",
+      "key_size_status": "reported"
+    }
+  ],
+  "service_risks": {
+    "nginx": {
+      "service": "nginx",
+      "finding_count": 1,
+      "risk_score": 68,
+      "risk_level": "high",
+      "highest_risk_algorithm": "AES",
+      "quantum_status_counts": {
+        "safe": 0,
+        "vulnerable": 1,
+        "broken": 0,
+        "unknown": 0
+      },
+      "data_sensitivity": "unknown",
+      "retention_years": "unknown",
+      "explanation": "Service 'nginx' scored 68 (high) driven by AES across 1 finding(s). Base severity 'unknown' (55); quantum classification 'shor-vulnerable' (+13); AES-128 retains reduced (~64-bit) margin under Grover's algorithm; data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
+    }
+  },
+  "service_risk_summary": [
+    {
+      "service": "nginx",
+      "finding_count": 1,
+      "risk_score": 68,
+      "risk_level": "high",
+      "highest_risk_algorithm": "AES",
+      "quantum_status_counts": {
+        "safe": 0,
+        "vulnerable": 1,
+        "broken": 0,
+        "unknown": 0
+      },
+      "data_sensitivity": "unknown",
+      "retention_years": "unknown",
+      "explanation": "Service 'nginx' scored 68 (high) driven by AES across 1 finding(s). Base severity 'unknown' (55); quantum classification 'shor-vulnerable' (+13); AES-128 retains reduced (~64-bit) margin under Grover's algorithm; data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
+    }
+  ],
+  "risk_scoring": {
+    "methodology": "cryptobom-risk-v1",
+    "version": "2.0",
+    "formula_version": "cryptobom-risk-v2",
+    "quantum_status_methodology": "cryptobom-status-v1",
+    "unassigned_findings": 0,
+    "thresholds": {
+      "critical": 80,
+      "high": 60,
+      "medium": 35,
+      "low": 15,
+      "info": 0
+    }
+  }
+}

@@ -309,3 +309,20 @@ Additional checks:
 - Independent 71-case AST audit (`%TEMP%\CryptoBOM-Independent-Audit`): **71/71 pass** (baseline: 37 pass / 34 fail).
 - `binary_fixtures/build_fixtures.py` produced 7 additional `SHA-256` inventory detections.
 - Fresh `policy-gate`: **74/74**, `scanner-python`: **60/60**, `remediation-bot`: **25/25**.
+
+## 12. Phase 19 Final Verification Addendum (`integration/final-release-v2`, 2 January 2027)
+
+*Historical sections above are preserved verbatim.*
+
+- **Current official 19-entry mock answer-key coverage:** **19/19 accounted and automated** (`13` automated active-usage Rust AST detections + `1` AST header-presence detection for `cpp_service/legacy_crypto.cpp:3` `#include <openssl/des.h>` + `5` automated `policy-gate` detections on `samples/mock-repo/configs/tls.conf`: `TLS1.0`, `TLS1.1`, `DES`, `RC4`, `MD5` when `samples/*` exclusion is omitted). Fresh `scanner-rust.exe samples/mock-repo`: `9` files, `40` findings, `status=complete`, `skipped=0`, `parse_errors=0`.
+- **Reconstructed 71-assertion AST audit:** `71/71` passed (`scanner-rust/verify_independent_audit.py`). Note: the original standalone 71-row answer-key file was not stored inside `%TEMP%/CryptoBOM-Independent-Audit`; the 71 assertions encode explicit positive and negative expectations reconstructed directly from the four fixture source files.
+- **Python/Rust finding parity:** `173/173` exact matches (`samples/mock-repo` `40`, `scanner-python/samples` `47`, audit fixtures `86`).
+- **Fresh 27-row binary/container fixture audit (`binary-signature-engine.exe`):**
+  - `binary_fixtures/` directory scan: `exit=0`, `13/13` matched (`missing=0`, `extra=0`).
+  - `weak_image_classic.tar`: `exit=0`, `7/7` matched (`missing=0`, `extra=0`).
+  - `weak_image_oci.tar`: `exit=0`, `7/7` matched (`missing=0`, `extra=0`).
+  - **Total:** **`27/27` exact fixture-row matches** across the three answer-key JSON files (`weak_service.elf` appears in all three sets — these are 27 fixture-row expectations across overlapping representations, **not** 27 unique vulnerabilities). Distinct from Member 3's separately reported but unlocated remediation cross-check artifact.
+- **Separate Docker E2E verification:** `10/10` exact match (`missed=0`, `extra=0`, exit `0`; non-fatal BuildKit in-toto/SLSA provenance attestation warning documented in `docs/evidence/docker-e2e-verification.md`).
+- **Remediation bot handling of binary findings:** Dry-run on `BIN-001` (`MD5`, `source: "binary"`) correctly emitted `REVIEW REQUIRED: Review MD5 usage and replace security-sensitive digest operations` instead of auto-modifying a binary.
+- **Live isolated headless Chrome verification (Phase 19 & Phase 20):** Published CBOM overview (`59` findings, `45` crypto assets, `19` observations, `62.9` avg risk, `N/A` readiness), D3 graph (`64` SVG nodes, `61` edges/paths; node click/mouseover verified), services, `X25519MLKEM768` TLS metadata, `TLS1.0` config finding, and `TLS-127-0-0-1-8460-002F` lifecycle rendered with **`0` console errors and `0` failed network requests**. Interactive controls verified live: MD5 search filter (`input[aria-label="Search assets"]` → `Showing 10 of 45`, rows `64 → 29`, reset → `64`), severity filter (`critical` → `21` rows, reset → `64`), and `40` expandable evidence panels (`X25519MLKEM768`, `active_inspection`, `valid`, `failed`, `IP SANs`). Live 5-second auto-refresh verified across **`5` automatic `GET /cbom.json` polls without page reload**: published (`N/A`) → controlled 3-asset snapshot (`33.3%`) → controlled 2-asset snapshot (`50.0%` + Trend) → restored published (`59`/`45`/`19`/`N/A`).
+- **Remaining limitations:** Full-inventory Quantum Readiness remains `N/A` (`30/45` classified, `scan_status: unverified`); TLS 1.2 negotiated groups are not collected; extensionless config files remain outside extension-scoped `policy-gate` rules; `remediation-bot` rejects UTF-8 BOM inputs; Apache/Go/Java templates are generation-verified only (`nginx` runtime-verified); authoritative production CMDB ownership is out of scope.

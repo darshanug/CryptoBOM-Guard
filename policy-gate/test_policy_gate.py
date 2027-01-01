@@ -224,6 +224,48 @@ class PolicyParsingTests(unittest.TestCase):
                         }
                     )
 
+    def test_allowlist_lines_are_optional_and_normalized(self):
+        policy = self.parse(
+            {
+                "version": 1,
+                "banned_algorithms": [make_rule("MD5", patterns=["MD5"])],
+                "allowlist": [
+                    {
+                        "file": "app.py",
+                        "algorithm": "MD5",
+                        "lines": [3, 1, 3],
+                        "justification": "algorithm name references only",
+                    },
+                    {
+                        "file": "fixture.json",
+                        "algorithm": "MD5",
+                        "justification": "whole-file data fixture",
+                    },
+                ],
+            }
+        )
+        self.assertEqual(policy.allowlist[0].lines, (1, 3))
+        self.assertEqual(policy.allowlist[1].lines, ())
+
+    def test_allowlist_lines_reject_invalid_values(self):
+        for bad_lines in ([], None, "1", [0], [-1], [True], ["1"], [1.5]):
+            with self.subTest(lines=bad_lines):
+                with self.assertRaises(policy_gate.PolicyError):
+                    self.parse(
+                        {
+                            "version": 1,
+                            "banned_algorithms": [make_rule("MD5", patterns=["MD5"])],
+                            "allowlist": [
+                                {
+                                    "file": "app.py",
+                                    "algorithm": "MD5",
+                                    "lines": bad_lines,
+                                    "justification": "test",
+                                }
+                            ],
+                        }
+                    )
+
     def test_unknown_keys_produce_warnings(self):
         policy = self.parse(
             {
@@ -269,6 +311,56 @@ class PolicyParsingTests(unittest.TestCase):
         self.assertEqual(policy.exclude_paths, ("reports/*",))
         self.assertEqual(policy.rules[0].paths, ("*.py",))
         self.assertEqual(policy.rules[0].exclude_paths, ("vendor/*",))
+
+    def test_rule_extensions_are_optional_and_parsed(self):
+        policy = self.parse(
+            {
+                "version": 1,
+                "banned_algorithms": [
+                    make_rule("TEST", patterns=["TEST"]),
+                    make_rule(
+                        "TLS1.0",
+                        regex=["TLSv1"],
+                        extensions=[".conf", ".yaml", ".toml"],
+                    ),
+                ],
+            }
+        )
+        self.assertEqual(policy.rules[0].extensions, ())
+        self.assertEqual(policy.rules[1].extensions, (".conf", ".yaml", ".toml"))
+        self.assertFalse(
+            any("unknown key" in warning for warning in policy.warnings)
+        )
+
+    def test_rule_extensions_reject_invalid_values(self):
+        invalid_values = (
+            None,
+            123,
+            ".conf",
+            "conf",
+            [""],
+            ["   "],
+            ["conf"],
+            [".CONF"],
+            [".conf", 5],
+            [".conf", ".conf/evil"],
+            [".conf", " .conf"],
+        )
+        for bad_extensions in invalid_values:
+            with self.subTest(extensions=bad_extensions):
+                with self.assertRaises(policy_gate.PolicyError):
+                    self.parse(
+                        {
+                            "version": 1,
+                            "banned_algorithms": [
+                                make_rule(
+                                    "TEST",
+                                    patterns=["TEST"],
+                                    extensions=bad_extensions,
+                                )
+                            ],
+                        }
+                    )
 
     def test_non_integer_version_is_rejected(self):
         with self.assertRaises(policy_gate.PolicyError):
@@ -380,6 +472,105 @@ class MatchingTests(unittest.TestCase):
         violations = policy_gate.scan_text("MD5 then RC4", "app.py", policy)
         self.assertEqual([violation.algorithm for violation in violations], ["RC4"])
 
+    def test_line_scoped_allowlist_only_suppresses_listed_lines(self):
+        policy = build_policy(
+            allowlist=[
+                {
+                    "file": "app.py",
+                    "algorithm": "MD5",
+                    "lines": [1],
+                    "justification": "algorithm name reference only",
+                }
+            ]
+        )
+        text = "name = 'MD5'\ncall = hashlib.md5(data)\nother = 'MD5'\n"
+        violations = policy_gate.scan_text(text, "app.py", policy)
+        self.assertEqual(
+            [(violation.line, violation.algorithm) for violation in violations],
+            [(2, "MD5"), (3, "MD5")],
+        )
+
+    def test_line_scoped_allowlist_does_not_suppress_ast_findings(self):
+        policy = build_policy(
+            allowlist=[
+                {
+                    "file": "app.py",
+                    "algorithm": "MD5",
+                    "lines": [2],
+                    "justification": "algorithm name reference only",
+                }
+            ]
+        )
+        self.assertIsNone(
+            policy_gate.is_allowlisted(
+                policy, "app.py", "MD5", line=2, from_ast=True
+            )
+        )
+        self.assertEqual(
+            policy_gate.is_allowlisted(policy, "app.py", "MD5", line=2),
+            "algorithm name reference only",
+        )
+        self.assertIsNone(
+            policy_gate.is_allowlisted(policy, "app.py", "MD5", line=3)
+        )
+        self.assertIsNone(policy_gate.is_allowlisted(policy, "app.py", "MD5"))
+
+    def test_policy_production_source_entries_are_line_scoped_and_never_exempt_ast(self):
+        policy = policy_gate.load_policy(str(GATE_DIR / "policy.yaml"))
+        production_files = (
+            "cbom/processor.py",
+            "scanner-python/risk_scoring.py",
+            "scanner-python/rules.py",
+            "scanner-python/ts_scanner.py",
+            "remediation-bot/main.go",
+            "tls-fingerprinter/main.go",
+        )
+        entries = [
+            entry
+            for entry in policy.allowlist
+            if policy_gate._normalize_path(entry.file) in production_files
+        ]
+        self.assertTrue(entries)
+        self.assertTrue(all(entry.lines for entry in entries))
+        for file_path in production_files:
+            for algorithm in ("MD5", "SHA1", "DES", "RC4"):
+                with self.subTest(file=file_path, algorithm=algorithm):
+                    self.assertIsNone(
+                        policy_gate.is_allowlisted(
+                            policy, file_path, algorithm, from_ast=True
+                        )
+                    )
+
+    def test_cbom_fixture_allowlist_is_limited_to_data_json_files(self):
+        policy = policy_gate.load_policy(str(GATE_DIR / "policy.yaml"))
+        entries = [
+            entry
+            for entry in policy.allowlist
+            if policy_gate._normalize_path(entry.file).startswith("cbom/fixtures/")
+        ]
+        self.assertTrue(entries)
+        self.assertTrue(all(entry.file.endswith(".json") for entry in entries))
+        self.assertTrue(all(not any(ch in entry.file for ch in "*?[") for entry in entries))
+
+    def test_schema_allowlist_covers_schema_data_not_python_source(self):
+        policy = policy_gate.load_policy(str(GATE_DIR / "policy.yaml"))
+
+        schema_path = "schema-validation/schemas/example.schema.json"
+        self.assertEqual(
+            policy_gate.scan_text('{"enum": ["MD5"]}', schema_path, policy), []
+        )
+
+        source_path = "services/auth/password_hash.py"
+        source_text = "import hashlib\n\nhashlib.md5(password.encode())\n"
+        violations = policy_gate.scan_text(source_text, source_path, policy)
+        self.assertEqual(
+            [
+                (violation.file, violation.line, violation.algorithm)
+                for violation in violations
+            ],
+            [(source_path, 3, "MD5")],
+        )
+
     def test_global_exclude_paths(self):
         policy = build_policy(exclude_paths=["reports/*"])
         self.assertEqual(policy_gate.scan_text("MD5", "reports/week2.txt", policy), [])
@@ -410,6 +601,44 @@ class MatchingTests(unittest.TestCase):
         self.assertEqual(policy_gate.scan_text("MD5", "vendor/lib.py", policy), [])
         self.assertEqual(len(policy_gate.scan_text("MD5", "app.py", policy)), 1)
 
+    def test_rule_extensions_apply_only_to_matching_suffixes(self):
+        policy = build_policy(
+            rules=[
+                make_rule(
+                    "TLS1.0",
+                    regex=[r"TLSv1(?!\.\d)"],
+                    extensions=[".conf", ".yaml", ".toml"],
+                )
+            ]
+        )
+        for path in (
+            "services/demo/tls.conf",
+            "services/demo/config.yaml",
+            "services/demo/settings.toml",
+            "services/demo/APP.CONF",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    len(policy_gate.scan_text("ssl_protocols TLSv1;", path, policy)),
+                    1,
+                )
+        for path in (
+            "services/demo/app.py",
+            "services/demo/notes.md",
+            "services/demo/data.json",
+            "services/demo/tls.conf.bak",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    policy_gate.scan_text("ssl_protocols TLSv1;", path, policy), []
+                )
+
+    def test_rule_without_extensions_still_applies_to_every_suffix(self):
+        policy = build_policy(rules=[make_rule("MD5", patterns=["MD5"])])
+        for path in ("app.py", "config.conf", "notes.txt", "data.json"):
+            with self.subTest(path=path):
+                self.assertEqual(len(policy_gate.scan_text("MD5", path, policy)), 1)
+
     def test_results_are_sorted_by_line(self):
         violations = policy_gate.scan_text(
             "RC4\nMD5\nRC4\n", "app.py", self.policy
@@ -421,6 +650,145 @@ class MatchingTests(unittest.TestCase):
             "MD5", "app.py", {"version": 1, "banned_algorithms": [make_rule("MD5", patterns=["MD5"])]}
         )
         self.assertEqual(len(violations), 1)
+
+
+class TlsRuleTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.policy = policy_gate.load_policy(str(GATE_DIR / "policy.yaml"))
+        cls.repo_root = GATE_DIR.parent
+        cls.fixture = cls.repo_root / "samples/mock-repo/configs/tls.conf"
+
+    def test_tls_rules_are_configured_with_expected_scope_and_metadata(self):
+        rules = {rule.algorithm: rule for rule in self.policy.rules}
+        expected_extensions = (
+            ".conf",
+            ".cfg",
+            ".cnf",
+            ".ini",
+            ".properties",
+            ".yaml",
+            ".yml",
+            ".toml",
+        )
+        for rule_id in ("TLS1.0", "TLS1.1"):
+            with self.subTest(rule=rule_id):
+                self.assertIn(rule_id, rules)
+                rule = rules[rule_id]
+                self.assertEqual(rule.severity, "high")
+                self.assertEqual(rule.replacement, "TLS 1.2 or TLS 1.3")
+                self.assertEqual(rule.extensions, expected_extensions)
+
+    def test_tls10_matches_legacy_protocol_variants(self):
+        text = "TLSv1\nTLSv1.0\nTLS 1.0\nSSLv2\nSSLv3\n"
+        violations = policy_gate.scan_text(
+            text, "services/demo/legacy.conf", self.policy
+        )
+        self.assertEqual(
+            [(violation.line, violation.algorithm) for violation in violations],
+            [(1, "TLS1.0"), (2, "TLS1.0"), (3, "TLS1.0"), (4, "TLS1.0"), (5, "TLS1.0")],
+        )
+
+    def test_tls11_matches_tls11_variants_only(self):
+        text = "TLSv1.1\nTLS 1.1\nTLSv1\nTLSv1.0\n"
+        violations = policy_gate.scan_text(
+            text, "services/demo/legacy.conf", self.policy
+        )
+        self.assertEqual(
+            [(violation.line, violation.algorithm) for violation in violations],
+            [(1, "TLS1.1"), (2, "TLS1.1"), (3, "TLS1.0"), (4, "TLS1.0")],
+        )
+
+    def test_tls_rules_ignore_modern_protocol_strings(self):
+        text = "TLSv1.2\nTLSv1.3\nTLSv1.20\nTLS 1.2\nTLS 1.3\n"
+        self.assertEqual(
+            policy_gate.scan_text(text, "services/demo/modern.conf", self.policy), []
+        )
+
+    def test_tls_rules_skip_non_config_files(self):
+        self.assertEqual(
+            policy_gate.scan_text("TLS 1.0 TLSv1.1", "docs/notes.json", self.policy),
+            [],
+        )
+        self.assertEqual(
+            policy_gate.scan_text("TLS 1.0 TLSv1.1", "docs/notes.md", self.policy),
+            [],
+        )
+        custom = build_policy(
+            rules=[
+                make_rule(
+                    "TLS1.0",
+                    regex=[r"TLS\s+1\.0"],
+                    extensions=[".conf"],
+                )
+            ]
+        )
+        self.assertEqual(
+            policy_gate.scan_text("TLS 1.0", "services/demo/notes.md", custom), []
+        )
+        self.assertEqual(
+            policy_gate.scan_text("TLS 1.0", "services/demo/notes.json", custom), []
+        )
+        self.assertEqual(
+            len(policy_gate.scan_text("TLS 1.0", "services/demo/tls.conf", custom)),
+            1,
+        )
+
+    def test_weak_tls_fixture_temp_copy_produces_five_detections(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "services/demo/tls.conf"
+            destination.parent.mkdir(parents=True)
+            destination.write_bytes(self.fixture.read_bytes())
+            violations = policy_gate.scan_file(
+                directory, "services/demo/tls.conf", self.policy
+            )
+        self.assertEqual(len(violations), 5)
+        self.assertEqual(
+            {(violation.line, violation.algorithm) for violation in violations},
+            {
+                (2, "TLS1.0"),
+                (2, "TLS1.1"),
+                (3, "DES"),
+                (3, "MD5"),
+                (3, "RC4"),
+            },
+        )
+
+    def test_repo_tls_fixture_is_line_allowlisted_but_copy_is_flagged(self):
+        fixture_path = "samples/mock-repo/configs/tls.conf"
+        tls_entries = [
+            entry
+            for entry in self.policy.allowlist
+            if entry.file == fixture_path
+            and entry.algorithm in {"TLS1.0", "TLS1.1"}
+        ]
+        self.assertEqual(
+            {(entry.algorithm, entry.lines) for entry in tls_entries},
+            {("TLS1.0", (2,)), ("TLS1.1", (2,))},
+        )
+        self.assertEqual(
+            policy_gate.scan_file(str(self.repo_root), fixture_path, self.policy), []
+        )
+        copied_text = self.fixture.read_text(encoding="utf-8")
+        copy_violations = policy_gate.scan_text(
+            copied_text, "services/demo/tls.conf", self.policy
+        )
+        self.assertEqual(len(copy_violations), 5)
+
+    def test_compliant_tls_config_passes(self):
+        config = (
+            "ssl_protocols TLSv1.2 TLSv1.3;\n"
+            'ssl_ciphers "ECDHE-ECDSA-AES256-GCM-SHA384:'
+            'ECDHE-RSA-AES256-GCM-SHA384";\n'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "services/demo/tls.conf"
+            destination.parent.mkdir(parents=True)
+            destination.write_text(config, encoding="utf-8", newline="\n")
+            violations = policy_gate.scan_file(
+                directory, "services/demo/tls.conf", self.policy
+            )
+        self.assertEqual(violations, [])
 
 
 class FileInputTests(unittest.TestCase):
@@ -690,9 +1058,22 @@ banned_algorithms:
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_oversized_file_is_skipped(self):
+        # Security hardening: oversized supported AST source files (e.g. .py)
+        # must fail closed (exit 2) when AST enforcement is enabled rather than
+        # silently passing. Unrelated non-AST files remain skipped with warning.
         self.init_base()
         self.write("big.py", "hash = hashlib.md5(data)\n" + "x" * 100 + "\n")
-        self.commit("big file")
+        self.commit("big supported source file")
+        result = self.run_gate(
+            "--base", "HEAD~1", "--head", "HEAD", "--max-file-bytes", "10"
+        )
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("exceeds limit", result.stderr)
+
+    def test_oversized_unrelated_file_is_still_skipped(self):
+        self.init_base()
+        self.write("notes.txt", "hash = hashlib.md5(data)\n" + "x" * 100 + "\n")
+        self.commit("big unrelated file")
         result = self.run_gate(
             "--base", "HEAD~1", "--head", "HEAD", "--max-file-bytes", "10"
         )

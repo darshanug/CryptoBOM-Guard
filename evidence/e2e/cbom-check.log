@@ -1,0 +1,38 @@
+usage: cbom_engine.py [-h] [--recommendations RECOMMENDATIONS] [inputs ...]
+
+CryptoBOM-Guard CBOM Engine
+
+positional arguments:
+  inputs                Scanner JSON input files
+
+options:
+  -h, --help            show this help message and exit
+  --recommendations RECOMMENDATIONS
+                        Structured remediation recommendation report
+Loaded 1 findings from /home/afifa/CryptoBOM-Guard/evidence/e2e/tls-findings.json
+
+Total Findings: 1
+Valid Findings: 1
+Invalid Findings: 0
+Duplicate Findings Removed: 0
+Unique Findings: 1
+
+Algorithm Summary:
+symmetric: 1
+
+CBOM generated successfully.
+Output: /tmp/cbom-check-spSdGp/cbom/cbom-output.json
+engine exit 0
+SUCCESS: Valid CycloneDX 1.6 CBOM
+validator exit 0
+=== FILES WRITTEN ===
+./cbom/cbom-output.json
+=== 8448 IN OUTPUT ===
+./cbom/cbom-output.json:39:                    "value": "127.0.0.1:8448"
+./cbom/cbom-output.json:103:                    "value": "TLS-127-0-0-1-8448-002F"
+./cbom/cbom-output.json:111:                    "value": "8448"
+./cbom/cbom-output.json:136:                    "value": "127.0.0.1:8448"
+./cbom/cbom-output.json:165:                    "value": "127.0.0.1:8448"
+./cbom/cbom-output.json:191:                    "value": "127.0.0.1:8448"
+./cbom/cbom-output.json:222:                    "value": "127.0.0.1:8448"
+./cbom/cbom-output.json:260:                    "value": "127.0.0.1:8448"

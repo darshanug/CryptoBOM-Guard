@@ -1,0 +1,14 @@
+Loaded 1 findings from /home/afifa/CryptoBOM-Guard/evidence/member3-final/hybrid-e2e/before/tls-findings.json
+
+Total Findings: 1
+Valid Findings: 1
+Invalid Findings: 0
+Duplicate Findings Removed: 0
+Unique Findings: 1
+
+Algorithm Summary:
+symmetric: 1
+
+CBOM generated successfully.
+Output: /home/afifa/hybrid-e2e-lab/cbom/cbom-output.json
+SUCCESS: Valid CycloneDX 1.6 CBOM

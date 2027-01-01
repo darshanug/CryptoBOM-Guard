@@ -1,0 +1,31 @@
+{
+    "findings": [
+        {
+            "source": "tls",
+            "file": null,
+            "host": "127.0.0.1:8449",
+            "line": null,
+            "algorithm": "AES",
+            "library": null,
+            "key_size": 128,
+            "severity": "unknown",
+            "protocol": "TLS 1.1",
+            "cipher_suite": "TLS_RSA_WITH_AES_128_CBC_SHA",
+            "key_exchange": "RSA",
+            "encryption_algorithm": "AES-128-CBC",
+            "mac_algorithm": "SHA-1",
+            "certificate_subject": "CN=localhost",
+            "certificate_issuer": "CN=localhost",
+            "certificate_not_before": "2026-12-31T11:14:55Z",
+            "certificate_not_after": "2027-01-01T11:14:55Z",
+            "certificate_signature_algorithm": "SHA256-RSA",
+            "certificate_public_key_algorithm": "RSA",
+            "certificate_public_key_size": 2048,
+            "certificate_metadata_source": "pcap",
+            "id": "TLS-127-0-0-1-8449-002F",
+            "port": 8449,
+            "issue": "TLS 1.1 enabled",
+            "evidence": "Negotiated protocol: TLS 1.1; Cipher suite: TLS_RSA_WITH_AES_128_CBC_SHA; Key exchange: RSA; Encryption: AES-128-CBC; MAC: SHA-1; Negotiated group: "
+        }
+    ]
+}

@@ -1,0 +1,24 @@
+
+Finding: TLS-127-0-0-1-8460-002F
+Service: nginx
+Host: 127.0.0.1:8460
+Issue: TLS 1.0 enabled
+Severity: unknown
+Remediation: Disable legacy TLS protocols
+Reason: Allow TLS 1.2 and TLS 1.3 only.
+Generated remediation file: /tmp/hyb-pr-BObwdc/generated/TLS-127-0-0-1-8460-002F-nginx.conf
+
+Finding: TEST-UNSUPPORTED
+SKIPPED: unsupported service: unsupported-service
+Structured recommendations: /tmp/hyb-pr-BObwdc/generated/recommendations.json\n
+===== SUMMARY =====
+Processed: 2
+Successful: 1
+Skipped: 1
+Review required: 0
+
+===== GITHUB PUBLISHING =====
+Created branch: remediation/hybrid-e2e-20270101-064935
+Created commit: d3f682039c1c756ceb64c65e5cae1a5e652cded7
+Uploaded current-run files: 2
+Pull request #3 created: https://github.com/Afifafirdous/cryptobom-remediation-test/pull/3

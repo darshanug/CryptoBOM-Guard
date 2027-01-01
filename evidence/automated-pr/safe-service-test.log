@@ -1,0 +1,12 @@
+PRs before: 2
+
+Finding: TLS-localhost-8446-1302
+SKIPPED: no remediation rule available for this vulnerability
+Structured recommendations: /tmp/safe-test-pODsma/generated/recommendations.json\n
+===== SUMMARY =====
+Processed: 1
+Successful: 0
+Skipped: 1
+Publishing stopped: findings were skipped or no configurations were generated.
+bot exit code: 1
+PRs after: 2

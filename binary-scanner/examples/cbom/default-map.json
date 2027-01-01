@@ -1,0 +1,26 @@
+{
+  "file_path": "file",
+  "layer_id": "layer_id",
+  "offset": "offset",
+  "matched_signature": "matched_signature",
+  "algorithm": "algorithm",
+  "severity": "severity",
+  "confidence": "confidence",
+  "evidence": "evidence",
+  "scanner": "scanner",
+  "constants": {
+    "source": "binary",
+    "host": null,
+    "line": null,
+    "library": null,
+    "key_size": null
+  },
+  "value_maps": {
+    "severity": {
+      "info": "info",
+      "warning": "medium",
+      "high": "high",
+      "*": "unknown"
+    }
+  }
+}

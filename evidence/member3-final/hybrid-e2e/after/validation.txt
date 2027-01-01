@@ -1,0 +1,2 @@
+nginx: the configuration file /home/afifa/hybrid-e2e-lab/after.conf syntax is ok
+nginx: configuration file /home/afifa/hybrid-e2e-lab/after.conf test is successful

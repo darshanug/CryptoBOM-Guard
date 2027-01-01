@@ -1,0 +1,16 @@
+[
+  {
+    "finding_id": "TLS-127-0-0-1-8448-002F",
+    "source": "tls",
+    "service": "nginx",
+    "host": "127.0.0.1:8448",
+    "port": 8448,
+    "issue": "TLS 1.0 enabled",
+    "severity": "unknown",
+    "remediation_type": "legacy_protocol",
+    "action": "Disable legacy TLS protocols",
+    "reason": "Allow TLS 1.2 and TLS 1.3 only.",
+    "config_file": "TLS-127-0-0-1-8448-002F-nginx.conf",
+    "status": "generated"
+  }
+]

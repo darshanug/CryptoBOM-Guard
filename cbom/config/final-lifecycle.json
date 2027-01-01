@@ -1,0 +1,13 @@
+[
+  {
+    "finding_id": "TLS-127-0-0-1-8460-002F",
+    "status": "rescan_verified",
+    "target": "127.0.0.1:8460",
+    "pr_url": "https://github.com/Afifafirdous/cryptobom-remediation-test/pull/3",
+    "fix_evidence": "evidence/member3-final/hybrid-e2e/after/after.conf (nginx -t passed)",
+    "rescan_id": "evidence/member3-final/hybrid-e2e/after/tls-findings.json",
+    "rescan_status": "complete",
+    "rescan_confirmed_absent": true,
+    "evidence": "after/tls10.log confirms TLS 1.0 rejected (tlsv1 alert protocol version); after/tls-findings.json shows TLS 1.3 X25519MLKEM768 (4588); RSA-2048 cert remains Shor-vulnerable (residual risk 68 high). Local config apply verified separately; PR #3 merge status not assumed."
+  }
+]

@@ -1,0 +1,59 @@
+{
+  "findings": [
+    {
+      "id": "INVALID-001",
+      "source": "tls",
+      "file": null,
+      "host": "missing-service.example.com",
+      "line": null,
+      "algorithm": "TLS 1.0",
+      "library": null,
+      "key_size": null,
+      "severity": "high",
+      "issue": "TLS 1.0 enabled",
+      "port": 443
+    },
+    {
+      "id": "INVALID-002",
+      "source": "tls",
+      "file": null,
+      "host": "missing-issue.example.com",
+      "line": null,
+      "algorithm": "TLS 1.0",
+      "library": null,
+      "key_size": null,
+      "severity": "high",
+      "service": "nginx",
+      "issue": "",
+      "port": 443
+    },
+    {
+      "id": "INVALID-003",
+      "source": "tls",
+      "file": null,
+      "host": "unsupported.example.com",
+      "line": null,
+      "algorithm": "TLS 1.0",
+      "library": null,
+      "key_size": null,
+      "severity": "high",
+      "service": "haproxy",
+      "issue": "TLS 1.0 enabled",
+      "port": 443
+    },
+    {
+      "id": "INVALID-004",
+      "source": "tls",
+      "file": null,
+      "host": "unknown-issue.example.com",
+      "line": null,
+      "algorithm": "RSA",
+      "library": null,
+      "key_size": 2048,
+      "severity": "high",
+      "service": "apache",
+      "issue": "Expired certificate",
+      "port": 443
+    }
+  ]
+}

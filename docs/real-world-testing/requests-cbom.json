@@ -1,0 +1,260 @@
+{
+    "bomFormat": "CycloneDX",
+    "specVersion": "1.6",
+    "serialNumber": "urn:uuid:434036b2-1d8d-4102-b8d2-f6131fa99bfa",
+    "version": 1,
+    "metadata": {
+        "timestamp": "2026-12-30T11:43:24.828166+00:00",
+        "properties": [
+            {
+                "name": "cryptobom-guard:observation",
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import ssl\", \"file\": \"src/requests/__init__.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"ssl\", \"line\": 131, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_level\": \"info\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"severity\": \"info\", \"source\": \"static\"}"
+            },
+            {
+                "name": "cryptobom-guard:observation",
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"from cryptography import (\", \"file\": \"src/requests/__init__.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"cryptography\", \"line\": 141, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_level\": \"info\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"severity\": \"info\", \"source\": \"static\"}"
+            },
+            {
+                "name": "cryptobom-guard:observation",
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import hashlib\", \"file\": \"src/requests/auth.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"hashlib\", \"line\": 10, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_level\": \"info\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"severity\": \"info\", \"source\": \"static\"}"
+            },
+            {
+                "name": "cryptobom-guard:observation",
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import ssl\", \"file\": \"src/requests/help.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"ssl\", \"line\": 5, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_level\": \"info\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"severity\": \"info\", \"source\": \"static\"}"
+            },
+            {
+                "name": "cryptobom-guard:observation",
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import cryptography\", \"file\": \"src/requests/help.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"cryptography\", \"line\": 31, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_level\": \"info\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"severity\": \"info\", \"source\": \"static\"}"
+            },
+            {
+                "name": "cryptobom-guard:observation",
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import OpenSSL\", \"file\": \"src/requests/help.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"OpenSSL\", \"line\": 32, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_level\": \"info\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"severity\": \"info\", \"source\": \"static\"}"
+            },
+            {
+                "name": "cryptobom-guard:observation",
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import ssl\", \"file\": \"tests/conftest.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"ssl\", \"line\": 7, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_level\": \"info\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"severity\": \"info\", \"source\": \"static\"}"
+            },
+            {
+                "name": "cryptobom-guard:observation",
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"from ssl import SSLContext\", \"file\": \"tests/test_requests.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"ssl\", \"line\": 70, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_level\": \"info\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"severity\": \"info\", \"source\": \"static\"}"
+            },
+            {
+                "name": "cryptobom-guard:observation",
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import ssl\", \"file\": \"tests/testserver/server.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"ssl\", \"line\": 3, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_level\": \"info\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"severity\": \"info\", \"source\": \"static\"}"
+            },
+            {
+                "name": "cryptobom-guard:finding_count",
+                "value": "12"
+            }
+        ],
+        "tools": {
+            "components": [
+                {
+                    "type": "application",
+                    "name": "CryptoBOM-Guard",
+                    "version": "0.1.0"
+                }
+            ]
+        }
+    },
+    "components": [
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "1c450210-ab23-4b71-a96a-7fc82507cfb0",
+            "name": "MD5",
+            "cryptoProperties": {
+                "assetType": "algorithm"
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "static"
+                },
+                {
+                    "name": "cryptobom-guard:file",
+                    "value": "src/requests/auth.py"
+                },
+                {
+                    "name": "cryptobom-guard:line",
+                    "value": "179"
+                },
+                {
+                    "name": "cryptobom-guard:library",
+                    "value": "hashlib"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:evidence",
+                    "value": "return hashlib.md5(x, usedforsecurity=False).hexdigest()"
+                },
+                {
+                    "name": "cryptobom-guard:risk_score",
+                    "value": "80"
+                },
+                {
+                    "name": "cryptobom-guard:risk_level",
+                    "value": "critical"
+                },
+                {
+                    "name": "cryptobom-guard:quantum_classification",
+                    "value": "grover-impacted"
+                },
+                {
+                    "name": "cryptobom-guard:quantum_exposure_score",
+                    "value": "30"
+                },
+                {
+                    "name": "cryptobom-guard:language",
+                    "value": "python"
+                },
+                {
+                    "name": "cryptobom-guard:rule_id",
+                    "value": "py-md5"
+                },
+                {
+                    "name": "cryptobom-guard:category",
+                    "value": "broken"
+                },
+                {
+                    "name": "cryptobom-guard:quantum_status",
+                    "value": "broken"
+                }
+            ]
+        },
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "759c3e4e-dff2-4535-ad3a-df448dbe6eaa",
+            "name": "SHA-1",
+            "cryptoProperties": {
+                "assetType": "algorithm"
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "static"
+                },
+                {
+                    "name": "cryptobom-guard:file",
+                    "value": "src/requests/auth.py"
+                },
+                {
+                    "name": "cryptobom-guard:line",
+                    "value": "187"
+                },
+                {
+                    "name": "cryptobom-guard:library",
+                    "value": "hashlib"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:evidence",
+                    "value": "return hashlib.sha1(x, usedforsecurity=False).hexdigest()"
+                },
+                {
+                    "name": "cryptobom-guard:risk_score",
+                    "value": "80"
+                },
+                {
+                    "name": "cryptobom-guard:risk_level",
+                    "value": "critical"
+                },
+                {
+                    "name": "cryptobom-guard:quantum_classification",
+                    "value": "grover-impacted"
+                },
+                {
+                    "name": "cryptobom-guard:quantum_exposure_score",
+                    "value": "30"
+                },
+                {
+                    "name": "cryptobom-guard:language",
+                    "value": "python"
+                },
+                {
+                    "name": "cryptobom-guard:rule_id",
+                    "value": "py-sha1"
+                },
+                {
+                    "name": "cryptobom-guard:category",
+                    "value": "broken"
+                },
+                {
+                    "name": "cryptobom-guard:quantum_status",
+                    "value": "broken"
+                }
+            ]
+        },
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "ef39fab9-8e4a-49fe-a5ab-0a6089cd9d37",
+            "name": "SHA-1",
+            "cryptoProperties": {
+                "assetType": "algorithm"
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "static"
+                },
+                {
+                    "name": "cryptobom-guard:file",
+                    "value": "src/requests/auth.py"
+                },
+                {
+                    "name": "cryptobom-guard:line",
+                    "value": "237"
+                },
+                {
+                    "name": "cryptobom-guard:library",
+                    "value": "hashlib"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:evidence",
+                    "value": "cnonce = hashlib.sha1(s, usedforsecurity=False).hexdigest()[:16]"
+                },
+                {
+                    "name": "cryptobom-guard:risk_score",
+                    "value": "80"
+                },
+                {
+                    "name": "cryptobom-guard:risk_level",
+                    "value": "critical"
+                },
+                {
+                    "name": "cryptobom-guard:quantum_classification",
+                    "value": "grover-impacted"
+                },
+                {
+                    "name": "cryptobom-guard:quantum_exposure_score",
+                    "value": "30"
+                },
+                {
+                    "name": "cryptobom-guard:language",
+                    "value": "python"
+                },
+                {
+                    "name": "cryptobom-guard:rule_id",
+                    "value": "py-sha1"
+                },
+                {
+                    "name": "cryptobom-guard:category",
+                    "value": "broken"
+                },
+                {
+                    "name": "cryptobom-guard:quantum_status",
+                    "value": "broken"
+                }
+            ]
+        }
+    ]
+}

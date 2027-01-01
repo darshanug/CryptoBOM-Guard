@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "id": "INT-TLS-001",
+      "source": "tls",
+      "file": null,
+      "host": "integration.example.com",
+      "line": null,
+      "algorithm": "TLS 1.0",
+      "library": null,
+      "key_size": null,
+      "severity": "high",
+      "service": "nginx",
+      "issue": "TLS 1.0 enabled",
+      "port": 443,
+      "evidence": "Controlled integration test: legacy TLS 1.0 identified.",
+      "risk_score": null
+    },
+    {
+      "id": "INVALID-001",
+      "source": "tls",
+      "file": null,
+      "host": "missing-service.example.com",
+      "line": null,
+      "algorithm": "TLS 1.0",
+      "library": null,
+      "key_size": null,
+      "severity": "high",
+      "issue": "TLS 1.0 enabled",
+      "port": 443
+    }
+  ]
+}

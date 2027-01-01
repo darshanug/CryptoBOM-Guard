@@ -1,0 +1,96 @@
+name: Rust AST Scanner
+
+on:
+  push:
+    branches: [ main, master, feature/rust-ast-scanner, integration/pre-release-merge ]
+    paths:
+      - "scanner-rust/**"
+      - "scanner-python/samples/**"
+      - "samples/mock-repo/**"
+      - "policy-gate/policy_gate.py"
+      - "policy-gate/test_rust_ast_backend.py"
+      - ".github/workflows/rust-ast-scanner.yml"
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust-ast-scanner:
+    name: Rust AST Scanner (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: scanner-rust
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        working-directory: .
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyyaml -r scanner-python/requirements.txt
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: scanner-rust -> target
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Run Rust unit and integration tests
+        run: cargo test --locked
+
+      - name: Build scanner-rust binary
+        run: cargo build --locked
+
+      - name: Run independent audit expectations
+        run: python verify_independent_audit.py
+
+      - name: Verify parity on mock-repo and samples
+        shell: bash
+        run: |
+          BIN="./target/debug/scanner-rust"
+          if [ -f "./target/debug/scanner-rust.exe" ]; then BIN="./target/debug/scanner-rust.exe"; fi
+          "$BIN" ../samples/mock-repo --out "$RUNNER_TEMP/rust-mock.json"
+          "$BIN" ../scanner-python/samples --out "$RUNNER_TEMP/rust-samples.json"
+          python ../scanner-python/ts_scanner.py ../samples/mock-repo --out "$RUNNER_TEMP/py-mock.json"
+          python ../scanner-python/ts_scanner.py ../scanner-python/samples --out "$RUNNER_TEMP/py-samples.json"
+          python -c "
+          import json, os, sys
+          F = ('file','line','language','algorithm','key_size','library','category','severity','rule_id','evidence')
+          t = os.environ['RUNNER_TEMP']
+          for name in ('mock', 'samples'):
+              r = json.load(open(f'{t}/rust-{name}.json', encoding='utf-8'))
+              p = json.load(open(f'{t}/py-{name}.json', encoding='utf-8'))
+              rf = {tuple(x.get(k) for k in F) for x in r['findings']}
+              pf = {tuple(x.get(k) for k in F) for x in p['findings']}
+              assert rf == pf, f'{name} parity mismatch: missing={pf-rf} extra={rf-pf}'
+              assert r['scan_status'] == 'complete' == p['scan_status']
+          print('Exact parity verified for mock-repo and samples.')
+          "
+
+      - name: Run real Rust policy gate integration tests
+        working-directory: .
+        run: python -m unittest discover -s policy-gate -p "test_rust_ast_backend.py" -v

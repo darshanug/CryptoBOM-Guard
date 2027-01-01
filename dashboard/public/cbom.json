@@ -1,86 +1,98 @@
 {
     "bomFormat": "CycloneDX",
     "specVersion": "1.6",
-    "serialNumber": "urn:uuid:bdc927ad-da62-41a6-a5f7-6954b207366e",
+    "serialNumber": "urn:uuid:aa16142e-946d-4837-80ed-05123ade606a",
     "version": 1,
     "metadata": {
-        "timestamp": "2026-12-31T05:19:19.836099+00:00",
+        "timestamp": "2027-01-01T09:13:19.486522+00:00",
         "properties": [
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import hashlib\", \"file\": \"binary_fixtures/build_fixtures.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"hashlib\", \"line\": 23, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"severity\": \"info\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import hashlib\", \"file\": \"binary_fixtures/build_fixtures.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"hashlib\", \"line\": 23, \"ownership_source\": \"unknown\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"severity\": \"info\", \"source\": \"static\"}"
             },
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"\\ufeff#include <openssl/md5.h>\", \"file\": \"cpp_service/legacy_crypto.cpp\", \"host\": null, \"key_size\": null, \"language\": \"cpp\", \"library\": \"openssl/md5.h\", \"line\": 1, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"cpp-import\", \"severity\": \"info\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"\\ufeff#include <openssl/md5.h>\", \"file\": \"cpp_service/legacy_crypto.cpp\", \"host\": null, \"key_size\": null, \"language\": \"cpp\", \"library\": \"openssl/md5.h\", \"line\": 1, \"owner\": \"mock-repo-fixture\", \"ownership_source\": \"explicit_map\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"repository\": \"darshanug/CryptoBOM-Guard\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"cpp-import\", \"service\": \"cpp-service [DEMO]\", \"severity\": \"info\", \"source\": \"static\"}"
             },
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"#include <openssl/sha.h>\", \"file\": \"cpp_service/legacy_crypto.cpp\", \"host\": null, \"key_size\": null, \"language\": \"cpp\", \"library\": \"openssl/sha.h\", \"line\": 2, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"cpp-import\", \"severity\": \"info\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"#include <openssl/sha.h>\", \"file\": \"cpp_service/legacy_crypto.cpp\", \"host\": null, \"key_size\": null, \"language\": \"cpp\", \"library\": \"openssl/sha.h\", \"line\": 2, \"owner\": \"mock-repo-fixture\", \"ownership_source\": \"explicit_map\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"repository\": \"darshanug/CryptoBOM-Guard\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"cpp-import\", \"service\": \"cpp-service [DEMO]\", \"severity\": \"info\", \"source\": \"static\"}"
             },
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"#include <openssl/des.h>\", \"file\": \"cpp_service/legacy_crypto.cpp\", \"host\": null, \"key_size\": null, \"language\": \"cpp\", \"library\": \"openssl/des.h\", \"line\": 3, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"cpp-import\", \"severity\": \"info\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"#include <openssl/des.h>\", \"file\": \"cpp_service/legacy_crypto.cpp\", \"host\": null, \"key_size\": null, \"language\": \"cpp\", \"library\": \"openssl/des.h\", \"line\": 3, \"owner\": \"mock-repo-fixture\", \"ownership_source\": \"explicit_map\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"repository\": \"darshanug/CryptoBOM-Guard\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"cpp-import\", \"service\": \"cpp-service [DEMO]\", \"severity\": \"info\", \"source\": \"static\"}"
             },
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"\\\"crypto/md5\\\"\", \"file\": \"go_service/main.go\", \"host\": null, \"key_size\": null, \"language\": \"go\", \"library\": \"crypto/md5\", \"line\": 4, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"go-import\", \"severity\": \"info\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"\\\"crypto/md5\\\"\", \"file\": \"go_service/main.go\", \"host\": null, \"key_size\": null, \"language\": \"go\", \"library\": \"crypto/md5\", \"line\": 4, \"owner\": \"mock-repo-fixture\", \"ownership_source\": \"explicit_map\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"repository\": \"darshanug/CryptoBOM-Guard\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"go-import\", \"service\": \"go-service [DEMO]\", \"severity\": \"info\", \"source\": \"static\"}"
             },
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"\\\"crypto/sha1\\\"\", \"file\": \"go_service/main.go\", \"host\": null, \"key_size\": null, \"language\": \"go\", \"library\": \"crypto/sha1\", \"line\": 5, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"go-import\", \"severity\": \"info\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"\\\"crypto/sha1\\\"\", \"file\": \"go_service/main.go\", \"host\": null, \"key_size\": null, \"language\": \"go\", \"library\": \"crypto/sha1\", \"line\": 5, \"owner\": \"mock-repo-fixture\", \"ownership_source\": \"explicit_map\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"repository\": \"darshanug/CryptoBOM-Guard\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"go-import\", \"service\": \"go-service [DEMO]\", \"severity\": \"info\", \"source\": \"static\"}"
             },
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import \\\"crypto/tls\\\"\", \"file\": \"go_service/weak_tls.go\", \"host\": null, \"key_size\": null, \"language\": \"go\", \"library\": \"crypto/tls\", \"line\": 4, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"go-import\", \"severity\": \"info\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import \\\"crypto/tls\\\"\", \"file\": \"go_service/weak_tls.go\", \"host\": null, \"key_size\": null, \"language\": \"go\", \"library\": \"crypto/tls\", \"line\": 4, \"owner\": \"mock-repo-fixture\", \"ownership_source\": \"explicit_map\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"repository\": \"darshanug/CryptoBOM-Guard\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"go-import\", \"service\": \"go-service [DEMO]\", \"severity\": \"info\", \"source\": \"static\"}"
             },
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"TLS<1.2 / SSLv3\", \"category\": \"weak-config\", \"evidence\": \"MinVersion: tls.VersionTLS10,\", \"file\": \"go_service/weak_tls.go\", \"host\": null, \"key_size\": null, \"language\": \"go\", \"library\": \"crypto/tls\", \"line\": 8, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"vulnerable\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"high\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'high' (75); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 75, \"rule_id\": \"go-old-tls\", \"severity\": \"high\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"TLS<1.2 / SSLv3\", \"category\": \"weak-config\", \"evidence\": \"MinVersion: tls.VersionTLS10,\", \"file\": \"go_service/weak_tls.go\", \"host\": null, \"key_size\": null, \"language\": \"go\", \"library\": \"crypto/tls\", \"line\": 8, \"owner\": \"mock-repo-fixture\", \"ownership_source\": \"explicit_map\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"vulnerable\", \"repository\": \"darshanug/CryptoBOM-Guard\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"high\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'high' (75); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 75, \"rule_id\": \"go-old-tls\", \"service\": \"go-service [DEMO]\", \"severity\": \"high\", \"source\": \"static\"}"
             },
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"\\ufeffimport java.security.MessageDigest;\", \"file\": \"java_service/src/Main.java\", \"host\": null, \"key_size\": null, \"language\": \"java\", \"library\": \"java.security.MessageDigest\", \"line\": 1, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"java-import\", \"severity\": \"info\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"\\ufeffimport java.security.MessageDigest;\", \"file\": \"java_service/src/Main.java\", \"host\": null, \"key_size\": null, \"language\": \"java\", \"library\": \"java.security.MessageDigest\", \"line\": 1, \"owner\": \"mock-repo-fixture\", \"ownership_source\": \"explicit_map\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"repository\": \"darshanug/CryptoBOM-Guard\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"java-import\", \"service\": \"java-service [DEMO]\", \"severity\": \"info\", \"source\": \"static\"}"
             },
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import java.security.KeyPair;\", \"file\": \"java_service/src/WeakCipher.java\", \"host\": null, \"key_size\": null, \"language\": \"java\", \"library\": \"java.security.KeyPair\", \"line\": 2, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"java-import\", \"severity\": \"info\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import java.security.KeyPair;\", \"file\": \"java_service/src/WeakCipher.java\", \"host\": null, \"key_size\": null, \"language\": \"java\", \"library\": \"java.security.KeyPair\", \"line\": 2, \"owner\": \"mock-repo-fixture\", \"ownership_source\": \"explicit_map\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"repository\": \"darshanug/CryptoBOM-Guard\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"java-import\", \"service\": \"java-service [DEMO]\", \"severity\": \"info\", \"source\": \"static\"}"
             },
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import java.security.KeyPairGenerator;\", \"file\": \"java_service/src/WeakCipher.java\", \"host\": null, \"key_size\": null, \"language\": \"java\", \"library\": \"java.security.KeyPairGenerator\", \"line\": 3, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"java-import\", \"severity\": \"info\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import java.security.KeyPairGenerator;\", \"file\": \"java_service/src/WeakCipher.java\", \"host\": null, \"key_size\": null, \"language\": \"java\", \"library\": \"java.security.KeyPairGenerator\", \"line\": 3, \"owner\": \"mock-repo-fixture\", \"ownership_source\": \"explicit_map\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"repository\": \"darshanug/CryptoBOM-Guard\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"java-import\", \"service\": \"java-service [DEMO]\", \"severity\": \"info\", \"source\": \"static\"}"
             },
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import javax.crypto.Cipher;\", \"file\": \"java_service/src/WeakCipher.java\", \"host\": null, \"key_size\": null, \"language\": \"java\", \"library\": \"javax.crypto.Cipher\", \"line\": 4, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"java-import\", \"severity\": \"info\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"import javax.crypto.Cipher;\", \"file\": \"java_service/src/WeakCipher.java\", \"host\": null, \"key_size\": null, \"language\": \"java\", \"library\": \"javax.crypto.Cipher\", \"line\": 4, \"owner\": \"mock-repo-fixture\", \"ownership_source\": \"explicit_map\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"repository\": \"darshanug/CryptoBOM-Guard\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"java-import\", \"service\": \"java-service [DEMO]\", \"severity\": \"info\", \"source\": \"static\"}"
             },
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"Asymmetric key size\", \"category\": \"weak-config\", \"evidence\": \"generator.initialize(1024);\", \"file\": \"java_service/src/WeakCipher.java\", \"host\": null, \"key_size\": 1024, \"language\": \"java\", \"library\": \"JCA\", \"line\": 13, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"vulnerable\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"high\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'high' (75); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 75, \"rule_id\": \"java-keysize\", \"severity\": \"high\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"Asymmetric key size\", \"category\": \"weak-config\", \"evidence\": \"generator.initialize(1024);\", \"file\": \"java_service/src/WeakCipher.java\", \"host\": null, \"key_size\": 1024, \"language\": \"java\", \"library\": \"JCA\", \"line\": 13, \"owner\": \"mock-repo-fixture\", \"ownership_source\": \"explicit_map\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"vulnerable\", \"repository\": \"darshanug/CryptoBOM-Guard\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"high\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'high' (75); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 75, \"rule_id\": \"java-keysize\", \"service\": \"java-service [DEMO]\", \"severity\": \"high\", \"source\": \"static\"}"
             },
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"\\ufeffimport hashlib\", \"file\": \"python_service/legacy_auth.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"hashlib\", \"line\": 1, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"severity\": \"info\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"\\ufeffimport hashlib\", \"file\": \"python_service/legacy_auth.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"hashlib\", \"line\": 1, \"owner\": \"mock-repo-fixture\", \"ownership_source\": \"explicit_map\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"repository\": \"darshanug/CryptoBOM-Guard\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"service\": \"python-service [DEMO]\", \"severity\": \"info\", \"source\": \"static\"}"
             },
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"from cryptography.hazmat.decrepit.ciphers import algorithms\", \"file\": \"python_service/weak_keys.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"cryptography\", \"line\": 2, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"severity\": \"info\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"from cryptography.hazmat.decrepit.ciphers import algorithms\", \"file\": \"python_service/weak_keys.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"cryptography\", \"line\": 2, \"owner\": \"mock-repo-fixture\", \"ownership_source\": \"explicit_map\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"repository\": \"darshanug/CryptoBOM-Guard\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"service\": \"python-service [DEMO]\", \"severity\": \"info\", \"source\": \"static\"}"
             },
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"from cryptography.hazmat.primitives.asymmetric import rsa\", \"file\": \"python_service/weak_keys.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"cryptography\", \"line\": 3, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"severity\": \"info\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"from cryptography.hazmat.primitives.asymmetric import rsa\", \"file\": \"python_service/weak_keys.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"cryptography\", \"line\": 3, \"owner\": \"mock-repo-fixture\", \"ownership_source\": \"explicit_map\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"repository\": \"darshanug/CryptoBOM-Guard\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"service\": \"python-service [DEMO]\", \"severity\": \"info\", \"source\": \"static\"}"
             },
             {
                 "name": "cryptobom-guard:observation",
-                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"from cryptography.hazmat.primitives.ciphers import Cipher\", \"file\": \"python_service/weak_keys.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"cryptography\", \"line\": 4, \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"severity\": \"info\", \"source\": \"static\"}"
+                "value": "{\"algorithm\": \"(library import)\", \"category\": \"library-import\", \"evidence\": \"from cryptography.hazmat.primitives.ciphers import Cipher\", \"file\": \"python_service/weak_keys.py\", \"host\": null, \"key_size\": null, \"language\": \"python\", \"library\": \"cryptography\", \"line\": 4, \"owner\": \"mock-repo-fixture\", \"ownership_source\": \"explicit_map\", \"quantum_classification\": \"not-assessed\", \"quantum_exposure_score\": null, \"quantum_status\": \"unknown\", \"repository\": \"darshanug/CryptoBOM-Guard\", \"risk_formula_version\": \"cryptobom-risk-v2\", \"risk_level\": \"info\", \"risk_methodology\": \"cryptobom-risk-v1\", \"risk_reason\": \"Base severity 'info' (10); quantum exposure not assessed (+0); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security.\", \"risk_score\": 10, \"rule_id\": \"py-import\", \"service\": \"python-service [DEMO]\", \"severity\": \"info\", \"source\": \"static\"}"
+            },
+            {
+                "name": "cryptobom-guard:observation",
+                "value": "{\"algorithm\": \"TLS1.0\", \"category\": \"configuration\", \"evidence\": \"ssl_protocols TLSv1 TLSv1.1;\", \"file\": \"configs/tls.conf\", \"host\": null, \"id\": \"CONFIG-configs-tls.conf-L2-TLS1.0\", \"issue\": \"SSLv2, SSLv3 and TLS 1.0 are deprecated; use TLS 1.2 or TLS 1.3.\", \"key_size\": null, \"library\": null, \"line\": 2, \"ownership_source\": \"unknown\", \"recommendation\": \"Replace with TLS 1.2 or TLS 1.3\", \"rule_id\": \"policy-gate:tls1.0\", \"service\": null, \"severity\": \"high\", \"source\": \"config\"}"
+            },
+            {
+                "name": "cryptobom-guard:observation",
+                "value": "{\"algorithm\": \"TLS1.1\", \"category\": \"configuration\", \"evidence\": \"ssl_protocols TLSv1 TLSv1.1;\", \"file\": \"configs/tls.conf\", \"host\": null, \"id\": \"CONFIG-configs-tls.conf-L2-TLS1.1\", \"issue\": \"TLS 1.1 is deprecated; use TLS 1.2 or TLS 1.3.\", \"key_size\": null, \"library\": null, \"line\": 2, \"ownership_source\": \"unknown\", \"recommendation\": \"Replace with TLS 1.2 or TLS 1.3\", \"rule_id\": \"policy-gate:tls1.1\", \"service\": null, \"severity\": \"high\", \"source\": \"config\"}"
             },
             {
                 "name": "cryptobom-guard:finding_count",
-                "value": "56"
+                "value": "59"
             },
             {
                 "name": "cryptobom-guard:scan_status",
                 "value": "unverified"
+            },
+            {
+                "name": "cryptobom-guard:remediation_lifecycle",
+                "value": "[{\"evidence\": \"after/tls10.log confirms TLS 1.0 rejected (tlsv1 alert protocol version); after/tls-findings.json shows TLS 1.3 X25519MLKEM768 (4588); RSA-2048 cert remains Shor-vulnerable (residual risk 68 high). Local config apply verified separately; PR #3 merge status not assumed.\", \"finding_id\": \"TLS-127-0-0-1-8460-002F\", \"fix_evidence\": \"evidence/member3-final/hybrid-e2e/after/after.conf (nginx -t passed)\", \"pr_url\": \"https://github.com/Afifafirdous/cryptobom-remediation-test/pull/3\", \"rescan_confirmed_absent\": true, \"rescan_id\": \"evidence/member3-final/hybrid-e2e/after/tls-findings.json\", \"rescan_status\": \"complete\", \"status\": \"rescan_verified\", \"target\": \"127.0.0.1:8460\"}]"
             }
         ],
         "tools": {
@@ -96,7 +108,7 @@
     "components": [
         {
             "type": "cryptographic-asset",
-            "bom-ref": "fa9f3592-0072-4cd5-b8d0-ade089c7f388",
+            "bom-ref": "6100bb2b-95ad-4dcc-a5af-7b46ca248a11",
             "name": "SHA-256",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -121,6 +133,10 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "info"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -174,7 +190,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "654c15c2-b47b-4318-9682-23392c4955f3",
+            "bom-ref": "4348920b-d200-4243-b88b-143f2a26fce1",
             "name": "SHA-256",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -199,6 +215,10 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "info"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -252,7 +272,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "e8abdb95-6230-47d3-9b8e-9567d5f711ab",
+            "bom-ref": "472831e3-bc3a-4536-a90c-e6fa90673d61",
             "name": "SHA-256",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -277,6 +297,10 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "info"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -330,7 +354,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "3eb82592-dee9-471e-af5a-2820a2e1c913",
+            "bom-ref": "07d90a56-750c-446d-b811-82029cc98605",
             "name": "SHA-256",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -355,6 +379,10 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "info"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -408,7 +436,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "7fb99dfe-e978-4511-8eb6-0bd024a55462",
+            "bom-ref": "12cbcee7-be6b-4825-8fe0-65b5314d21e4",
             "name": "SHA-256",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -433,6 +461,10 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "info"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -486,7 +518,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "50fd4969-7416-4143-a2fd-4059ba842751",
+            "bom-ref": "d4e82b0e-fbcc-4e1f-833a-bc10a751b8e5",
             "name": "SHA-256",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -511,6 +543,10 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "info"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -564,7 +600,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "02c22324-e936-4c2d-bfa5-797271302ad2",
+            "bom-ref": "3bddc706-5547-4444-a61e-77b3e9398a5f",
             "name": "SHA-256",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -589,6 +625,10 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "info"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -642,7 +682,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "5757f90c-104e-4bbb-b7f8-b83a90298e16",
+            "bom-ref": "45c4a335-5028-4206-845a-ae2ffcea543d",
             "name": "MD5",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -667,6 +707,22 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "cpp-service [DEMO]"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:owner",
+                    "value": "mock-repo-fixture"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -720,7 +776,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "b68bd67b-770a-4158-bde2-5764a7d5bf05",
+            "bom-ref": "4f72f7d0-5ef9-43aa-823d-27c60b1a2a46",
             "name": "MD5",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -745,6 +801,22 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "cpp-service [DEMO]"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:owner",
+                    "value": "mock-repo-fixture"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -798,7 +870,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "e3b9b1af-1c99-482e-9ee6-4363a4084f3c",
+            "bom-ref": "66912894-db9a-47c1-a408-2ea0e55a51bd",
             "name": "MD5",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -823,6 +895,22 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "cpp-service [DEMO]"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:owner",
+                    "value": "mock-repo-fixture"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -876,7 +964,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "0914e550-1b63-4763-aa4c-6976acf47c7c",
+            "bom-ref": "8ce0da6e-dd17-4517-8afd-3f075a9d92eb",
             "name": "SHA-1",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -901,6 +989,22 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "cpp-service [DEMO]"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:owner",
+                    "value": "mock-repo-fixture"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -954,7 +1058,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "8ac12664-c66a-4ede-9879-911b0c0f0491",
+            "bom-ref": "07bd39da-dfd5-45fd-ba7a-b7a9d5281651",
             "name": "SHA-1",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -979,6 +1083,22 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "cpp-service [DEMO]"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:owner",
+                    "value": "mock-repo-fixture"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -1032,7 +1152,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "e086b0ce-0a2c-414a-b0be-77fe6793c21f",
+            "bom-ref": "7b06203c-edf8-49c7-a79d-9a3337e8aab1",
             "name": "SHA-1",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -1057,6 +1177,22 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "cpp-service [DEMO]"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:owner",
+                    "value": "mock-repo-fixture"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -1110,7 +1246,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "d7e6de3a-34aa-4454-91a8-992a8665fc17",
+            "bom-ref": "9a34fe39-4fb1-4b9c-9171-8bc99207b26c",
             "name": "MD5",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -1135,6 +1271,22 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "go-service [DEMO]"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:owner",
+                    "value": "mock-repo-fixture"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -1188,7 +1340,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "8dd1df7e-ddea-49b6-85d1-1eea6977a004",
+            "bom-ref": "4d57b764-4277-44d6-886b-d82d47b2ff12",
             "name": "SHA-1",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -1213,6 +1365,22 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "go-service [DEMO]"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:owner",
+                    "value": "mock-repo-fixture"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -1266,7 +1434,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "f38d7de6-b8ae-41b9-ab8c-11394484b458",
+            "bom-ref": "510b3903-c5dc-4b54-b325-413194204cef",
             "name": "MD5",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -1291,6 +1459,22 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "java-service [DEMO]"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:owner",
+                    "value": "mock-repo-fixture"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -1344,7 +1528,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "ce68544a-3fb9-4a13-8d81-879573f275f5",
+            "bom-ref": "0711c592-71a2-4f53-9a79-13079f3ef0d3",
             "name": "SHA-1",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -1369,6 +1553,22 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "java-service [DEMO]"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:owner",
+                    "value": "mock-repo-fixture"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -1422,7 +1622,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "17cdff4b-9e78-4801-801b-dbc1f19a5b6c",
+            "bom-ref": "e462ac01-42c7-4f3d-b826-34df97e21953",
             "name": "DES",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -1447,6 +1647,22 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "critical"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "java-service [DEMO]"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:owner",
+                    "value": "mock-repo-fixture"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -1500,7 +1716,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "eaa31843-050f-4f0a-ae7f-ec3f0d7b1a99",
+            "bom-ref": "03f333ae-5ab7-49ee-bb69-d1619d41f7ae",
             "name": "RSA",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -1525,6 +1741,22 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "medium"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "java-service [DEMO]"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:owner",
+                    "value": "mock-repo-fixture"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -1578,7 +1810,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "b570b069-289b-43f4-b743-1af5104df6bb",
+            "bom-ref": "30a9c4f5-88c6-45a5-b387-1430799f1455",
             "name": "MD5",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -1603,6 +1835,22 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "python-service [DEMO]"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:owner",
+                    "value": "mock-repo-fixture"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -1656,7 +1904,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "073bb7d9-0148-4b16-a82a-defe9acb725a",
+            "bom-ref": "9843abc9-a1c8-4607-a577-07f3f1f9aee5",
             "name": "SHA-1",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -1681,6 +1929,22 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "python-service [DEMO]"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:owner",
+                    "value": "mock-repo-fixture"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -1734,7 +1998,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "982bb780-6bc4-4bae-b3e2-c5f3d0cdad7c",
+            "bom-ref": "df7c5c1e-0bc4-4909-8f0e-d8b9d7373766",
             "name": "RSA",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -1763,6 +2027,22 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "python-service [DEMO]"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:owner",
+                    "value": "mock-repo-fixture"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -1816,7 +2096,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "a17549f6-d41b-4bee-a692-01e9d1215a7b",
+            "bom-ref": "327e0713-a6df-41d2-9428-ebf92d10e33d",
             "name": "RC4",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -1841,6 +2121,22 @@
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "critical"
+                },
+                {
+                    "name": "cryptobom-guard:service",
+                    "value": "python-service [DEMO]"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                },
+                {
+                    "name": "cryptobom-guard:owner",
+                    "value": "mock-repo-fixture"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
@@ -1894,7 +2190,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "f65c614f-57a0-436d-82ae-8841c8744cfd",
+            "bom-ref": "7f32b368-34b2-4bb1-9357-a3195d77db09",
             "name": "AES",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -1906,43 +2202,19 @@
                 },
                 {
                     "name": "cryptobom-guard:file",
-                    "value": "..\\samples\\mock-repo\\binary_fixtures\\stripped_service.elf"
+                    "value": "../samples/mock-repo/binary_fixtures/stripped_service.elf"
                 },
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "info"
                 },
                 {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
+                },
+                {
                     "name": "cryptobom-guard:evidence",
                     "value": "matched constant bytes 637c777bf26b6fc5"
-                },
-                {
-                    "name": "cryptobom-guard:risk_score",
-                    "value": "15"
-                },
-                {
-                    "name": "cryptobom-guard:risk_level",
-                    "value": "low"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_classification",
-                    "value": "grover-impacted"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_exposure_score",
-                    "value": "30"
-                },
-                {
-                    "name": "cryptobom-guard:risk_methodology",
-                    "value": "cryptobom-risk-v1"
-                },
-                {
-                    "name": "cryptobom-guard:risk_formula_version",
-                    "value": "cryptobom-risk-v2"
-                },
-                {
-                    "name": "cryptobom-guard:risk_reason",
-                    "value": "Base severity 'info' (10); quantum classification 'grover-impacted' (+5); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
                 },
                 {
                     "name": "cryptobom-guard:offset",
@@ -1959,16 +2231,12 @@
                 {
                     "name": "cryptobom-guard:scanner",
                     "value": "binary-signature-engine"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_status",
-                    "value": "unknown"
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "82beecbe-978d-4455-8e8b-f97fe3ad9b3f",
+            "bom-ref": "307ea4e5-a895-4008-a2c3-6d95801322b9",
             "name": "SHA-1",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -1980,43 +2248,19 @@
                 },
                 {
                     "name": "cryptobom-guard:file",
-                    "value": "..\\samples\\mock-repo\\binary_fixtures\\stripped_service.elf"
+                    "value": "../samples/mock-repo/binary_fixtures/stripped_service.elf"
                 },
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
                 },
                 {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
+                },
+                {
                     "name": "cryptobom-guard:evidence",
                     "value": "matched constant bytes 67452301"
-                },
-                {
-                    "name": "cryptobom-guard:risk_score",
-                    "value": "80"
-                },
-                {
-                    "name": "cryptobom-guard:risk_level",
-                    "value": "critical"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_classification",
-                    "value": "grover-impacted"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_exposure_score",
-                    "value": "30"
-                },
-                {
-                    "name": "cryptobom-guard:risk_methodology",
-                    "value": "cryptobom-risk-v1"
-                },
-                {
-                    "name": "cryptobom-guard:risk_formula_version",
-                    "value": "cryptobom-risk-v2"
-                },
-                {
-                    "name": "cryptobom-guard:risk_reason",
-                    "value": "Base severity 'high' (75); quantum classification 'grover-impacted' (+5); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
                 },
                 {
                     "name": "cryptobom-guard:offset",
@@ -2033,16 +2277,12 @@
                 {
                     "name": "cryptobom-guard:scanner",
                     "value": "binary-signature-engine"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_status",
-                    "value": "broken"
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "e4d0f8b5-866a-4513-a1f0-8fff3479c767",
+            "bom-ref": "534e9c67-16d8-414c-8df7-1685428de58f",
             "name": "RSA",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -2054,43 +2294,19 @@
                 },
                 {
                     "name": "cryptobom-guard:file",
-                    "value": "..\\samples\\mock-repo\\binary_fixtures\\stripped_service.elf"
+                    "value": "../samples/mock-repo/binary_fixtures/stripped_service.elf"
                 },
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "medium"
                 },
                 {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
+                },
+                {
                     "name": "cryptobom-guard:evidence",
                     "value": "matched constant bytes 2a864886f70d010101"
-                },
-                {
-                    "name": "cryptobom-guard:risk_score",
-                    "value": "68"
-                },
-                {
-                    "name": "cryptobom-guard:risk_level",
-                    "value": "high"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_classification",
-                    "value": "shor-vulnerable"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_exposure_score",
-                    "value": "85"
-                },
-                {
-                    "name": "cryptobom-guard:risk_methodology",
-                    "value": "cryptobom-risk-v1"
-                },
-                {
-                    "name": "cryptobom-guard:risk_formula_version",
-                    "value": "cryptobom-risk-v2"
-                },
-                {
-                    "name": "cryptobom-guard:risk_reason",
-                    "value": "Base severity 'medium' (55); quantum classification 'shor-vulnerable' (+13); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
                 },
                 {
                     "name": "cryptobom-guard:offset",
@@ -2107,16 +2323,12 @@
                 {
                     "name": "cryptobom-guard:scanner",
                     "value": "binary-signature-engine"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_status",
-                    "value": "vulnerable"
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "7ee1b173-f4d6-4df5-821f-2318686bfbe1",
+            "bom-ref": "aacc8139-a494-439a-9fe4-ed94be47d2ae",
             "name": "AES",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -2128,43 +2340,19 @@
                 },
                 {
                     "name": "cryptobom-guard:file",
-                    "value": "..\\samples\\mock-repo\\binary_fixtures\\weak_image_classic.tar"
+                    "value": "../samples/mock-repo/binary_fixtures/weak_image_classic.tar"
                 },
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "info"
                 },
                 {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
+                },
+                {
                     "name": "cryptobom-guard:evidence",
                     "value": "matched constant bytes 637c777bf26b6fc5"
-                },
-                {
-                    "name": "cryptobom-guard:risk_score",
-                    "value": "15"
-                },
-                {
-                    "name": "cryptobom-guard:risk_level",
-                    "value": "low"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_classification",
-                    "value": "grover-impacted"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_exposure_score",
-                    "value": "30"
-                },
-                {
-                    "name": "cryptobom-guard:risk_methodology",
-                    "value": "cryptobom-risk-v1"
-                },
-                {
-                    "name": "cryptobom-guard:risk_formula_version",
-                    "value": "cryptobom-risk-v2"
-                },
-                {
-                    "name": "cryptobom-guard:risk_reason",
-                    "value": "Base severity 'info' (10); quantum classification 'grover-impacted' (+5); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
                 },
                 {
                     "name": "cryptobom-guard:offset",
@@ -2181,16 +2369,12 @@
                 {
                     "name": "cryptobom-guard:scanner",
                     "value": "binary-signature-engine"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_status",
-                    "value": "unknown"
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "4c6ead39-f2de-4392-9ec0-55aab0c0c71d",
+            "bom-ref": "e524c4be-435c-4c2c-870e-d82672d9301f",
             "name": "SHA-1",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -2202,43 +2386,19 @@
                 },
                 {
                     "name": "cryptobom-guard:file",
-                    "value": "..\\samples\\mock-repo\\binary_fixtures\\weak_image_classic.tar"
+                    "value": "../samples/mock-repo/binary_fixtures/weak_image_classic.tar"
                 },
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
                 },
                 {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
+                },
+                {
                     "name": "cryptobom-guard:evidence",
                     "value": "matched constant bytes 67452301"
-                },
-                {
-                    "name": "cryptobom-guard:risk_score",
-                    "value": "80"
-                },
-                {
-                    "name": "cryptobom-guard:risk_level",
-                    "value": "critical"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_classification",
-                    "value": "grover-impacted"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_exposure_score",
-                    "value": "30"
-                },
-                {
-                    "name": "cryptobom-guard:risk_methodology",
-                    "value": "cryptobom-risk-v1"
-                },
-                {
-                    "name": "cryptobom-guard:risk_formula_version",
-                    "value": "cryptobom-risk-v2"
-                },
-                {
-                    "name": "cryptobom-guard:risk_reason",
-                    "value": "Base severity 'high' (75); quantum classification 'grover-impacted' (+5); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
                 },
                 {
                     "name": "cryptobom-guard:offset",
@@ -2255,16 +2415,12 @@
                 {
                     "name": "cryptobom-guard:scanner",
                     "value": "binary-signature-engine"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_status",
-                    "value": "broken"
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "fc74bf61-0798-4308-afbf-8f4fafbf536c",
+            "bom-ref": "6e5b1302-c43b-4bcb-9800-6c54d265f626",
             "name": "RSA",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -2276,43 +2432,19 @@
                 },
                 {
                     "name": "cryptobom-guard:file",
-                    "value": "..\\samples\\mock-repo\\binary_fixtures\\weak_image_classic.tar"
+                    "value": "../samples/mock-repo/binary_fixtures/weak_image_classic.tar"
                 },
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "medium"
                 },
                 {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
+                },
+                {
                     "name": "cryptobom-guard:evidence",
                     "value": "matched constant bytes 2a864886f70d010101"
-                },
-                {
-                    "name": "cryptobom-guard:risk_score",
-                    "value": "68"
-                },
-                {
-                    "name": "cryptobom-guard:risk_level",
-                    "value": "high"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_classification",
-                    "value": "shor-vulnerable"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_exposure_score",
-                    "value": "85"
-                },
-                {
-                    "name": "cryptobom-guard:risk_methodology",
-                    "value": "cryptobom-risk-v1"
-                },
-                {
-                    "name": "cryptobom-guard:risk_formula_version",
-                    "value": "cryptobom-risk-v2"
-                },
-                {
-                    "name": "cryptobom-guard:risk_reason",
-                    "value": "Base severity 'medium' (55); quantum classification 'shor-vulnerable' (+13); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
                 },
                 {
                     "name": "cryptobom-guard:offset",
@@ -2329,16 +2461,12 @@
                 {
                     "name": "cryptobom-guard:scanner",
                     "value": "binary-signature-engine"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_status",
-                    "value": "vulnerable"
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "0804b91c-7351-42b0-9be8-2ed8f59baff9",
+            "bom-ref": "bfd72d9b-b74a-4ec7-8926-30fe877a99b5",
             "name": "AES",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -2350,43 +2478,19 @@
                 },
                 {
                     "name": "cryptobom-guard:file",
-                    "value": "..\\samples\\mock-repo\\binary_fixtures\\weak_service.elf"
+                    "value": "../samples/mock-repo/binary_fixtures/weak_service.elf"
                 },
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "info"
                 },
                 {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
+                },
+                {
                     "name": "cryptobom-guard:evidence",
                     "value": "matched constant bytes 637c777bf26b6fc5"
-                },
-                {
-                    "name": "cryptobom-guard:risk_score",
-                    "value": "15"
-                },
-                {
-                    "name": "cryptobom-guard:risk_level",
-                    "value": "low"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_classification",
-                    "value": "grover-impacted"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_exposure_score",
-                    "value": "30"
-                },
-                {
-                    "name": "cryptobom-guard:risk_methodology",
-                    "value": "cryptobom-risk-v1"
-                },
-                {
-                    "name": "cryptobom-guard:risk_formula_version",
-                    "value": "cryptobom-risk-v2"
-                },
-                {
-                    "name": "cryptobom-guard:risk_reason",
-                    "value": "Base severity 'info' (10); quantum classification 'grover-impacted' (+5); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
                 },
                 {
                     "name": "cryptobom-guard:offset",
@@ -2403,16 +2507,12 @@
                 {
                     "name": "cryptobom-guard:scanner",
                     "value": "binary-signature-engine"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_status",
-                    "value": "unknown"
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "63496cd9-2aed-43e3-b3e8-fd07db3815db",
+            "bom-ref": "e320910e-71a0-4daf-81f4-c80ebb2f38ff",
             "name": "SHA-1",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -2424,43 +2524,19 @@
                 },
                 {
                     "name": "cryptobom-guard:file",
-                    "value": "..\\samples\\mock-repo\\binary_fixtures\\weak_service.elf"
+                    "value": "../samples/mock-repo/binary_fixtures/weak_service.elf"
                 },
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
                 },
                 {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
+                },
+                {
                     "name": "cryptobom-guard:evidence",
                     "value": "matched constant bytes 67452301"
-                },
-                {
-                    "name": "cryptobom-guard:risk_score",
-                    "value": "80"
-                },
-                {
-                    "name": "cryptobom-guard:risk_level",
-                    "value": "critical"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_classification",
-                    "value": "grover-impacted"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_exposure_score",
-                    "value": "30"
-                },
-                {
-                    "name": "cryptobom-guard:risk_methodology",
-                    "value": "cryptobom-risk-v1"
-                },
-                {
-                    "name": "cryptobom-guard:risk_formula_version",
-                    "value": "cryptobom-risk-v2"
-                },
-                {
-                    "name": "cryptobom-guard:risk_reason",
-                    "value": "Base severity 'high' (75); quantum classification 'grover-impacted' (+5); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
                 },
                 {
                     "name": "cryptobom-guard:offset",
@@ -2477,16 +2553,12 @@
                 {
                     "name": "cryptobom-guard:scanner",
                     "value": "binary-signature-engine"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_status",
-                    "value": "broken"
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "aa1589ac-f6e4-4118-9525-f8cf3d233151",
+            "bom-ref": "43eeda25-c631-4ce5-bfbe-624ff2613aa1",
             "name": "RSA",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -2498,43 +2570,19 @@
                 },
                 {
                     "name": "cryptobom-guard:file",
-                    "value": "..\\samples\\mock-repo\\binary_fixtures\\weak_service.elf"
+                    "value": "../samples/mock-repo/binary_fixtures/weak_service.elf"
                 },
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "medium"
                 },
                 {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
+                },
+                {
                     "name": "cryptobom-guard:evidence",
                     "value": "matched constant bytes 2a864886f70d010101"
-                },
-                {
-                    "name": "cryptobom-guard:risk_score",
-                    "value": "68"
-                },
-                {
-                    "name": "cryptobom-guard:risk_level",
-                    "value": "high"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_classification",
-                    "value": "shor-vulnerable"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_exposure_score",
-                    "value": "85"
-                },
-                {
-                    "name": "cryptobom-guard:risk_methodology",
-                    "value": "cryptobom-risk-v1"
-                },
-                {
-                    "name": "cryptobom-guard:risk_formula_version",
-                    "value": "cryptobom-risk-v2"
-                },
-                {
-                    "name": "cryptobom-guard:risk_reason",
-                    "value": "Base severity 'medium' (55); quantum classification 'shor-vulnerable' (+13); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
                 },
                 {
                     "name": "cryptobom-guard:offset",
@@ -2551,16 +2599,12 @@
                 {
                     "name": "cryptobom-guard:scanner",
                     "value": "binary-signature-engine"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_status",
-                    "value": "vulnerable"
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "f76c79d1-5256-4581-a10c-bcb60e8e3b3e",
+            "bom-ref": "615d2991-38b3-402a-ba9f-17f2465f4b67",
             "name": "MD5",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -2572,43 +2616,19 @@
                 },
                 {
                     "name": "cryptobom-guard:file",
-                    "value": "..\\samples\\mock-repo\\binary_fixtures\\weak_service.elf"
+                    "value": "../samples/mock-repo/binary_fixtures/weak_service.elf"
                 },
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
                 },
                 {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
+                },
+                {
                     "name": "cryptobom-guard:evidence",
                     "value": "symbol/import matched: MD5_Init"
-                },
-                {
-                    "name": "cryptobom-guard:risk_score",
-                    "value": "80"
-                },
-                {
-                    "name": "cryptobom-guard:risk_level",
-                    "value": "critical"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_classification",
-                    "value": "grover-impacted"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_exposure_score",
-                    "value": "30"
-                },
-                {
-                    "name": "cryptobom-guard:risk_methodology",
-                    "value": "cryptobom-risk-v1"
-                },
-                {
-                    "name": "cryptobom-guard:risk_formula_version",
-                    "value": "cryptobom-risk-v2"
-                },
-                {
-                    "name": "cryptobom-guard:risk_reason",
-                    "value": "Base severity 'high' (75); quantum classification 'grover-impacted' (+5); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
                 },
                 {
                     "name": "cryptobom-guard:matched_signature",
@@ -2621,16 +2641,12 @@
                 {
                     "name": "cryptobom-guard:scanner",
                     "value": "binary-signature-engine"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_status",
-                    "value": "broken"
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "5d880f8a-f9f9-48f1-81ab-74a5f4686da3",
+            "bom-ref": "8d59be36-9cf7-45cf-b23e-c81ffc6ba2ac",
             "name": "SHA-1",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -2642,43 +2658,19 @@
                 },
                 {
                     "name": "cryptobom-guard:file",
-                    "value": "..\\samples\\mock-repo\\binary_fixtures\\weak_service.elf"
+                    "value": "../samples/mock-repo/binary_fixtures/weak_service.elf"
                 },
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
                 },
                 {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
+                },
+                {
                     "name": "cryptobom-guard:evidence",
                     "value": "symbol/import matched: SHA1_Init"
-                },
-                {
-                    "name": "cryptobom-guard:risk_score",
-                    "value": "80"
-                },
-                {
-                    "name": "cryptobom-guard:risk_level",
-                    "value": "critical"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_classification",
-                    "value": "grover-impacted"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_exposure_score",
-                    "value": "30"
-                },
-                {
-                    "name": "cryptobom-guard:risk_methodology",
-                    "value": "cryptobom-risk-v1"
-                },
-                {
-                    "name": "cryptobom-guard:risk_formula_version",
-                    "value": "cryptobom-risk-v2"
-                },
-                {
-                    "name": "cryptobom-guard:risk_reason",
-                    "value": "Base severity 'high' (75); quantum classification 'grover-impacted' (+5); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
                 },
                 {
                     "name": "cryptobom-guard:matched_signature",
@@ -2691,16 +2683,12 @@
                 {
                     "name": "cryptobom-guard:scanner",
                     "value": "binary-signature-engine"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_status",
-                    "value": "broken"
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "64284255-bba1-499a-8e2a-22a97f840199",
+            "bom-ref": "b02422dd-4c54-4637-99c3-fea6cbf54735",
             "name": "DES",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -2712,43 +2700,19 @@
                 },
                 {
                     "name": "cryptobom-guard:file",
-                    "value": "..\\samples\\mock-repo\\binary_fixtures\\weak_service.elf"
+                    "value": "../samples/mock-repo/binary_fixtures/weak_service.elf"
                 },
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
                 },
                 {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
+                },
+                {
                     "name": "cryptobom-guard:evidence",
                     "value": "symbol/import matched: EVP_des_cbc"
-                },
-                {
-                    "name": "cryptobom-guard:risk_score",
-                    "value": "80"
-                },
-                {
-                    "name": "cryptobom-guard:risk_level",
-                    "value": "critical"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_classification",
-                    "value": "grover-impacted"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_exposure_score",
-                    "value": "30"
-                },
-                {
-                    "name": "cryptobom-guard:risk_methodology",
-                    "value": "cryptobom-risk-v1"
-                },
-                {
-                    "name": "cryptobom-guard:risk_formula_version",
-                    "value": "cryptobom-risk-v2"
-                },
-                {
-                    "name": "cryptobom-guard:risk_reason",
-                    "value": "Base severity 'high' (75); quantum classification 'grover-impacted' (+5); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
                 },
                 {
                     "name": "cryptobom-guard:matched_signature",
@@ -2761,16 +2725,12 @@
                 {
                     "name": "cryptobom-guard:scanner",
                     "value": "binary-signature-engine"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_status",
-                    "value": "broken"
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "530e0fe9-f38c-49d3-8828-1afe4f4ede3e",
+            "bom-ref": "952c5355-06f2-4579-bc03-f558fdb6058a",
             "name": "RSA",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -2782,43 +2742,19 @@
                 },
                 {
                     "name": "cryptobom-guard:file",
-                    "value": "..\\samples\\mock-repo\\binary_fixtures\\weak_service.elf"
+                    "value": "../samples/mock-repo/binary_fixtures/weak_service.elf"
                 },
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "medium"
                 },
                 {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
+                },
+                {
                     "name": "cryptobom-guard:evidence",
                     "value": "symbol/import matched: RSA_generate_key"
-                },
-                {
-                    "name": "cryptobom-guard:risk_score",
-                    "value": "68"
-                },
-                {
-                    "name": "cryptobom-guard:risk_level",
-                    "value": "high"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_classification",
-                    "value": "shor-vulnerable"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_exposure_score",
-                    "value": "85"
-                },
-                {
-                    "name": "cryptobom-guard:risk_methodology",
-                    "value": "cryptobom-risk-v1"
-                },
-                {
-                    "name": "cryptobom-guard:risk_formula_version",
-                    "value": "cryptobom-risk-v2"
-                },
-                {
-                    "name": "cryptobom-guard:risk_reason",
-                    "value": "Base severity 'medium' (55); quantum classification 'shor-vulnerable' (+13); data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
                 },
                 {
                     "name": "cryptobom-guard:matched_signature",
@@ -2831,16 +2767,12 @@
                 {
                     "name": "cryptobom-guard:scanner",
                     "value": "binary-signature-engine"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_status",
-                    "value": "vulnerable"
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "ce609c86-d6ee-4509-96fd-eaa14b954190",
+            "bom-ref": "ed697a2a-25d8-454d-9ec6-dc562b712d18",
             "name": "AES",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -2852,11 +2784,11 @@
                 },
                 {
                     "name": "cryptobom-guard:host",
-                    "value": "127.0.0.1"
+                    "value": "127.0.0.1:8460"
                 },
                 {
                     "name": "cryptobom-guard:key_size",
-                    "value": "128"
+                    "value": "256"
                 },
                 {
                     "name": "cryptobom-guard:severity",
@@ -2867,8 +2799,16 @@
                     "value": "nginx"
                 },
                 {
+                    "name": "cryptobom-guard:owner",
+                    "value": "manual-provenance-member3-lab"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit_map"
+                },
+                {
                     "name": "cryptobom-guard:evidence",
-                    "value": "Negotiated protocol: TLS 1.0; Cipher suite: TLS_RSA_WITH_AES_128_CBC_SHA; Key exchange: RSA; Encryption: AES-128-CBC; MAC: SHA-1"
+                    "value": "Negotiated protocol: TLS 1.3; Cipher suite: TLS_AES_256_GCM_SHA384; Key exchange: X25519MLKEM768; Encryption: AES-256-GCM; MAC: ; Negotiated group: X25519MLKEM768"
                 },
                 {
                     "name": "cryptobom-guard:risk_score",
@@ -2896,27 +2836,47 @@
                 },
                 {
                     "name": "cryptobom-guard:risk_reason",
-                    "value": "Base severity 'unknown' (55); quantum classification 'shor-vulnerable' (+13); AES-128 retains reduced (~64-bit) margin under Grover's algorithm; data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
+                    "value": "Base severity 'unknown' (55); quantum classification 'shor-vulnerable' (+13); mixed TLS: classical authentication/certificate (RSA) remains Shor-vulnerable despite PQ key exchange; full connection is not quantum-safe; AES-256 retains ~128-bit effective margin under Grover's algorithm; data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
                 },
                 {
                     "name": "cryptobom-guard:protocol",
-                    "value": "TLS 1.0"
+                    "value": "TLS 1.3"
                 },
                 {
                     "name": "cryptobom-guard:cipher_suite",
-                    "value": "TLS_RSA_WITH_AES_128_CBC_SHA"
+                    "value": "TLS_AES_256_GCM_SHA384"
                 },
                 {
                     "name": "cryptobom-guard:key_exchange",
-                    "value": "RSA"
+                    "value": "X25519MLKEM768"
+                },
+                {
+                    "name": "cryptobom-guard:negotiated_group",
+                    "value": "X25519MLKEM768"
+                },
+                {
+                    "name": "cryptobom-guard:negotiated_group_id",
+                    "value": "4588"
+                },
+                {
+                    "name": "cryptobom-guard:offered_cipher_suites",
+                    "value": "[\"TLS_AES_256_GCM_SHA384\",\"TLS_CHACHA20_POLY1305_SHA256\",\"TLS_AES_128_GCM_SHA256\",\"TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\",\"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\",\"TLS_DHE_RSA_WITH_AES_256_GCM_SHA384\",\"TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\",\"TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\",\"TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256\",\"TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\",\"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\",\"TLS_DHE_RSA_WITH_AES_128_GCM_SHA256\",\"TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA384\",\"TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384\",\"TLS_DHE_RSA_WITH_AES_256_CBC_SHA256\",\"TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256\",\"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256\",\"TLS_DHE_RSA_WITH_AES_128_CBC_SHA256\",\"TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA\",\"TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA\",\"TLS_DHE_RSA_WITH_AES_256_CBC_SHA\",\"TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA\",\"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\",\"TLS_DHE_RSA_WITH_AES_128_CBC_SHA\",\"TLS_RSA_WITH_AES_256_GCM_SHA384\",\"TLS_RSA_WITH_AES_128_GCM_SHA256\",\"TLS_RSA_WITH_AES_256_CBC_SHA256\",\"TLS_RSA_WITH_AES_128_CBC_SHA256\",\"TLS_RSA_WITH_AES_256_CBC_SHA\",\"TLS_RSA_WITH_AES_128_CBC_SHA\"]"
+                },
+                {
+                    "name": "cryptobom-guard:offered_cipher_suite_ids",
+                    "value": "[4866,4867,4865,49196,49200,159,52393,52392,52394,49195,49199,158,49188,49192,107,49187,49191,103,49162,49172,57,49161,49171,51,157,156,61,60,53,47]"
+                },
+                {
+                    "name": "cryptobom-guard:supported_groups",
+                    "value": "[\"X25519MLKEM768\"]"
+                },
+                {
+                    "name": "cryptobom-guard:supported_group_ids",
+                    "value": "[4588]"
                 },
                 {
                     "name": "cryptobom-guard:encryption_algorithm",
-                    "value": "AES-128-CBC"
-                },
-                {
-                    "name": "cryptobom-guard:mac_algorithm",
-                    "value": "SHA-1"
+                    "value": "AES-256-GCM"
                 },
                 {
                     "name": "cryptobom-guard:certificate_subject",
@@ -2928,11 +2888,11 @@
                 },
                 {
                     "name": "cryptobom-guard:certificate_not_before",
-                    "value": "2026-12-17T10:01:01Z"
+                    "value": "2027-01-01T06:44:44Z"
                 },
                 {
                     "name": "cryptobom-guard:certificate_not_after",
-                    "value": "2026-12-19T10:01:01Z"
+                    "value": "2027-01-08T06:44:44Z"
                 },
                 {
                     "name": "cryptobom-guard:certificate_signature_algorithm",
@@ -2947,38 +2907,50 @@
                     "value": "2048"
                 },
                 {
+                    "name": "cryptobom-guard:certificate_metadata_source",
+                    "value": "active_inspection"
+                },
+                {
+                    "name": "cryptobom-guard:certificate_validity_status",
+                    "value": "valid"
+                },
+                {
+                    "name": "cryptobom-guard:certificate_verification_status",
+                    "value": "failed"
+                },
+                {
+                    "name": "cryptobom-guard:certificate_verification_error",
+                    "value": "x509: cannot validate certificate for 127.0.0.1 because it doesn't contain any IP SANs"
+                },
+                {
                     "name": "cryptobom-guard:quantum_status",
                     "value": "vulnerable"
                 },
                 {
-                    "name": "cryptobom-guard:recommendation",
-                    "value": "[DRY-RUN PREVIEW] Disable legacy TLS protocols \u2014 Allow TLS 1.2 and TLS 1.3 only. (PCAP replay + controlled demo metadata: service=nginx, config=TLS-127-0-0-1-8444-002F-nginx.conf)"
-                },
-                {
                     "name": "cryptobom-guard:id",
-                    "value": "TLS-127-0-0-1-8444-002F"
+                    "value": "TLS-127-0-0-1-8460-1302"
                 },
                 {
                     "name": "cryptobom-guard:issue",
-                    "value": "TLS 1.0 enabled"
+                    "value": "TLS configuration observed; no supported remediation rule identified"
                 },
                 {
                     "name": "cryptobom-guard:port",
-                    "value": "8444"
+                    "value": "8460"
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "80c3f559-3c4c-43ea-953a-91b2df38d1c4",
-            "name": "TLS 1.0",
+            "bom-ref": "124b86df-bdc3-412d-9ce0-d1da1cfbdd8a",
+            "name": "TLS 1.3",
             "cryptoProperties": {
                 "assetType": "protocol",
                 "protocolProperties": {
                     "type": "tls",
-                    "version": "1.0",
+                    "version": "1.3",
                     "cryptoRefArray": [
-                        "ce609c86-d6ee-4509-96fd-eaa14b954190"
+                        "ed697a2a-25d8-454d-9ec6-dc562b712d18"
                     ]
                 }
             },
@@ -2989,7 +2961,7 @@
                 },
                 {
                     "name": "cryptobom-guard:host",
-                    "value": "127.0.0.1"
+                    "value": "127.0.0.1:8460"
                 },
                 {
                     "name": "cryptobom-guard:service",
@@ -2997,7 +2969,7 @@
                 },
                 {
                     "name": "cryptobom-guard:parent_asset_ref",
-                    "value": "ce609c86-d6ee-4509-96fd-eaa14b954190"
+                    "value": "ed697a2a-25d8-454d-9ec6-dc562b712d18"
                 },
                 {
                     "name": "cryptobom-guard:severity",
@@ -3007,7 +2979,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "c760ec85-6bb5-4f5f-9b02-4a82f874513b",
+            "bom-ref": "0b03ecb7-6a0e-4e21-a868-d5429b9262ee",
             "name": "SHA256-RSA",
             "cryptoProperties": {
                 "assetType": "algorithm",
@@ -3022,7 +2994,7 @@
                 },
                 {
                     "name": "cryptobom-guard:host",
-                    "value": "127.0.0.1"
+                    "value": "127.0.0.1:8460"
                 },
                 {
                     "name": "cryptobom-guard:service",
@@ -3030,7 +3002,7 @@
                 },
                 {
                     "name": "cryptobom-guard:parent_asset_ref",
-                    "value": "ce609c86-d6ee-4509-96fd-eaa14b954190"
+                    "value": "ed697a2a-25d8-454d-9ec6-dc562b712d18"
                 },
                 {
                     "name": "cryptobom-guard:severity",
@@ -3040,7 +3012,7 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "c5155756-9bae-4037-8c74-42e2336c96fd",
+            "bom-ref": "dcd25a35-9793-40dc-8c51-a2c4c8264009",
             "name": "RSA",
             "cryptoProperties": {
                 "assetType": "algorithm"
@@ -3052,7 +3024,7 @@
                 },
                 {
                     "name": "cryptobom-guard:host",
-                    "value": "127.0.0.1"
+                    "value": "127.0.0.1:8460"
                 },
                 {
                     "name": "cryptobom-guard:service",
@@ -3060,7 +3032,7 @@
                 },
                 {
                     "name": "cryptobom-guard:parent_asset_ref",
-                    "value": "ce609c86-d6ee-4509-96fd-eaa14b954190"
+                    "value": "ed697a2a-25d8-454d-9ec6-dc562b712d18"
                 },
                 {
                     "name": "cryptobom-guard:severity",
@@ -3070,13 +3042,13 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "116e6660-c392-44aa-ba3b-9c1fec6d14ac",
+            "bom-ref": "7b42c462-28f8-4ef0-b3fd-0dac75d3d49f",
             "name": "RSA public key",
             "cryptoProperties": {
                 "assetType": "related-crypto-material",
                 "relatedCryptoMaterialProperties": {
                     "type": "public-key",
-                    "algorithmRef": "c5155756-9bae-4037-8c74-42e2336c96fd",
+                    "algorithmRef": "dcd25a35-9793-40dc-8c51-a2c4c8264009",
                     "size": 2048
                 }
             },
@@ -3087,7 +3059,7 @@
                 },
                 {
                     "name": "cryptobom-guard:host",
-                    "value": "127.0.0.1"
+                    "value": "127.0.0.1:8460"
                 },
                 {
                     "name": "cryptobom-guard:service",
@@ -3095,7 +3067,7 @@
                 },
                 {
                     "name": "cryptobom-guard:parent_asset_ref",
-                    "value": "ce609c86-d6ee-4509-96fd-eaa14b954190"
+                    "value": "ed697a2a-25d8-454d-9ec6-dc562b712d18"
                 },
                 {
                     "name": "cryptobom-guard:severity",
@@ -3109,17 +3081,17 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "a94f8865-8273-4d5d-bf11-c12f97a84edb",
+            "bom-ref": "202f2a11-1d46-4e6a-b300-abf84d8b4c3f",
             "name": "CN=localhost",
             "cryptoProperties": {
                 "assetType": "certificate",
                 "certificateProperties": {
                     "subjectName": "CN=localhost",
                     "issuerName": "CN=localhost",
-                    "notValidBefore": "2026-12-17T10:01:01Z",
-                    "notValidAfter": "2026-12-19T10:01:01Z",
-                    "signatureAlgorithmRef": "c760ec85-6bb5-4f5f-9b02-4a82f874513b",
-                    "subjectPublicKeyRef": "116e6660-c392-44aa-ba3b-9c1fec6d14ac"
+                    "notValidBefore": "2027-01-01T06:44:44Z",
+                    "notValidAfter": "2027-01-08T06:44:44Z",
+                    "signatureAlgorithmRef": "0b03ecb7-6a0e-4e21-a868-d5429b9262ee",
+                    "subjectPublicKeyRef": "7b42c462-28f8-4ef0-b3fd-0dac75d3d49f"
                 }
             },
             "properties": [
@@ -3129,7 +3101,7 @@
                 },
                 {
                     "name": "cryptobom-guard:host",
-                    "value": "127.0.0.1"
+                    "value": "127.0.0.1:8460"
                 },
                 {
                     "name": "cryptobom-guard:service",
@@ -3137,7 +3109,7 @@
                 },
                 {
                     "name": "cryptobom-guard:parent_asset_ref",
-                    "value": "ce609c86-d6ee-4509-96fd-eaa14b954190"
+                    "value": "ed697a2a-25d8-454d-9ec6-dc562b712d18"
                 },
                 {
                     "name": "cryptobom-guard:severity",
@@ -3147,154 +3119,392 @@
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "1807a740-dd01-4e93-b601-b5e199bf5f49",
-            "name": "RSA",
+            "bom-ref": "a59009b4-121a-4081-92b4-11f8386e9af9",
+            "name": "DES",
             "cryptoProperties": {
                 "assetType": "algorithm"
             },
             "properties": [
                 {
                     "name": "cryptobom-guard:source",
-                    "value": "static"
+                    "value": "config"
                 },
                 {
                     "name": "cryptobom-guard:file",
-                    "value": "demo-payment.py"
+                    "value": "configs/tls.conf"
                 },
                 {
                     "name": "cryptobom-guard:line",
-                    "value": "1"
-                },
-                {
-                    "name": "cryptobom-guard:library",
-                    "value": "pycryptodome"
-                },
-                {
-                    "name": "cryptobom-guard:key_size",
-                    "value": "1024"
+                    "value": "3"
                 },
                 {
                     "name": "cryptobom-guard:severity",
                     "value": "high"
                 },
                 {
-                    "name": "cryptobom-guard:service",
-                    "value": "payment-service [Tier-0 DEMO]"
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
-                    "value": "CONTROLLED DEMO FIXTURE: RSA-1024 payment data (high sensitivity, 20yr retention)"
+                    "value": "ssl_ciphers \"DES-CBC3-SHA:RC4-SHA:MD5\";"
                 },
                 {
-                    "name": "cryptobom-guard:risk_score",
-                    "value": "100"
+                    "name": "cryptobom-guard:rule_id",
+                    "value": "policy-gate:des"
                 },
                 {
-                    "name": "cryptobom-guard:risk_level",
-                    "value": "critical"
+                    "name": "cryptobom-guard:category",
+                    "value": "configuration"
                 },
                 {
-                    "name": "cryptobom-guard:quantum_classification",
-                    "value": "shor-vulnerable"
+                    "name": "cryptobom-guard:recommendation",
+                    "value": "Replace with AES-256-GCM"
                 },
                 {
-                    "name": "cryptobom-guard:quantum_exposure_score",
-                    "value": "85"
+                    "name": "cryptobom-guard:id",
+                    "value": "CONFIG-configs-tls.conf-L3-DES"
                 },
                 {
-                    "name": "cryptobom-guard:risk_methodology",
-                    "value": "cryptobom-risk-v1"
-                },
-                {
-                    "name": "cryptobom-guard:risk_formula_version",
-                    "value": "cryptobom-risk-v2"
-                },
-                {
-                    "name": "cryptobom-guard:risk_reason",
-                    "value": "Base severity 'high' (75); quantum classification 'shor-vulnerable' (+13); classical key size 1024-bit is below the 2048-bit minimum recommendation; data_sensitivity 'high' (+10); retention_years 20 (+10). Algorithm-level assessment only; does not establish full service security."
-                },
-                {
-                    "name": "cryptobom-guard:data_sensitivity",
-                    "value": "high"
-                },
-                {
-                    "name": "cryptobom-guard:retention_years",
-                    "value": "20"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_status",
-                    "value": "vulnerable"
+                    "name": "cryptobom-guard:issue",
+                    "value": "DES/3DES are deprecated; use AES-256-GCM."
                 }
             ]
         },
         {
             "type": "cryptographic-asset",
-            "bom-ref": "7edcf611-6ab4-4d17-b822-5cdfcf9c633f",
-            "name": "X25519+ML-KEM-768",
+            "bom-ref": "29256967-0323-4b26-9903-3b555869ee76",
+            "name": "MD5",
             "cryptoProperties": {
                 "assetType": "algorithm"
             },
             "properties": [
                 {
                     "name": "cryptobom-guard:source",
-                    "value": "tls"
+                    "value": "config"
                 },
                 {
-                    "name": "cryptobom-guard:host",
-                    "value": "hybrid.example.test"
+                    "name": "cryptobom-guard:file",
+                    "value": "configs/tls.conf"
                 },
                 {
-                    "name": "cryptobom-guard:library",
-                    "value": "openssl"
+                    "name": "cryptobom-guard:line",
+                    "value": "3"
                 },
                 {
                     "name": "cryptobom-guard:severity",
-                    "value": "low"
+                    "value": "high"
                 },
                 {
-                    "name": "cryptobom-guard:service",
-                    "value": "modern-tls-service [DEMO]"
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
                 },
                 {
                     "name": "cryptobom-guard:evidence",
-                    "value": "CONTROLLED DEMO FIXTURE: Hybrid PQ key exchange"
+                    "value": "ssl_ciphers \"DES-CBC3-SHA:RC4-SHA:MD5\";"
                 },
                 {
-                    "name": "cryptobom-guard:risk_score",
-                    "value": "34"
-                },
-                {
-                    "name": "cryptobom-guard:risk_level",
-                    "value": "low"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_classification",
-                    "value": "hybrid-pq"
-                },
-                {
-                    "name": "cryptobom-guard:quantum_exposure_score",
-                    "value": "25"
-                },
-                {
-                    "name": "cryptobom-guard:risk_methodology",
-                    "value": "cryptobom-risk-v1"
-                },
-                {
-                    "name": "cryptobom-guard:risk_formula_version",
-                    "value": "cryptobom-risk-v2"
-                },
-                {
-                    "name": "cryptobom-guard:risk_reason",
-                    "value": "Base severity 'low' (30); quantum classification 'hybrid-pq' (+4); hybrid PQ key exchange mitigates HNDL on key establishment; classical component and authentication remain part of full TLS assessment; data_sensitivity unknown (+0); retention_years unknown (+0). Algorithm-level assessment only; does not establish full service security."
+                    "name": "cryptobom-guard:rule_id",
+                    "value": "policy-gate:md5"
                 },
                 {
                     "name": "cryptobom-guard:category",
-                    "value": "pqc"
+                    "value": "configuration"
                 },
                 {
-                    "name": "cryptobom-guard:quantum_status",
-                    "value": "vulnerable"
+                    "name": "cryptobom-guard:recommendation",
+                    "value": "Replace with SHA-256 or SHA-3"
+                },
+                {
+                    "name": "cryptobom-guard:id",
+                    "value": "CONFIG-configs-tls.conf-L3-MD5"
+                },
+                {
+                    "name": "cryptobom-guard:issue",
+                    "value": "MD5 is broken and must not be used for security purposes."
                 }
+            ]
+        },
+        {
+            "type": "cryptographic-asset",
+            "bom-ref": "b25b4839-a48e-4fb9-ab78-9c69c26574c8",
+            "name": "RC4",
+            "cryptoProperties": {
+                "assetType": "algorithm"
+            },
+            "properties": [
+                {
+                    "name": "cryptobom-guard:source",
+                    "value": "config"
+                },
+                {
+                    "name": "cryptobom-guard:file",
+                    "value": "configs/tls.conf"
+                },
+                {
+                    "name": "cryptobom-guard:line",
+                    "value": "3"
+                },
+                {
+                    "name": "cryptobom-guard:severity",
+                    "value": "high"
+                },
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "unknown"
+                },
+                {
+                    "name": "cryptobom-guard:evidence",
+                    "value": "ssl_ciphers \"DES-CBC3-SHA:RC4-SHA:MD5\";"
+                },
+                {
+                    "name": "cryptobom-guard:rule_id",
+                    "value": "policy-gate:rc4"
+                },
+                {
+                    "name": "cryptobom-guard:category",
+                    "value": "configuration"
+                },
+                {
+                    "name": "cryptobom-guard:recommendation",
+                    "value": "Replace with AES-GCM or ChaCha20-Poly1305"
+                },
+                {
+                    "name": "cryptobom-guard:id",
+                    "value": "CONFIG-configs-tls.conf-L3-RC4"
+                },
+                {
+                    "name": "cryptobom-guard:issue",
+                    "value": "RC4 is insecure and prohibited."
+                }
+            ]
+        },
+        {
+            "type": "application",
+            "bom-ref": "app:darshanug-cryptobom-guard/cpp-service-demo-40033412f0",
+            "name": "cpp-service [DEMO]",
+            "properties": [
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                }
+            ]
+        },
+        {
+            "type": "application",
+            "bom-ref": "app:darshanug-cryptobom-guard/go-service-demo-f6e572a8e5",
+            "name": "go-service [DEMO]",
+            "properties": [
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                }
+            ]
+        },
+        {
+            "type": "application",
+            "bom-ref": "app:darshanug-cryptobom-guard/java-service-demo-1b24259c0f",
+            "name": "java-service [DEMO]",
+            "properties": [
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                }
+            ]
+        },
+        {
+            "type": "application",
+            "bom-ref": "app:darshanug-cryptobom-guard/python-service-demo-5b2fe32adf",
+            "name": "python-service [DEMO]",
+            "properties": [
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit"
+                },
+                {
+                    "name": "cryptobom-guard:repository",
+                    "value": "darshanug/CryptoBOM-Guard"
+                }
+            ]
+        },
+        {
+            "type": "application",
+            "bom-ref": "app:nginx-5be1ecc793",
+            "name": "nginx",
+            "properties": [
+                {
+                    "name": "cryptobom-guard:ownership_source",
+                    "value": "explicit"
+                }
+            ]
+        },
+        {
+            "type": "library",
+            "bom-ref": "lib:crypto-md5-b4fb6ca63c",
+            "name": "crypto/md5"
+        },
+        {
+            "type": "library",
+            "bom-ref": "lib:crypto-sha1-cb12a40508",
+            "name": "crypto/sha1"
+        },
+        {
+            "type": "library",
+            "bom-ref": "lib:cryptography-e06554818e",
+            "name": "cryptography"
+        },
+        {
+            "type": "library",
+            "bom-ref": "lib:hashlib-2dfc7fde14",
+            "name": "hashlib"
+        },
+        {
+            "type": "library",
+            "bom-ref": "lib:jca-ab727b75a3",
+            "name": "JCA"
+        },
+        {
+            "type": "library",
+            "bom-ref": "lib:openssl-6ddfbd8bfa",
+            "name": "OpenSSL"
+        }
+    ],
+    "dependencies": [
+        {
+            "ref": "124b86df-bdc3-412d-9ce0-d1da1cfbdd8a",
+            "dependsOn": [
+                "ed697a2a-25d8-454d-9ec6-dc562b712d18"
+            ]
+        },
+        {
+            "ref": "202f2a11-1d46-4e6a-b300-abf84d8b4c3f",
+            "dependsOn": [
+                "0b03ecb7-6a0e-4e21-a868-d5429b9262ee",
+                "7b42c462-28f8-4ef0-b3fd-0dac75d3d49f"
+            ]
+        },
+        {
+            "ref": "7b42c462-28f8-4ef0-b3fd-0dac75d3d49f",
+            "dependsOn": [
+                "dcd25a35-9793-40dc-8c51-a2c4c8264009"
+            ]
+        },
+        {
+            "ref": "app:darshanug-cryptobom-guard/cpp-service-demo-40033412f0",
+            "dependsOn": [
+                "07bd39da-dfd5-45fd-ba7a-b7a9d5281651",
+                "45c4a335-5028-4206-845a-ae2ffcea543d",
+                "4f72f7d0-5ef9-43aa-823d-27c60b1a2a46",
+                "66912894-db9a-47c1-a408-2ea0e55a51bd",
+                "7b06203c-edf8-49c7-a79d-9a3337e8aab1",
+                "8ce0da6e-dd17-4517-8afd-3f075a9d92eb",
+                "lib:openssl-6ddfbd8bfa"
+            ]
+        },
+        {
+            "ref": "app:darshanug-cryptobom-guard/go-service-demo-f6e572a8e5",
+            "dependsOn": [
+                "4d57b764-4277-44d6-886b-d82d47b2ff12",
+                "9a34fe39-4fb1-4b9c-9171-8bc99207b26c",
+                "lib:crypto-md5-b4fb6ca63c",
+                "lib:crypto-sha1-cb12a40508"
+            ]
+        },
+        {
+            "ref": "app:darshanug-cryptobom-guard/java-service-demo-1b24259c0f",
+            "dependsOn": [
+                "03f333ae-5ab7-49ee-bb69-d1619d41f7ae",
+                "0711c592-71a2-4f53-9a79-13079f3ef0d3",
+                "510b3903-c5dc-4b54-b325-413194204cef",
+                "e462ac01-42c7-4f3d-b826-34df97e21953",
+                "lib:jca-ab727b75a3"
+            ]
+        },
+        {
+            "ref": "app:darshanug-cryptobom-guard/python-service-demo-5b2fe32adf",
+            "dependsOn": [
+                "30a9c4f5-88c6-45a5-b387-1430799f1455",
+                "327e0713-a6df-41d2-9428-ebf92d10e33d",
+                "9843abc9-a1c8-4607-a577-07f3f1f9aee5",
+                "df7c5c1e-0bc4-4909-8f0e-d8b9d7373766",
+                "lib:cryptography-e06554818e",
+                "lib:hashlib-2dfc7fde14"
+            ]
+        },
+        {
+            "ref": "app:nginx-5be1ecc793",
+            "dependsOn": [
+                "0b03ecb7-6a0e-4e21-a868-d5429b9262ee",
+                "124b86df-bdc3-412d-9ce0-d1da1cfbdd8a",
+                "202f2a11-1d46-4e6a-b300-abf84d8b4c3f",
+                "7b42c462-28f8-4ef0-b3fd-0dac75d3d49f",
+                "dcd25a35-9793-40dc-8c51-a2c4c8264009",
+                "ed697a2a-25d8-454d-9ec6-dc562b712d18"
+            ]
+        },
+        {
+            "ref": "lib:crypto-md5-b4fb6ca63c",
+            "dependsOn": [
+                "9a34fe39-4fb1-4b9c-9171-8bc99207b26c"
+            ]
+        },
+        {
+            "ref": "lib:crypto-sha1-cb12a40508",
+            "dependsOn": [
+                "4d57b764-4277-44d6-886b-d82d47b2ff12"
+            ]
+        },
+        {
+            "ref": "lib:cryptography-e06554818e",
+            "dependsOn": [
+                "327e0713-a6df-41d2-9428-ebf92d10e33d",
+                "df7c5c1e-0bc4-4909-8f0e-d8b9d7373766"
+            ]
+        },
+        {
+            "ref": "lib:hashlib-2dfc7fde14",
+            "dependsOn": [
+                "07d90a56-750c-446d-b811-82029cc98605",
+                "12cbcee7-be6b-4825-8fe0-65b5314d21e4",
+                "30a9c4f5-88c6-45a5-b387-1430799f1455",
+                "3bddc706-5547-4444-a61e-77b3e9398a5f",
+                "4348920b-d200-4243-b88b-143f2a26fce1",
+                "472831e3-bc3a-4536-a90c-e6fa90673d61",
+                "6100bb2b-95ad-4dcc-a5af-7b46ca248a11",
+                "9843abc9-a1c8-4607-a577-07f3f1f9aee5",
+                "d4e82b0e-fbcc-4e1f-833a-bc10a751b8e5"
+            ]
+        },
+        {
+            "ref": "lib:jca-ab727b75a3",
+            "dependsOn": [
+                "03f333ae-5ab7-49ee-bb69-d1619d41f7ae",
+                "0711c592-71a2-4f53-9a79-13079f3ef0d3",
+                "510b3903-c5dc-4b54-b325-413194204cef",
+                "e462ac01-42c7-4f3d-b826-34df97e21953"
+            ]
+        },
+        {
+            "ref": "lib:openssl-6ddfbd8bfa",
+            "dependsOn": [
+                "07bd39da-dfd5-45fd-ba7a-b7a9d5281651",
+                "45c4a335-5028-4206-845a-ae2ffcea543d",
+                "4f72f7d0-5ef9-43aa-823d-27c60b1a2a46",
+                "66912894-db9a-47c1-a408-2ea0e55a51bd",
+                "7b06203c-edf8-49c7-a79d-9a3337e8aab1",
+                "8ce0da6e-dd17-4517-8afd-3f075a9d92eb"
             ]
         }
     ]

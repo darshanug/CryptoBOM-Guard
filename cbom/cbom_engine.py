@@ -109,6 +109,12 @@ def main():
     )
 
     parser.add_argument(
+        "--lifecycle",
+        type=Path,
+        help="Optional JSON file containing validated remediation lifecycle records"
+    )
+
+    parser.add_argument(
         "--allow-incomplete",
         action="store_true",
         help="Allow ingestion of partial findings from reports with scan_status='incomplete'"
@@ -183,6 +189,16 @@ def main():
             "name": "cryptobom-guard:scan_status",
             "value": combined_status,
         })
+        if args.lifecycle:
+            with args.lifecycle.open(encoding="utf-8-sig") as file:
+                lifecycle_data = json.load(file)
+            if not isinstance(lifecycle_data, list):
+                raise ValueError("--lifecycle JSON must be a list of lifecycle records")
+            cbom["metadata"]["properties"].append({
+                "name": "cryptobom-guard:remediation_lifecycle",
+                "value": json.dumps(lifecycle_data, sort_keys=True),
+            })
+            print(f"Remediation lifecycle records attached: {len(lifecycle_data)}")
         save_cbom(cbom, OUTPUT_FILE)
 
         print("\nCBOM generated successfully.")

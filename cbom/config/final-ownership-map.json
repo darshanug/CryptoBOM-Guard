@@ -1,0 +1,30 @@
+{
+  "source_prefixes": {
+    "python_service": {
+      "service": "python-service [DEMO]",
+      "repository": "darshanug/CryptoBOM-Guard",
+      "owner": "mock-repo-fixture"
+    },
+    "java_service": {
+      "service": "java-service [DEMO]",
+      "repository": "darshanug/CryptoBOM-Guard",
+      "owner": "mock-repo-fixture"
+    },
+    "go_service": {
+      "service": "go-service [DEMO]",
+      "repository": "darshanug/CryptoBOM-Guard",
+      "owner": "mock-repo-fixture"
+    },
+    "cpp_service": {
+      "service": "cpp-service [DEMO]",
+      "repository": "darshanug/CryptoBOM-Guard",
+      "owner": "mock-repo-fixture"
+    }
+  },
+  "tls_endpoints": {
+    "127.0.0.1:8460": {
+      "service": "nginx",
+      "owner": "manual-provenance-member3-lab"
+    }
+  }
+}

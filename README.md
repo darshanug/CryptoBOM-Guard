@@ -306,43 +306,41 @@ validated CBOM and dashboard evidence.
 
 ## Recorded Module Verification Results
 
-Verification date: 31 December 2026 (`integration/pre-release-merge`, based on `4a7fb16` with integrated Member 2 allowlist/docs and Member 3 TLS/remediation updates).
+Verification date: 1 January 2027 (`integration/final-release-v2`, all four members integrated).
 
 | Module | Passed tests |
 |---|---:|
-| AST scanner and risk scoring (`scanner-python`, Python/Tree-sitter*) | 82 |
+| CBOM engine (`cbom`) | 178 |
+| React dashboard (`dashboard`) | 119 |
+| CI/CD policy gate (`policy-gate`, incl. Rust backend & TLS 1.0/1.1 config rules) | 101 |
+| AST scanner and risk scoring (`scanner-python`, reference + `risk_scoring.py`) | 82 |
 | Binary scanner (`binary-scanner`, Windows) | 67 |
-| TLS fingerprinter (`tls-fingerprinter`, Go) | 13 |
-| Remediation bot (`remediation-bot`, Go) | 31 |
-| CBOM engine (`cbom`) | 167 |
-| React dashboard (`dashboard`) | 114 |
-| CI/CD policy gate (`policy-gate`) | 83 |
+| Remediation bot (`remediation-bot`, Go) | 34 |
+| TLS fingerprinter (`tls-fingerprinter`, Go) | 16 |
+| Native Rust AST scanner (`scanner-rust`, Tree-sitter) | 14 |
 | Independent schema validation (`schema-validation`) | 12 |
-| Native Rust AST scanner (`scanner-rust`, Tree-sitter*) | 14 |
-| Total | 569 (+14 Rust AST in `feature/rust-ast-scanner`) |
+| **Total** | **623** |
 
-*\*Native Rust + Tree-sitter AST scanner (`scanner-rust/`) implements the original Rust AST requirement for Python, Java, Go, and C/C++ with exact finding parity against the retained Python reference scanner (`scanner-python/`). `scanner-python/risk_scoring.py` remains the risk engine (`cryptobom-risk-v2`). Linux CI verification for `scanner-rust` is defined in `.github/workflows/rust-ast-scanner.yml` and remains pending until executed on GitHub Actions.*
+*Native Rust + Tree-sitter AST scanner (`scanner-rust/`) implements the original Rust AST requirement for Python, Java, Go, and C/C++ with exact finding parity (`173/173`) against the retained Python reference scanner (`scanner-python/`). `scanner-python/risk_scoring.py` remains the risk engine (`cryptobom-risk-v2`). Remote cross-platform CI run `53116405089` passed on both `windows-latest` and `ubuntu-latest`.*
 
-See [`scanner-rust/README.md`](scanner-rust/README.md) for build, CLI, downstream pipeline, policy-gate `--ast-backend rust`, and Windows filesystem limitation details.
+See [`scanner-rust/README.md`](scanner-rust/README.md) and [`cbom/OWNERSHIP_AND_DEPENDENCIES.md`](cbom/OWNERSHIP_AND_DEPENDENCIES.md) for reproducible commands, ownership mapping, native CycloneDX 1.6 dependencies, and lifecycle evidence contracts.
 
-These results were collected across separate module test runs (569/569 passed).
-Go counts represent top-level tests. Prior historical totals: `0effc5f` had 462
-passing tests; `dc05cbe` had 509 passing tests; `4aeccd9`/`4a7fb16` had 549
-passing tests.
+These results were collected freshly across all nine module test runs (**623/623 passed, 0 failed**).
+Go counts represent top-level tests. Prior historical totals: `0effc5f` (462),
+`dc05cbe` (509), `4aeccd9`/`4a7fb16` (549), `146f645`/`5e4477a` (569).
 
 Member 2 additionally reported 72 passing Linux binary scanner
-tests, including five Unix-specific tests. These are not added
-to the Windows total.
+tests, including five Unix-specific tests, and verified Docker `29.10.1` E2E
+OCI image scanning (`docs/evidence/docker-e2e-verification.md`). These are not
+added to the Windows total.
 
-### Final End-to-End Acceptance Summary (31 December 2026)
+### Final End-to-End Acceptance Summary (1 January 2027)
 
-- **Independent 71-case AST audit**: 71/71 pass (historical baseline: 37 pass / 34 fail).
-- **Official 19-case mock-repo audit**: 19/19 accounted for — **13** automated active-usage detections, **1** automated header-presence detection (`#include <openssl/des.h>`), and **5** manually verified Nginx config entries.
-- **Fresh AST scan** (`samples/mock-repo`): 8 files, 40 findings, 0 skipped files, 0 parse errors, `scan_status: complete`.
-- **Binary scanner** (`samples/mock-repo/binary_fixtures`): 13 findings.
-- **TLS PCAP replay** (`weak-tls-lab/tls10.pcap`, not a live capture): 1 finding (`TLS 1.0 enabled`, `TLS_RSA_WITH_AES_128_CBC_SHA`).
-- **Controlled risk demonstration**: 2 findings (`payment-service [Tier-0 DEMO]` RSA-1024 → `100 Critical`; `modern-tls-service [DEMO]` `X25519+ML-KEM-768` → `34 Low`).
-- **Published combined CBOM** (`cbom/examples/combined-cbom.json` & `dashboard/public/cbom.json`): **56 findings**, 0 invalid, **44 cryptographic components**, `scan_status: unverified` (because not all contributing sources provide unified scan-completeness metadata). Both CycloneDX 1.6 validators passed.
+- **Independent AST audit**: `71/71` assertions passed (`scanner-rust/verify_independent_audit.py`).
+- **Exact Python/Rust parity**: `173/173` exact match (`samples/mock-repo` 40, `scanner-python/samples` 47, 4 audit fixtures 86).
+- **Automated 5-item Nginx config detection (`samples/mock-repo/configs/tls.conf`)**: `5/5` detected by `policy-gate` (`TLS1.0`, `TLS1.1`, `DES`, `RC4`, `MD5`) and exported to CBOM via `cbom/config_adapter.py` (`source: "config"`).
+- **Published combined CBOM** (`cbom/examples/combined-cbom.json` & `dashboard/public/cbom.json`, byte-identical SHA-256 `FE260B258685AE047C1451C1112B5DBBE61CB5998C3358909F2167AFE0F3E5BF`): **59 findings** (`40` Rust AST + `13` binary + `1` post-fix TLS + `5` config), `0` invalid, **45 cryptographic components** (`40/45` scored, **`30/45` (`66.7%`) classified**: `23` broken, `7` vulnerable, `10` unknown, `5` unscored TLS child assets), `5` apps, `6` libraries, `14` dependency nodes, `55` dependency edges, `scan_status: unverified`, Quantum Readiness Score `N/A`. Both CycloneDX 1.6 validators passed.
+- **Reproducible configs**: `cbom/config/final-ownership-map.json` and `cbom/config/final-lifecycle.json` (`TLS-127-0-0-1-8460-002F` genuine `rescan_verified` from Member 3 `hybrid-e2e`, `after/tls10.log` explicit TLS 1.0 rejection, residual `RSA-2048` risk `68 high`; PR `#3` merge status not assumed).
 - **Published CBOM SHA-256** (verified identical): `11193912C5424A2FB3E45EA26814DC1B51B5133C37789CC44AFA832369931620`.
 - **Dashboard evidence**: 44 cryptographic assets, 65 graph nodes, 73 graph links, readiness classification coverage `29/44 (65.9%)`, Quantum Readiness Score `N/A`, quantum exposure assessment coverage `39/44 (88.6%)`, `payment-service` (controlled demo) `100 Critical`, `nginx` `68 High`, `modern-tls-service` (controlled demo) `34 Low`.
 

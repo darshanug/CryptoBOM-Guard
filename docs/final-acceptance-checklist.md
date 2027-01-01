@@ -208,44 +208,40 @@ Date: 30 December 2026 (baseline `0effc5f`)
 
 ## Final Acceptance Verification (`integration/security-final`, 31 December 2026)
 
-*Latest recorded pre-release integrated results (`integration/pre-release-merge`, based on `4a7fb16`). Prior `0effc5f` (462 tests), `dc05cbe` (509 tests), and `4aeccd9`/`4a7fb16` (549 tests) records are preserved as historical baselines.*
+## Final Release Verification (`integration/final-release-v2`, 1 January 2027)
 
-### Final Pre-Release Integrated Test Suite Counts (569/569 Passed)
+*Prior `0effc5f` (462), `dc05cbe` (509), `4aeccd9` (549), and `5e4477a` (569) records remain preserved as historical baselines.*
+
+### Fresh Integrated Test Suite Counts (**623 / 623 Passed, 0 Failed**)
 
 | Module | Passed | Failed |
 |---|---:|---:|
-| CBOM engine (`cbom`) | 167 | 0 |
-| React dashboard (`dashboard`) | 114 | 0 |
-| Policy gate (`policy-gate`) | 83 | 0 |
+| CBOM engine (`cbom`) | 178 | 0 |
+| React dashboard (`dashboard`, lint + build OK) | 119 | 0 |
+| Policy gate (`policy-gate`, incl. Rust backend & TLS 1.0/1.1 rules) | 101 | 0 |
 | AST scanner & risk scoring (`scanner-python`) | 82 | 0 |
 | Binary scanner (`binary-scanner`, Windows) | 67 | 0 |
-| Remediation bot (`remediation-bot`, Go) | 31 | 0 |
-| TLS fingerprinter (`tls-fingerprinter`, Go) | 13 | 0 |
+| Remediation bot (`remediation-bot`, Go `vet` OK) | 34 | 0 |
+| TLS fingerprinter (`tls-fingerprinter`, Go `vet` OK) | 16 | 0 |
+| Native Rust AST scanner (`scanner-rust`, `fmt`/`clippy --locked` OK) | 14 | 0 |
 | Schema validation (`schema-validation`) | 12 | 0 |
-| **Total** | **569** | **0** |
+| **Total** | **623** | **0** |
 
-Additional integrated checks passed (exit `0`): full-repository policy gate (`331` candidate files, `252` scanned, `46` excluded, `33` binary skipped, `0` violations, `0` errors), Rust `cargo fmt --check` & `cargo clippy --all-targets -- -D warnings`, Go `go vet ./...` (both modules), dashboard `eslint`, `vite build`, `npm audit --audit-level=low` (`0` vulnerabilities), fresh `npm ci` + `vite preview` HTTP `200`, both CycloneDX 1.6 validators, and `TLS -> Remediation -> CBOM -> Validators` E2E check.
+### Final Published CBOM & Evidence (SHA-256 Verified Identical)
 
-### Pipeline, CBOM & Dashboard Evidence
+- **Files:** `cbom/examples/combined-cbom.json` & `dashboard/public/cbom.json`
+- **SHA-256:** `FE260B258685AE047C1451C1112B5DBBE61CB5998C3358909F2167AFE0F3E5BF`
+- **Composition:** `59` findings (`40` native Rust AST + `13` binary + `1` Member 3 post-fix TLS + `5` automated `policy-gate` config findings via `cbom/config_adapter.py`), all scanner inputs scored with `risk_scoring.py`.
+- **Assets & coverage:** `45` crypto assets (`40/45` scored, `30/45 (66.7%)` classified: `23` broken, `7` vulnerable, `10` unknown, `5` unscored TLS native child assets); `5` apps, `6` libs, `14` dep nodes, `55` dep edges; `scan_status: unverified`; Quantum Readiness Score `N/A`.
+- **Reproducible configs:** `cbom/config/final-ownership-map.json` and `cbom/config/final-lifecycle.json` (`TLS-127-0-0-1-8460-002F` genuine `rescan_verified` citing `after/tls10.log` explicit TLS 1.0 rejection; residual `RSA-2048` risk `68 high`; PR `#3` merge status not assumed).
+- **Both CycloneDX 1.6 validators:** `SUCCESS: Valid CycloneDX 1.6 CBOM` / `OK`.
+- **Cross-platform Rust AST CI (`53116405089`):** `windows-latest` `success`, `ubuntu-latest` `success`.
+- **Independent AST audit & parity:** `71/71` assertions passed; `173/173` exact Python/Rust parity.
 
-- **Independent AST audit**: 71/71 pass.
-- **Fresh AST scan** (`samples/mock-repo`): 8 files, 40 findings, 0 skipped, 0 parse errors, `scan_status: complete`.
-- **Binary scanner**: 13 findings (`samples/mock-repo/binary_fixtures`).
-- **TLS PCAP replay** (`weak-tls-lab/tls10.pcap`, not a live capture): 1 finding (`TLS 1.0 enabled`, `TLS_RSA_WITH_AES_128_CBC_SHA`).
-- **Controlled risk demonstration**: 2 findings (`payment-service [Tier-0 DEMO]`: `100 Critical`; `modern-tls-service [DEMO]`: `34 Low`).
-- **Combined CBOM**: 56 findings, 0 invalid, 44 cryptographic components, `scan_status: unverified` (not all contributing sources emit unified scan-completeness metadata). Both CycloneDX 1.6 validators passed.
-- **Published CBOM SHA-256** (`cbom/examples/combined-cbom.json` & `dashboard/public/cbom.json`, verified identical): `11193912C5424A2FB3E45EA26814DC1B51B5133C37789CC44AFA832369931620`.
-- **Dashboard metrics**: 44 assets, 17 observations, 65 graph nodes, 73 graph links, average risk `61.8` (`39` scored, `5` unscored), readiness classification coverage `29/44 (65.9%)`, Quantum Readiness Score `N/A`, quantum exposure coverage `39/44 (88.6%)`, MD5 filter `7 of 44`, remediation recommendation coverage `1/44 (2.3%)` (actual Nginx recommendation content and live remediation are not shown in the screenshots), `payment-service` (controlled demo) `100 Critical`, `nginx` `68 High`, `modern-tls-service` (controlled demo) `34 Low`.
-- **Dashboard screenshot evidence**: 9 approved final screenshots captured and documented in `docs/demo-evidence/README.md` (`docs/demo-evidence/final/`), preserving the 8 historical `30 December 2026` baseline screenshots.
+### Remaining Limitations
 
-### Outstanding Limitations & Pending Items
-
-- Python/Tree-sitter AST implementation instead of originally proposed Rust AST.
-- Official 19-case mock audit: 13 automated active-usage detections, 1 header-presence detection, 5 manually verified configuration weaknesses (no claim of 100% automated discovery or complete quantum safety).
-- Member 3 evidence clearly separates historical captures (`evidence/historical-tls10/`), recreated labs (`evidence/recreated-lab/`), and current integrated verification (`TLS -> Remediation -> CBOM` E2E pass); the published CBOM uses `weak-tls-lab/tls10.pcap` replay.
-- Remediation includes Member 3's test-repo PR `#2` evidence (sample findings), mocked API tests, and dry-run previews; generated remediation proposals do **not** establish deployed production fixes.
-- Line-scoped policy allow-list updated for integrated `remediation-bot/main.go` (`[279, 280]`, RC4 `[280]`) and `tls-fingerprinter/main.go` (`[463, 466, 475, 478]`), plus exact file exemptions for 14 inspected Member 3 data/evidence files (full-repo policy gate: `331` candidate files, `0` violations, `0` errors; weak calls remain blocked in all 7 production files).
-- Five Member 2 remote GitHub Actions CI runs independently verified via GitHub REST API (`52740938098` `failure` on weak demo, `52740938044` `success`, `52741088289` `success` on clean demo, `52741088249` `success`, `52940731208` `success` on `09f6639`); PRs `#16`/`#17` are closed/unmerged. Required branch protection remains unverified.
-- No separate `27/27` binary/container remediation cross-check commit is present in this repository.
-- Controlled demonstration metadata (`[DEMO]`) is not authoritative production metadata.
-- Final team approval, presentation, rehearsal, and submission pending.
+- Interactive browser screenshot capture of the new `1 January 2027` CBOM remains pending manual spot-check (existing 9 screenshots in `docs/demo-evidence/final/` are preserved from the `31 December 2026` baseline).
+- Windows stdlib lacks atomic `O_NOFOLLOW` + POSIX inode/dev `fstat` identity verification (mitigated via pre/post-open metadata checks, reparse-point filtering, containment, and bounded reads).
+- Controlled `[DEMO]` ownership metadata is not authoritative production CMDB ownership.
+- Raw trailing spaces (`Server Name (SNI): `) in Member 3's 6 captured console logs under `evidence/member3-final/` are preserved verbatim.
+- Required GitHub branch protection and presentation/rehearsal/submission remain pending.

@@ -138,26 +138,29 @@ without claiming unverified capabilities.
 
 ### Combined Dashboard Dataset
 
-Primary dataset for the final demonstration (31 December 2026,
-`integration/security-final`, **56 findings, 0 invalid, 44 cryptographic
-components**, `scan_status: unverified`, identical SHA-256
-`11193912C5424A2FB3E45EA26814DC1B51B5133C37789CC44AFA832369931620`):
+Primary dataset for the final demonstration (2 January 2027, merged on `main`
+@ `b7d4544`, **59 findings, 0 invalid, 45 cryptographic assets, 19 scanner
+observations, 62.9 average risk**, `scan_status: unverified`, Quantum Readiness
+Score **`N/A`** with `30/45` classified):
 
 - `cbom/examples/combined-cbom.json`
 - `dashboard/public/cbom.json`
+- **Windows CRLF checkout SHA-256:** `FE260B258685AE047C1451C1112B5DBBE61CB5998C3358909F2167AFE0F3E5BF`
+- **Git LF blob SHA-256:** `15F709A77361DF97C2C277FC6E5864770209E62E03CA394F93B657C86E1AA114`
+- **Git blob SHA-1:** `3c0b3de5c6981beb579ee97b6ec7109c012d32c9`
 
-Composition: fresh AST (`40` findings from `samples/mock-repo`, `status=complete`),
-fresh binary (`13` findings), TLS **PCAP replay** (`1` finding from
-`weak-tls-lab/tls10.pcap`, not a live capture), and controlled acceptance
-demonstration fixtures (`2` findings, labelled `[DEMO]`).
-
-Dashboard metrics: 44 assets, 65 graph nodes, 73 graph links, readiness
-classification coverage `29/44 (65.9%)`, Quantum Readiness Score `N/A`,
-quantum exposure coverage `39/44 (88.6%)`, `payment-service` (demo) `100 Critical`,
-`nginx` `68 High`, `modern-tls-service` (demo) `34 Low`.
+Composition: fresh native Rust AST (`40` findings from `samples/mock-repo`,
+`status=complete`), binary scanner (`13` findings), Member 3 post-fix TLS
+(`1` finding, `X25519MLKEM768`, residual `RSA-2048` `68 high`), and automated
+`policy-gate` config findings (`5` findings via `cbom/config_adapter.py`,
+`source: "config"`). Native CycloneDX 1.6 graph: `5` applications, `6`
+libraries, `14` dependency nodes, `55` dependency edges, `0` dangling
+references.
 
 *Historical baselines retained for traceability: `0effc5f` had 61 findings / 43
-assets / 462 tests; `dc05cbe` had 141 findings / 94 components / 509 tests.*
+assets / 462 tests; `dc05cbe` had 141 findings / 94 components / 509 tests;
+`integration/security-final` (31 Dec 2026) had 56 findings / 44 assets / 549
+tests / SHA-256 `11193912C5424A2FB3E45EA26814DC1B51B5133C37789CC44AFA832369931620`.*
 
 ### Automated Remediation
 
@@ -190,21 +193,19 @@ See [Real-World Testing](real-world-testing/README.md).
 
 ### Recorded Automated Tests
 
-**549/549 passing tests** (31 December 2026, `integration/security-final`):
-`cbom` 167, `dashboard` 114, `scanner-python` 82, `policy-gate` 75,
-`binary-scanner` 67 (Windows), `remediation-bot` 25 (Go),
-`schema-validation` 12, `tls-fingerprinter` 7 (Go).
-*Historical totals: `0effc5f` (462), `dc05cbe` (509).*
+**625/625 fresh passing tests** (2 January 2027, `main` @ `b7d4544` / `cfdc057`):
+`cbom` 179, `dashboard` 119, `policy-gate` 101, `scanner-python` 82,
+`binary-scanner` 67 (Windows), `remediation-bot` 34 (Go),
+`tls-fingerprinter` 17 (Go), `scanner-rust` 14 (native Tree-sitter),
+`schema-validation` 12.
+*Historical totals: `0effc5f` (462), `dc05cbe` (509), `4aeccd9`/`4a7fb16` (549), `146f645`/`5e4477a` (569), `0258851` (623).*
 
 ### Remaining Acceptance Gaps
 
-- Python/Tree-sitter AST implementation instead of originally proposed Rust AST.
-- Official 19-case mock audit: 13 automated active-usage detections, 1 header-presence detection, 5 manually verified configuration weaknesses.
-- Latest TLS evidence is PCAP replay, not a fresh live capture.
-- Live remediation PR verification (mocked/dry-run verified only).
+- Official 19-case mock audit is now **19/19 automated** (`13` active-usage Rust AST + `1` AST header presence + `5` automated `policy-gate` config detections).
+- Full-inventory Quantum Readiness Score remains **`N/A`** (`30/45` classified, `scan_status: unverified`); numeric `33.3% → 50.0%` readiness and trend updates are verified separately on controlled snapshots.
 - Authoritative production service ownership, Tier-0 criticality, sensitivity, and retention metadata remain pending (controlled `[DEMO]` metadata must not be represented as production evidence).
-- Production policy allow-list correction and regression verification pending.
-- Remote CI and branch protection reported by team members, awaiting independent evidence verification.
-- Updated dashboard screenshots captured (`docs/demo-evidence/final/`); final team approval, presentation, rehearsal, and submission remain pending.
+- `nginx` remediation template is runtime-verified; `apache`, `go`, and `java` templates are generation/syntax-verified only (no live Apache/Go/Java TLS servers).
+- Final Review presentation slides, viva, social media video, and GitHub Projects board updates remain external submission deliverables.
 
 Present these limitations transparently during the review.

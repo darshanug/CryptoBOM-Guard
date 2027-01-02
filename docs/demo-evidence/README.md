@@ -1,4 +1,4 @@
-﻿# CryptoBOM-Guard Dashboard Demonstration
+# CryptoBOM-Guard Dashboard Demonstration
 
 This directory contains three sets of dashboard screenshots:
 

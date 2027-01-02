@@ -1,4 +1,4 @@
-﻿# Real-World Cryptographic Discovery Assessment
+# Real-World Cryptographic Discovery Assessment
 
 ## Test Information
 
